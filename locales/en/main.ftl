@@ -22,3 +22,14 @@ status-proposed = Proposed
 
 error-manifest-not-found = No coresmart.toml was found in this folder.
 error-unsafe-path = The manifest declares an unsafe path.
+
+hub-recent = Recent workspaces
+hub-recent-empty = No recent workspaces yet
+hub-recent-hint = Paths are not stored; choose the folder again to reopen.
+hub-back = Back
+hub-bindings = Bindings
+hub-status = Status
+hub-diagnostics = Diagnostics
+hub-no-diagnostics = No diagnostics
+hub-binding-count = { $present } present, { $missing } missing
+error-open-workspace = Could not open this workspace.

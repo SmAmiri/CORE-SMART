@@ -1,0 +1,314 @@
+//! Workspace picker and read-only hub model for the desktop shell.
+//!
+//! Opening a workspace never writes into it (ADR-0006). Recent workspaces keep
+//! only a hash of the path plus the name from the manifest (ADR-0016).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use coresmart_core::proposal::sha256_hex;
+use coresmart_core::{list_folders, resolve_bindings, Error, Manifest, Result};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+const MAX_RECENT: usize = 8;
+const RECENT_FILE: &str = "recent-workspaces.json";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct BindingRow {
+    pub id: String,
+    pub kind: String,
+    pub relative: String,
+    pub present: bool,
+    pub entries: usize,
+    pub diagnostics: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct HubView {
+    pub name: String,
+    pub lang: String,
+    pub has_manifest: bool,
+    pub bindings: Vec<BindingRow>,
+    pub diagnostics: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct RecentWorkspace {
+    pub hash: String,
+    pub name: String,
+    pub opened_at: u64,
+}
+
+/// Application data directory, matching the CLI resolution order.
+pub fn data_dir() -> PathBuf {
+    if let Some(value) = std::env::var_os("CORESMART_DATA_DIR") {
+        return PathBuf::from(value);
+    }
+    if let Some(value) = std::env::var_os("XDG_DATA_HOME") {
+        return PathBuf::from(value).join("CORE-SMART Data");
+    }
+    if let Some(value) = std::env::var_os("HOME") {
+        return PathBuf::from(value).join(".local/share/CORE-SMART Data");
+    }
+    PathBuf::from("CORE-SMART Data")
+}
+
+/// SHA-256 of the canonical workspace path; the path itself is never stored.
+pub fn path_hash(root: &Path) -> Result<String> {
+    let canonical = root
+        .canonicalize()
+        .map_err(|source| Error::WorkspaceCanonicalize(root.display().to_string(), source))?;
+    Ok(sha256_hex(canonical.as_os_str().as_encoded_bytes()))
+}
+
+pub fn recent_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(RECENT_FILE)
+}
+
+pub fn read_recent(data_dir: &Path) -> Vec<RecentWorkspace> {
+    let path = recent_path(data_dir);
+    match fs::read_to_string(path) {
+        Ok(raw) => serde_json::from_str(&raw).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
+fn write_recent(data_dir: &Path, recent: &[RecentWorkspace]) -> Result<()> {
+    fs::create_dir_all(data_dir)
+        .map_err(|source| Error::WriteIo(data_dir.display().to_string(), source))?;
+    let raw = serde_json::to_string_pretty(recent).expect("serialise recent workspaces");
+    fs::write(recent_path(data_dir), raw)
+        .map_err(|source| Error::WriteIo(recent_path(data_dir).display().to_string(), source))
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|value| value.as_millis() as u64)
+        .unwrap_or_default()
+}
+
+/// Build the hub view from a workspace without touching the project.
+pub fn open(root: &Path) -> Result<HubView> {
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let Some(manifest) = Manifest::try_load(&root)? else {
+        return Ok(HubView {
+            name: String::new(),
+            lang: String::new(),
+            has_manifest: false,
+            bindings: Vec::new(),
+            diagnostics: Vec::new(),
+        });
+    };
+
+    let resolved = resolve_bindings(&root, &manifest)?;
+    let folders = list_folders(&root, &manifest)?;
+    let diagnostics = manifest
+        .unknown_keys()
+        .into_iter()
+        .map(|key| format!("unchecked top-level key: {key}"))
+        .chain(
+            resolved
+                .iter()
+                .flat_map(|binding| binding.warnings.iter().cloned()),
+        )
+        .collect();
+    let bindings = resolved
+        .iter()
+        .map(|binding| BindingRow {
+            id: binding.id.clone(),
+            kind: binding.kind.clone(),
+            relative: binding.relative.clone(),
+            present: binding.exists,
+            entries: folders.get(&binding.id).map(Vec::len).unwrap_or(0),
+            diagnostics: binding.warnings.clone(),
+        })
+        .collect();
+
+    Ok(HubView {
+        name: manifest.project.name.clone(),
+        lang: manifest.project.lang.clone(),
+        has_manifest: true,
+        bindings,
+        diagnostics,
+    })
+}
+
+/// Upsert one recent entry; only its hash and manifest name are persisted.
+pub fn record_recent(data_dir: &Path, root: &Path, name: &str) -> Result<Vec<RecentWorkspace>> {
+    let hash = path_hash(root)?;
+    let mut recent = read_recent(data_dir);
+    recent.retain(|entry| entry.hash != hash);
+    recent.insert(
+        0,
+        RecentWorkspace {
+            hash,
+            name: name.to_string(),
+            opened_at: now_ms(),
+        },
+    );
+    recent.truncate(MAX_RECENT);
+    write_recent(data_dir, &recent)?;
+    Ok(recent)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use super::{open, path_hash, read_recent, record_recent, HubView, MAX_RECENT};
+
+    const MANIFEST: &str = r#"
+schema = "coresmart/workspace@1"
+future_key = "reported, not rejected"
+
+[project]
+name = "Synthetic Project"
+lang = "fa"
+
+[bindings.decisions]
+kind = "table"
+file = "control/decisions.md"
+
+[bindings.notes]
+kind = "folder"
+path = "control"
+glob = "*.md"
+
+[bindings.missing]
+kind = "file"
+file = "control/absent.md"
+"#;
+
+    fn fixture() -> PathBuf {
+        let root = tempfile::tempdir().expect("temp dir").keep();
+        fs::create_dir_all(root.join("control")).expect("control dir");
+        fs::write(root.join("coresmart.toml"), MANIFEST).expect("manifest");
+        fs::write(
+            root.join("control/decisions.md"),
+            "# Decisions\n\n| Date | Decision |\n| --- | --- |\n",
+        )
+        .expect("decisions file");
+        root
+    }
+
+    fn snapshot(root: &Path) -> Vec<(String, Vec<u8>)> {
+        fn walk(base: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) {
+            for entry in fs::read_dir(dir).expect("read dir") {
+                let entry = entry.expect("entry");
+                let path = entry.path();
+                let name = path
+                    .strip_prefix(base)
+                    .expect("relative")
+                    .to_string_lossy()
+                    .to_string();
+                if path.is_dir() {
+                    walk(base, &path, out);
+                } else {
+                    out.push((name, fs::read(&path).expect("read file")));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(root, root, &mut out);
+        out.sort_by(|left, right| left.0.cmp(&right.0));
+        out
+    }
+
+    #[test]
+    fn open_builds_a_binding_driven_hub_view() {
+        let view: HubView = open(&fixture()).expect("hub view");
+        assert!(view.has_manifest);
+        assert_eq!(view.name, "Synthetic Project");
+        assert_eq!(view.lang, "fa");
+
+        let decisions = view
+            .bindings
+            .iter()
+            .find(|row| row.id == "decisions")
+            .expect("decisions");
+        assert_eq!(decisions.kind, "table");
+        assert_eq!(decisions.relative, "control/decisions.md");
+        assert!(decisions.present);
+
+        let notes = view
+            .bindings
+            .iter()
+            .find(|row| row.id == "notes")
+            .expect("notes");
+        assert_eq!(notes.entries, 1);
+
+        let missing = view
+            .bindings
+            .iter()
+            .find(|row| row.id == "missing")
+            .expect("missing");
+        assert!(!missing.present);
+
+        assert!(view
+            .diagnostics
+            .iter()
+            .any(|item| item.contains("future_key")));
+    }
+
+    #[test]
+    fn opening_a_workspace_writes_nothing_into_it() {
+        let root = fixture();
+        let before = snapshot(&root);
+        let view = open(&root).expect("hub view");
+        assert!(view.has_manifest);
+        assert_eq!(snapshot(&root), before);
+    }
+
+    #[test]
+    fn a_folder_without_manifest_is_reported_read_only() {
+        let root = tempfile::tempdir().expect("temp dir").keep();
+        fs::write(root.join("note.md"), "# note").expect("note");
+        let before = snapshot(&root);
+        let view = open(&root).expect("hub view");
+        assert!(!view.has_manifest);
+        assert!(view.bindings.is_empty());
+        assert_eq!(snapshot(&root), before);
+    }
+
+    #[test]
+    fn recent_entries_keep_only_a_hash_and_the_manifest_name() {
+        let root = fixture();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let view = open(&root).expect("hub view");
+        record_recent(&data, &root, &view.name).expect("record");
+
+        let raw = fs::read_to_string(data_dir_from(&data)).expect("recent file");
+        assert!(!raw.contains(root.to_string_lossy().as_ref()));
+        assert!(raw.contains("Synthetic Project"));
+        assert_eq!(path_hash(&root).expect("hash").len(), 64);
+        assert_eq!(read_recent(&data).len(), 1);
+    }
+
+    #[test]
+    fn recent_list_is_newest_first_and_bounded() {
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let base = tempfile::tempdir().expect("temp dir").keep();
+        for index in 0..(MAX_RECENT + 2) {
+            let root = base.join(format!("workspace-{index}"));
+            fs::create_dir_all(&root).expect("workspace dir");
+            record_recent(&data, &root, &format!("Project {index}")).expect("record");
+        }
+        let recent = read_recent(&data);
+        assert_eq!(recent.len(), MAX_RECENT);
+        assert_eq!(recent.first().expect("newest").name, "Project 9");
+        assert!(recent
+            .windows(2)
+            .all(|pair| pair[0].opened_at >= pair[1].opened_at));
+    }
+
+    fn data_dir_from(dir: &Path) -> PathBuf {
+        dir.join(super::RECENT_FILE)
+    }
+}

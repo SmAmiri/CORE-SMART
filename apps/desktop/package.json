@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fluent/bundle": "0.19.1",
+    "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/api": "2.13.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
