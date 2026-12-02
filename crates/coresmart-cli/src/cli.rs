@@ -1,0 +1,264 @@
+//! CLI implementation: `coresmart inspect`.
+
+use std::path::{Path, PathBuf};
+
+use clap::{Parser, Subcommand};
+
+use coresmart_core::{resolve_bindings, Manifest, APP_NAME};
+
+/// CORE-SMART command line interface.
+#[derive(Debug, Parser)]
+#[command(
+    name = "coresmart",
+    version,
+    about = "CORE-SMART command line interface"
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Validate a workspace and report every declared binding.
+    Inspect {
+        /// Project folder that may contain a `coresmart.toml` manifest.
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Print the report as JSON instead of aligned text.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+/// Result of `inspect`: the report text plus the process exit code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outcome {
+    pub report: String,
+    pub code: i32,
+}
+
+/// Run a parsed command; returns the process exit code.
+///
+/// Exit codes: `0` ok (or no manifest), `1` error, `2` missing targets.
+pub fn run(cli: Cli) -> i32 {
+    match cli.command {
+        Command::Inspect { root, json } => match inspect(&root, json) {
+            Ok(outcome) => {
+                println!("{}", outcome.report);
+                outcome.code
+            }
+            Err(err) => {
+                eprintln!("{APP_NAME}: error: {err}");
+                1
+            }
+        },
+    }
+}
+
+/// Build the inspect report for `root` (read-only; never writes).
+pub fn inspect(root: &Path, json: bool) -> coresmart_core::Result<Outcome> {
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let manifest = Manifest::try_load(&root)?;
+
+    let mut diagnostics: Vec<String> = Vec::new();
+    let mut code = 0;
+
+    if let Some(manifest) = &manifest {
+        let resolved = resolve_bindings(&root, manifest)?;
+        let missing = resolved.iter().filter(|b| !b.exists).count();
+        code = if missing == 0 { 0 } else { 2 };
+
+        diagnostics.extend(
+            manifest
+                .unknown_keys()
+                .iter()
+                .map(|key| format!("unchecked top-level key: {key}")),
+        );
+        for binding in &resolved {
+            diagnostics.extend(binding.warnings.iter().cloned());
+        }
+
+        let report = if json {
+            render_json(&root, manifest, &resolved, &diagnostics)
+        } else {
+            render_text(&root, manifest, &resolved, &diagnostics)
+        };
+        return Ok(Outcome { report, code });
+    }
+
+    let report = if json {
+        serde_json::json!({
+            "manifest": null,
+            "root": root.display().to_string(),
+            "diagnostics": [],
+            "note": "no coresmart.toml found; the folder was not modified",
+        })
+        .to_string()
+    } else {
+        format!(
+            "{APP_NAME}\nroot: {}\n\nno coresmart.toml found — the folder was not modified.\n\
+             See docs/WORKSPACE-SPEC.md to describe this project.\n",
+            root.display()
+        )
+    };
+    Ok(Outcome { report, code })
+}
+
+fn render_text(
+    root: &Path,
+    manifest: &Manifest,
+    resolved: &[coresmart_core::ResolvedBinding],
+    diagnostics: &[String],
+) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "{APP_NAME} workspace: {}\n",
+        manifest.project.name
+    ));
+    out.push_str(&format!(
+        "manifest: {}\n",
+        root.join(coresmart_core::MANIFEST_FILE).display()
+    ));
+    out.push_str(&format!("schema:   {}\n", manifest.schema));
+    if let Some(id) = &manifest.project.id {
+        out.push_str(&format!(
+            "project:  {id} (lang: {})\n",
+            manifest.project.lang
+        ));
+    }
+    out.push_str("\nbindings:\n");
+    for binding in resolved {
+        let status = if binding.exists { "ok     " } else { "missing" };
+        out.push_str(&format!(
+            "  {status}  {:<14} {:<9} {}\n",
+            binding.id, binding.kind, binding.relative
+        ));
+    }
+    if !diagnostics.is_empty() {
+        out.push_str("\ndiagnostics:\n");
+        for diagnostic in diagnostics {
+            out.push_str(&format!("  - {diagnostic}\n"));
+        }
+    }
+    let missing = resolved.iter().filter(|b| !b.exists).count();
+    out.push_str(&format!(
+        "\n{} binding(s), {missing} missing\n",
+        resolved.len()
+    ));
+    out
+}
+
+fn render_json(
+    root: &Path,
+    manifest: &Manifest,
+    resolved: &[coresmart_core::ResolvedBinding],
+    diagnostics: &[String],
+) -> String {
+    let bindings: Vec<serde_json::Value> = resolved
+        .iter()
+        .map(|b| {
+            serde_json::json!({
+                "id": b.id,
+                "kind": b.kind,
+                "path": b.relative,
+                "exists": b.exists,
+            })
+        })
+        .collect();
+    let missing = resolved.iter().filter(|b| !b.exists).count();
+    serde_json::json!({
+        "project": {
+            "id": manifest.project.id,
+            "name": manifest.project.name,
+            "lang": manifest.project.lang,
+        },
+        "manifest": root.join(coresmart_core::MANIFEST_FILE).display().to_string(),
+        "schema": manifest.schema,
+        "bindings": bindings,
+        "diagnostics": diagnostics,
+        "summary": { "total": resolved.len(), "missing": missing },
+    })
+    .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    const MANIFEST: &str = r#"
+schema = "coresmart/workspace@1"
+
+[project]
+id    = "atlas"
+name  = "Atlas"
+lang  = "en"
+
+[bindings.current-plan]
+kind = "field"
+file = "control/current-plan.md"
+
+[bindings.reports]
+kind = "folder"
+path = "control/reports"
+glob = "*.md"
+"#;
+
+    fn fixture() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempdir().unwrap();
+        let root = dir.path().join("atlas");
+        fs::create_dir_all(root.join("control")).unwrap();
+        fs::write(root.join("control/current-plan.md"), "# Current plan\n").unwrap();
+        fs::write(root.join("coresmart.toml"), MANIFEST).unwrap();
+        (dir, root)
+    }
+
+    #[test]
+    fn reports_missing_targets_with_exit_code_2() {
+        let (_dir, root) = fixture();
+        let outcome = inspect(&root, false).unwrap();
+        assert_eq!(outcome.code, 2);
+        assert!(outcome.report.contains("Atlas"));
+        assert!(outcome.report.contains("missing  reports"));
+        assert!(outcome.report.contains("2 binding(s), 1 missing"));
+    }
+
+    #[test]
+    fn all_present_exits_zero() {
+        let (_dir, root) = fixture();
+        fs::create_dir_all(root.join("control/reports")).unwrap();
+        let outcome = inspect(&root, false).unwrap();
+        assert_eq!(outcome.code, 0);
+    }
+
+    #[test]
+    fn json_report_parses() {
+        let (_dir, root) = fixture();
+        let outcome = inspect(&root, true).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&outcome.report).unwrap();
+        assert_eq!(value["project"]["name"], "Atlas");
+        assert_eq!(value["summary"]["total"], 2);
+        assert_eq!(value["summary"]["missing"], 1);
+    }
+
+    #[test]
+    fn no_manifest_leaves_the_folder_untouched() {
+        let dir = tempdir().unwrap();
+        let outcome = inspect(dir.path(), false).unwrap();
+        assert_eq!(outcome.code, 0);
+        assert!(outcome.report.contains("was not modified"));
+    }
+
+    #[test]
+    fn invalid_manifest_is_an_error() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("coresmart.toml"),
+            "schema = \"coresmart/workspace@2\"\n",
+        )
+        .unwrap();
+        assert!(inspect(dir.path(), false).is_err());
+    }
+}

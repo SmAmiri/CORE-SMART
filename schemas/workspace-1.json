@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/workspace-1.json",
+  "title": "CORE-SMART workspace manifest",
+  "description": "Contract between CORE-SMART and a project folder. See docs/WORKSPACE-SPEC.md.",
+  "type": "object",
+  "required": ["schema", "project", "bindings"],
+  "properties": {
+    "schema": { "const": "coresmart/workspace@1" },
+    "project": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "name": { "type": "string", "minLength": 1 },
+        "lang": { "type": "string", "default": "en" },
+        "root": { "type": "string", "const": "." }
+      }
+    },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "version": { "type": "string" }
+        }
+      }
+    },
+    "bindings": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": { "enum": ["file", "folder", "field", "section", "table", "frontmatter", "canvas"] },
+          "file": { "type": "string" },
+          "path": { "type": "string" },
+          "glob": { "type": "string" },
+          "label": { "type": "string" },
+          "match": { "enum": ["exact", "prefix"] },
+          "heading": { "type": "string" },
+          "level": { "type": "integer", "minimum": 1 },
+          "columns": { "type": "object" },
+          "append": { "type": "boolean" },
+          "index": { "type": "integer", "minimum": 0 },
+          "keys": { "type": "array", "items": { "type": "string" } }
+        },
+        "anyOf": [
+          { "required": ["file"], "not": { "required": ["path"] } },
+          { "required": ["path"], "not": { "required": ["file"] } }
+        ]
+      }
+    }
+  }
+}

@@ -10,9 +10,15 @@ studio, 14 locales) on SolidJS. Its scope and identity differ from a strategic
 project command center, and carrying it would make CORE-SMART's root heavy.
 
 ## Decision
-Create `CORE-SMART` as a new repository with its own history. Port only code we
-wrote ourselves during the experiment (GG-SMART parsing rules, hash-checked
-atomic write), with synthetic test fixtures. Credit NoSidian in the README.
+Create `CORE-SMART` as a new repository with its own history. Nothing from the
+experiment is ported verbatim: the kernel is built as a generic,
+manifest-driven engine (amended 2026-12-02 — the core must be independent of
+any project, so the GG-SMART-specific parser and the Persian-path fixtures
+stay in the experiment archive; control-folder projects will onboard through
+manifests and method packs from M3 on). Techniques proven in the experiment —
+hash-checked atomic writes, prefix-matched labels — are re-implemented
+generally, with synthetic English fixtures plus Unicode-path tests. Credit
+NoSidian in the README.
 
 ## Consequences
 Clean root, clear identity, no inherited modules to disable. More initial work

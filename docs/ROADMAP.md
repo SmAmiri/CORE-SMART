@@ -6,12 +6,15 @@ maintainer from evidence (tests, demo), not from a report alone.
 | # | Milestone | Deliverable | Gate evidence |
 |---|---|---|---|
 | **M0** | Foundation | Vision, architecture, workspace spec, ADRs, license, repo | Maintainer accepts or amends the ADRs |
-| **M1** | Kernel: read | `crates/markdown`, `crates/kernel` workspace + bindings; `schemas/workspace-1.json`; `coresmart inspect <path>` prints entities and diagnostics as JSON | `cargo test` green on synthetic fixtures incl. Persian paths; opening a real project writes zero files |
+| **M1** | Kernel: read | `crates/coresmart-core` manifest + binding resolution; `schemas/workspace-1.json`; `coresmart inspect <path>` prints bindings and diagnostics (text, or JSON with `--json`) | `cargo test` green on synthetic fixtures incl. Unicode paths; opening a real project writes zero files |
 | **M2** | Kernel: write | Proposals, hash-checked atomic writer, audit log, optional git commit of one file; `coresmart propose/apply` | Stale-proposal and path-escape tests; recorded decision appears as a correct table row |
 | **M3** | Packs | Pack format + validator; built-in `smart-control` and `decision-records` packs | A pack can be added without kernel changes; invalid packs rejected with clear errors |
 | **M4** | Desktop shell | Tauri 2 + React app: workspace picker, project hub, decision form with preview and approve, review queue, en/fa, RTL | Manual acceptance script on a real project; UI tests and type check green |
 | **M5** | AI hub | One OpenAI-compatible provider, keychain secrets, Agent Skills loader, MCP server (read-only + proposals) | External agent reads the project via MCP; AI write lands only in the review queue |
 | **M6** | Release v0.1 | Linux packages, CI, contributor docs, privacy-reviewed fixtures, public repository | Clean-machine install; no personal data in repo history |
+
+Status 2026-12-02: M0 awaiting ADR acceptance; M1 kernel + CLI landed and
+green. Live plan and task cards: [HANDOFF.md](HANDOFF.md).
 
 ## After v0.1 (not scheduled)
 

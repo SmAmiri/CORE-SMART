@@ -1,0 +1,50 @@
+//! Kernel error type.
+
+use thiserror::Error;
+
+/// All errors the kernel returns. CLI and UI layers map these to localized
+/// messages; the kernel itself never formats locale text.
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("manifest not found: {0}")]
+    ManifestNotFound(String),
+
+    #[error("cannot read {0}: {1}")]
+    ManifestRead(String, #[source] std::io::Error),
+
+    #[error("cannot parse {0}: {1}")]
+    ManifestParse(String, #[source] toml::de::Error),
+
+    #[error("manifest schema {found:?}: this build understands {supported:?}")]
+    UnsupportedSchema { found: String, supported: String },
+
+    #[error("project name must not be empty")]
+    EmptyProjectName,
+
+    #[error("unsupported project root {0:?}: only \".\" is supported in v0.1")]
+    UnsupportedRoot(String),
+
+    #[error("invalid binding id `{0}`: use lowercase kebab-case (a-z, 0-9, hyphen), at most 64 characters")]
+    BadBindingId(String),
+
+    #[error("unknown binding kind `{kind}` for binding `{id}`")]
+    UnknownBindingKind { id: String, kind: String },
+
+    #[error("binding `{0}` declares neither `file` nor `path`")]
+    MissingBindingPath(String),
+
+    #[error("binding `{0}` declares both `file` and `path`")]
+    AmbiguousBindingPath(String),
+
+    #[error("folder binding `{0}` needs a `glob`")]
+    MissingGlob(String),
+
+    #[error(
+        "binding `{id}` declares an unsafe path `{path}`: paths must be relative, use `/` as \
+         separator, and never contain `..`, empty segments, backslashes or a leading `/`"
+    )]
+    UnsafeBindingPath { id: String, path: String },
+}
+
+/// Convenience alias used throughout the kernel.
+pub type Result<T, E = Error> = std::result::Result<T, E>;

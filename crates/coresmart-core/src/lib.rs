@@ -1,0 +1,25 @@
+//! CORE-SMART kernel — the UI-agnostic domain layer of CORE-SMART.
+//!
+//! The kernel is project-independent: it knows nothing about any specific
+//! project, vault or folder layout. A project describes itself through a
+//! [`coresmart.toml`](MANIFEST_FILE) manifest that maps stable, English
+//! binding ids onto files that already exist in the project, in whatever
+//! language or naming scheme the project uses.
+//!
+//! Invariants (see `docs/adr/`):
+//!
+//! * Zero footprint — opening a workspace never writes into it (ADR-0006).
+//! * Files are the source of truth — the kernel holds no database (ADR-0005).
+//! * The kernel never formats locale text; CLI and UI layers map
+//!   [`Error`] values to localized messages.
+
+pub mod error;
+pub mod manifest;
+pub mod paths;
+
+pub use error::{Error, Result};
+pub use manifest::{Binding, Manifest, Pack, Project, MANIFEST_FILE, SUPPORTED_SCHEMA};
+pub use paths::{resolve_bindings, ResolvedBinding};
+
+/// The name of the application, kept in exactly one place on purpose.
+pub const APP_NAME: &str = "CORE-SMART";

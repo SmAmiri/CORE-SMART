@@ -7,19 +7,19 @@ CORE-SMART's own data directory and **nothing is written into the project**
 (ADR-0006). A user may choose to export it into the project as
 `coresmart.toml` so that it travels with the repository.
 
-## Example: a control-folder project (G&G^SMART style)
+## Example manifest (neutral English project)
 
 ```toml
 schema = "coresmart/workspace@1"
 
 [project]
-id    = "gg-smart"
-name  = "G&G^SMART"
+id    = "atlas"
+name  = "Atlas"
 root  = "."                 # relative to the workspace folder
-lang  = "fa"                # content language; drives RTL rendering
+lang  = "en"                # content language; drives text direction
 
 [[packs]]
-id      = "smart-control"   # goal → plan → section → problem → priority → task → current point → review
+id      = "smart-control"
 version = "^0.1"
 
 [[packs]]
@@ -30,41 +30,49 @@ version = "^0.1"
 
 [bindings.current-plan]
 kind  = "field"             # a "Label: value" line
-file  = "کنترل/وضعیت پروژه/طرح جاری.md"
-label = "طرح جاری"           # matches "**طرح جاری:** …" (bold markers ignored)
+file  = "control/current-plan.md"
+label = "Current plan"
 match = "prefix"            # label may be followed by a note
 
 [bindings.current-point]
 kind  = "file"
-file  = "کنترل/وضعیت پروژه/نقطه فعلی.md"
+file  = "control/current-point.md"
 
 [bindings.problems]
 kind = "file"
-file = "کنترل/مشکلات.md"
+file = "control/problems.md"
 
 [bindings.tasks]
 kind = "file"
-file = "کنترل/کارهای جاری.md"
+file = "control/tasks.md"
 
 [bindings.decisions]
 kind    = "table"           # one entity per table row
-file    = "کنترل/تصمیمات.md"
-columns = { date = "تاریخ", decision = "تصمیم", description = "شرح", related = "مربوط به" }
+file    = "control/decisions.md"
+columns = { date = "Date", decision = "Decision", description = "Description", related = "Related" }
 append  = true              # new rows may be appended through a proposal
 
 [bindings.reports]
 kind = "folder"
-path = "کنترل/گزارش‌ها"
+path = "control/reports"
 glob = "*.md"
 
 [bindings.changelog]
 kind = "file"
-file = "کنترل/وضعیت پروژه/آخرین تغییرات.md"
+file = "control/changelog.md"
 
 [git]
 commit_on_apply = true      # commit exactly the changed file after an approved write
-message_prefix  = "core-smart:"
+message_prefix  = "coresmart:"
 ```
+
+The example uses English paths because the manifest contract is part of the
+English-first core — but a project's *own* file names may be in any language
+or script. Binding ids are the stable, English, kebab-case vocabulary of the
+app; the manifest maps them onto whatever the project already uses. For
+instance, a control-folder project that keeps its files under RTL-named
+folders binds them through `bindings.*.file` without any change to the core;
+method packs (M3) will provide the onboarding recipe for such projects.
 
 ## Binding kinds (v1)
 

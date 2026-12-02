@@ -4,8 +4,9 @@
 strategic thinking — and with every AI model and tool you need, under your
 control.**
 
-> Status: **M0 — foundation.** Design documents only; no code yet.
-> Every decision below is *Proposed* until the maintainer accepts it.
+> Status: **pre-alpha — M1 (kernel + CLI) landed.** All foundational decisions
+> are *Proposed* until the maintainer accepts them.
+> Start here to continue development: [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## What it is
 
@@ -26,6 +27,11 @@ repository, a plain directory) and turns it into a working project hub:
 - **Built to grow.** A small Rust kernel with stable, versioned extension
   points. New views, methods and integrations are added around it, not into it.
 
+CORE-SMART is **project-independent** and **English-first**: its code,
+identifiers and manifest contract are in English, while user-facing text is
+localized (English and Persian ship first) and projects may keep their own
+file names in any language or script.
+
 ## Documents
 
 | Document | Purpose |
@@ -34,7 +40,31 @@ repository, a plain directory) and turns it into a working project hub:
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kernel, layers, data flow, extension model |
 | [docs/WORKSPACE-SPEC.md](docs/WORKSPACE-SPEC.md) | How a project folder is described (`coresmart.toml`) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones to v0.1 and acceptance criteria |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | Continuation plan for contributors and AI assistants |
 | [docs/adr/](docs/adr/) | Architecture decision records |
+
+## Project structure
+
+```
+CORE-SMART/
+├─ crates/
+│  ├─ coresmart-core/     # kernel: manifests, bindings, safe paths (no UI)
+│  └─ coresmart-cli/      # `coresmart` command line interface
+├─ docs/                  # vision, architecture, spec, roadmap, ADRs
+├─ schemas/               # JSON Schema for coresmart.toml
+├─ locales/               # Fluent catalogues (en, fa)
+└─ scripts/               # i18n parity + Markdown link checks
+```
+
+## Quick start
+
+```bash
+cargo test --workspace                          # run all tests
+cargo run -p coresmart-cli -- inspect <folder>  # inspect any project folder
+```
+
+`inspect` is read-only: it reports the project's declared bindings and
+missing files, and never writes into the folder it opens.
 
 ## Acknowledgements
 
