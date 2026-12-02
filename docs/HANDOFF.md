@@ -137,6 +137,8 @@ names through bindings) — with zero GG-specific names in the core.
 DoD: a pack installs without kernel changes; invalid packs rejected with
 clear errors.
 
+The documented onboarding recipe is [ONBOARDING.md](ONBOARDING.md).
+
 ### M4 — Desktop shell
 
 Tauri 2 + React 18 + TypeScript + Vite. Workspace picker, hub views driven by

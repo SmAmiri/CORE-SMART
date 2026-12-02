@@ -39,6 +39,7 @@ file names in any language or script.
 | [docs/VISION.md](docs/VISION.md) | Why CORE-SMART exists, principles, non-goals |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kernel, layers, data flow, extension model |
 | [docs/WORKSPACE-SPEC.md](docs/WORKSPACE-SPEC.md) | How a project folder is described (`coresmart.toml`) |
+| [docs/ONBOARDING.md](docs/ONBOARDING.md) | Onboarding recipe and Unicode binding mapping |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones to v0.1 and acceptance criteria |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Continuation plan for contributors and AI assistants |
 | [docs/adr/](docs/adr/) | Architecture decision records |
