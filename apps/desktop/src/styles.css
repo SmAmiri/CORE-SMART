@@ -24,3 +24,19 @@ body {
   border-inline-start: 2px solid currentColor;
   padding-inline-start: 0.75rem;
 }
+.decision-form {
+  margin-block-start: 1.5rem;
+}
+
+.decision-editor {
+  border: 1px solid currentColor;
+  min-height: 6rem;
+}
+
+.diff-added {
+  margin-inline-start: 1rem;
+}
+
+.diff-removed {
+  margin-inline-start: 1rem;
+}

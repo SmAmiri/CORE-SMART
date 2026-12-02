@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::decision::{self, DecisionTarget, ProposalView};
 use crate::workspace::{self, HubView, RecentWorkspace};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -54,4 +55,29 @@ pub fn open_workspace(path: String) -> std::result::Result<HubView, String> {
 #[tauri::command]
 pub fn list_recent_workspaces() -> std::result::Result<Vec<RecentWorkspace>, String> {
     Ok(workspace::read_recent(&workspace::data_dir()))
+}
+
+/// Read the editable region of a writable binding without touching the file.
+#[tauri::command]
+pub fn decision_target(
+    root: String,
+    binding: String,
+) -> std::result::Result<DecisionTarget, String> {
+    decision::target(&PathBuf::from(root), &binding).map_err(|error| error.to_string())
+}
+
+/// Create a human proposal with the exact base hash; no write into the project.
+#[tauri::command]
+pub fn propose_decision(
+    root: String,
+    binding: String,
+    content: String,
+) -> std::result::Result<ProposalView, String> {
+    decision::propose(&PathBuf::from(root), &binding, &content).map_err(|error| error.to_string())
+}
+
+/// Explicit approval: apply one proposal on the M2 path, never auto-apply.
+#[tauri::command]
+pub fn approve_decision(root: String, id: String) -> std::result::Result<ProposalView, String> {
+    decision::approve(&PathBuf::from(root), &id).map_err(str::to_string)
 }

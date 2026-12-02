@@ -512,6 +512,7 @@ dependencies = [
 name = "coresmart-desktop"
 version = "0.1.0"
 dependencies = [
+ "coresmart-cli",
  "coresmart-core",
  "serde",
  "serde_json",

@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import type { AppInfo } from "./generated/AppInfo";
+import type { DecisionTarget } from "./generated/DecisionTarget";
+import type { ProposalView } from "./generated/ProposalView";
 import type { HubView } from "./generated/HubView";
 import type { RecentWorkspace } from "./generated/RecentWorkspace";
 import { bindingCounts, shortHash } from "./hub";
+import { CodeEditor } from "./CodeEditor";
+import { approveDecision, decisionTarget, proposeDecision } from "./decision";
+import { diffLines } from "./diff";
 import { DEFAULT_LOCALE, textDirection, translate, type Locale } from "./i18n";
 import { getAppInfo } from "./ipc";
 import { listRecentWorkspaces, openWorkspace, pickDirectory } from "./workspace";
@@ -13,6 +18,12 @@ export function App() {
   const [view, setView] = useState<HubView | null>(null);
   const [recent, setRecent] = useState<RecentWorkspace[]>([]);
   const [failed, setFailed] = useState(false);
+  const [rootPath, setRootPath] = useState<string | null>(null);
+  const [bindingId, setBindingId] = useState("");
+  const [target, setTarget] = useState<DecisionTarget | null>(null);
+  const [draft, setDraft] = useState("");
+  const [proposal, setProposal] = useState<ProposalView | null>(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -31,7 +42,59 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!rootPath || !bindingId) {
+      setTarget(null);
+      return;
+    }
+    let active = true;
+    void decisionTarget(rootPath, bindingId)
+      .then((loaded) => {
+        if (!active) return;
+        setTarget(loaded);
+        setDraft(loaded.current);
+        setProposal(null);
+        setDecisionError(null);
+      })
+      .catch(() => {
+        if (active) setDecisionError("failed");
+      });
+    return () => {
+      active = false;
+    };
+  }, [rootPath, bindingId]);
+
   const nextLocale: Locale = locale === "fa" ? "en" : "fa";
+
+  const writableBindings = view?.bindings.filter(
+    (binding) => binding.kind === "field" || binding.kind === "table"
+  ) ?? [];
+
+  async function handlePropose(): Promise<void> {
+    if (!rootPath || !target) return;
+    try {
+      setProposal(await proposeDecision(rootPath, target.binding, draft));
+      setDecisionError(null);
+    } catch {
+      setDecisionError("failed");
+    }
+  }
+
+  async function handleApprove(): Promise<void> {
+    if (!rootPath || !proposal) return;
+    const binding = proposal.binding;
+    try {
+      await approveDecision(rootPath, proposal.id);
+      setProposal(null);
+      setDecisionError(null);
+      setView(await openWorkspace(rootPath));
+      const refreshed = await decisionTarget(rootPath, binding);
+      setTarget(refreshed);
+      setDraft(refreshed.current);
+    } catch (error) {
+      setDecisionError(typeof error === "string" ? error : "failed");
+    }
+  }
 
   async function handleOpen(): Promise<void> {
     setFailed(false);
@@ -39,7 +102,13 @@ export function App() {
     if (!path) return;
     try {
       const opened = await openWorkspace(path);
+      setRootPath(path);
       setView(opened);
+      const writable = opened.bindings.find(
+        (binding) => binding.kind === "field" || binding.kind === "table"
+      );
+      setBindingId(writable?.id ?? "");
+      setTarget(null);
       setRecent(await listRecentWorkspaces());
     } catch {
       setFailed(true);
@@ -109,6 +178,47 @@ export function App() {
                   ))}
                 </ul>
               )}
+              {writableBindings.length > 0 ? (
+                <section className="decision-form">
+                  <h3>{translate(locale, "decision-title")}</h3>
+                  <label>
+                    {translate(locale, "decision-binding")}
+                    <select value={bindingId} onChange={(event) => setBindingId(event.target.value)}>
+                      {writableBindings.map((binding) => (
+                        <option key={binding.id} value={binding.id}>
+                          {binding.id} ({binding.kind})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <CodeEditor key={bindingId} value={draft} dir={textDirection(locale)} onChange={setDraft} />
+                  <h4>{translate(locale, "decision-preview")}</h4>
+                  <div className="diff">
+                    {diffLines(target?.current ?? "", draft).map((line, index) => (
+                      <p key={index} className={"diff-" + line.kind}>
+                        {line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}
+                        {line.text}
+                      </p>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => void handlePropose()}>
+                    {translate(locale, "action-propose")}
+                  </button>
+                  {proposal ? (
+                    <div>
+                      <p>
+                        {translate(locale, "decision-created")} {proposal.id} · {proposal.base_hash.slice(0, 8)}
+                      </p>
+                      <button type="button" onClick={() => void handleApprove()}>
+                        {translate(locale, "action-approve")}
+                      </button>
+                    </div>
+                  ) : null}
+                  {decisionError ? (
+                    <p role="alert">{translate(locale, "error-decision-" + decisionError)}</p>
+                  ) : null}
+                </section>
+              ) : null}
             </div>
           ) : null}
         </section>

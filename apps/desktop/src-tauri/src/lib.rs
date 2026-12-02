@@ -1,4 +1,5 @@
 mod commands;
+mod decision;
 mod workspace;
 
 pub fn run() {
@@ -7,7 +8,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::open_workspace,
-            commands::list_recent_workspaces
+            commands::list_recent_workspaces,
+            commands::decision_target,
+            commands::propose_decision,
+            commands::approve_decision,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run CORE-SMART");

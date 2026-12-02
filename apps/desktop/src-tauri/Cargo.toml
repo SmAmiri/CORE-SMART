@@ -10,6 +10,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 coresmart-core = { path = "../../../crates/coresmart-core" }
+coresmart-cli = { path = "../../../crates/coresmart-cli" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { version = "2", default-features = false, features = ["wry"] }

@@ -11,9 +11,13 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
     "@fluent/bundle": "0.19.1",
-    "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
+    "codemirror": "6.0.2",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
