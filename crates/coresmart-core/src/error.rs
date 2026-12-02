@@ -82,6 +82,21 @@ pub enum Error {
 
     #[error("cannot canonicalize workspace path {0}: {1}")]
     WorkspaceCanonicalize(String, #[source] std::io::Error),
+
+    #[error("stale proposal: base hash {expected} does not match current hash {actual}")]
+    StaleHash { expected: String, actual: String },
+
+    #[error("unsafe write target `{0}`: path must stay inside the workspace")]
+    WriteTargetEscape(String),
+
+    #[error("target file {0} is not UTF-8")]
+    TargetNotUtf8(String),
+
+    #[error("cannot find {0} in the target file")]
+    TargetRegionNotFound(String),
+
+    #[error("cannot write {0}: {1}")]
+    WriteIo(String, #[source] std::io::Error),
 }
 
 /// Convenience alias used throughout the kernel.

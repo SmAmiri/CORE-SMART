@@ -20,6 +20,7 @@ pub mod manifest;
 pub mod paths;
 pub mod proposal;
 pub mod unicode;
+pub mod writer;
 
 pub use error::{Error, Result};
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
@@ -30,6 +31,7 @@ pub use proposal::{
     new_id, sha256_hex, workspace_dir, Origin, Proposal, Status, Store, PROPOSALS_DIR,
 };
 pub use unicode::{find_path, nfc};
+pub use writer::{apply, Edit, FieldMatch};
 
 /// The name of the application, kept in exactly one place on purpose.
 pub const APP_NAME: &str = "CORE-SMART";

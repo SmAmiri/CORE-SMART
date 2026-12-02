@@ -78,6 +78,11 @@ pub struct Proposal {
 }
 
 impl Proposal {
+    /// Record that the target file changed after this proposal was made.
+    pub fn mark_stale(&mut self) {
+        self.status = Status::Stale;
+    }
+
     pub fn new(
         origin: Origin,
         binding: impl Into<String>,
