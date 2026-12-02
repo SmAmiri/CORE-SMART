@@ -111,6 +111,24 @@ pub enum Error {
         #[source]
         source: serde_json::Error,
     },
+
+    #[error("unknown binding `{0}`")]
+    UnknownBinding(String),
+
+    #[error("binding `{id}` of kind `{kind}` cannot be written")]
+    UnsupportedWriteKind { id: String, kind: String },
+
+    #[error("proposal `{0}` not found")]
+    ProposalNotFound(String),
+
+    #[error("proposal `{0}` is no longer pending")]
+    ProposalNotPending(String),
+
+    #[error("unknown origin `{0}`: use `ai` or `human`")]
+    BadOrigin(String),
+
+    #[error("git {0} failed: {1}")]
+    GitCommand(String, String),
 }
 
 /// Convenience alias used throughout the kernel.

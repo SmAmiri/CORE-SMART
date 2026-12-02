@@ -53,7 +53,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | `27a11f8` | M1 card — folder listing via glob + CLI entries (8 tests) |
 | *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form; ADR-0014 records the 13 M2 write-path decisions |
 | *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
-| *M2* | M2.1–M2.3 complete (8 + 11 + 8 new tests); M2.4 CLI is next |
+| *M2* | M2.1–M2.4 complete (8 + 11 + 8 + 11 new tests); milestone awaits maintainer review |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real
@@ -119,9 +119,12 @@ atomic writes, append-only audit, `propose`/`apply`/`list`).
    hash-named workspace folder under `CORE-SMART Data`. Events carry kind,
    proposal id, origin and binding — never local paths or personal data.
    Evidence: 8 new tests.
-4. CLI: `coresmart propose --binding decisions --content-file x.md`,
-   `coresmart apply <id>`; git commit of exactly the changed file when
-   `[git] commit_on_apply = true`.
+4. [x] **M2.4** CLI: `coresmart propose --binding <id> --content-file <file>`,
+   `coresmart apply <id>` and `coresmart list`. `--data-dir` overrides the
+   default `CORE-SMART Data` location. A stale hash marks the proposal `stale`
+   and is logged; an already-applied proposal cannot be applied twice. When
+   `[git] commit_on_apply = true`, only the changed file is staged and
+   committed (with `message_prefix`); never push. Evidence: 11 new tests.
 DoD: unit tests for stale-hash rejection, path escape, atomic replace;
 integration test appending a row to a synthetic decisions-table binding.
 

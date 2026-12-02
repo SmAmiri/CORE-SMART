@@ -1,11 +1,14 @@
 //! CLI implementation: `coresmart inspect`.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 
-use coresmart_core::{resolve_bindings, FolderEntry, Manifest, APP_NAME};
+use coresmart_core::{resolve_bindings, Error, FolderEntry, Manifest, Origin, APP_NAME};
+
+use crate::workflow;
 
 /// CORE-SMART command line interface.
 #[derive(Debug, Parser)]
@@ -15,6 +18,9 @@ use coresmart_core::{resolve_bindings, FolderEntry, Manifest, APP_NAME};
     about = "CORE-SMART command line interface"
 )]
 pub struct Cli {
+    /// Application data directory; overrides the default per-user location.
+    #[arg(long, global = true)]
+    pub data_dir: Option<PathBuf>,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -30,19 +36,59 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Create a proposal against the exact bytes of a binding file.
+    Propose {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Writable binding id (`field` or `table`).
+        #[arg(long)]
+        binding: String,
+        /// File holding the proposed new value or table row.
+        #[arg(long)]
+        content_file: PathBuf,
+        /// Author of the proposal: `ai` or `human`.
+        #[arg(long, default_value = "ai")]
+        origin: String,
+    },
+    /// Apply an approved proposal by id.
+    Apply {
+        id: String,
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
+    /// List stored proposals, oldest first.
+    List {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
 }
 
-/// Result of `inspect`: the report text plus the process exit code.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Outcome {
-    pub report: String,
-    pub code: i32,
+fn parse_origin(value: &str) -> coresmart_core::Result<Origin> {
+    match value {
+        "ai" => Ok(Origin::Ai),
+        "human" => Ok(Origin::Human),
+        other => Err(Error::BadOrigin(other.to_string())),
+    }
+}
+
+fn report<T>(result: coresmart_core::Result<T>, render: impl FnOnce(T) -> String) -> i32 {
+    match result {
+        Ok(value) => {
+            println!("{}", render(value));
+            0
+        }
+        Err(err) => {
+            eprintln!("{APP_NAME}: error: {err}");
+            1
+        }
+    }
 }
 
 /// Run a parsed command; returns the process exit code.
 ///
 /// Exit codes: `0` ok (or no manifest), `1` error, `2` missing targets.
 pub fn run(cli: Cli) -> i32 {
+    let data_dir = cli.data_dir.unwrap_or_else(workflow::default_data_dir);
     match cli.command {
         Command::Inspect { root, json } => match inspect(&root, json) {
             Ok(outcome) => {
@@ -54,7 +100,50 @@ pub fn run(cli: Cli) -> i32 {
                 1
             }
         },
+        Command::Propose {
+            root,
+            binding,
+            content_file,
+            origin,
+        } => {
+            let content = fs::read_to_string(&content_file)
+                .map_err(|source| Error::WriteIo(content_file.display().to_string(), source));
+            let prepared =
+                content.and_then(|text| parse_origin(&origin).map(|origin| (text, origin)));
+            match prepared {
+                Ok((text, origin)) => report(
+                    workflow::propose(&root, &data_dir, &binding, &text, origin),
+                    |proposal| proposal.id,
+                ),
+                Err(err) => {
+                    eprintln!("{APP_NAME}: error: {err}");
+                    1
+                }
+            }
+        }
+        Command::Apply { id, root } => report(workflow::apply(&root, &data_dir, &id), |proposal| {
+            format!("applied {}", proposal.id)
+        }),
+        Command::List { root } => report(workflow::list(&root, &data_dir), |proposals| {
+            proposals
+                .iter()
+                .map(|proposal| {
+                    format!(
+                        "{}  {}  {:?}",
+                        proposal.id, proposal.binding, proposal.status
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        }),
     }
+}
+
+/// Result of `inspect`: the report text plus the process exit code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outcome {
+    pub report: String,
+    pub code: i32,
 }
 
 /// Build the inspect report for `root` (read-only; never writes).

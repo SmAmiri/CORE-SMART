@@ -1,0 +1,347 @@
+//! CLI tests: propose / apply / list and the optional single-file git commit.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use clap::Parser;
+use coresmart_cli::workflow::{apply, list, propose};
+use coresmart_cli::{Cli, Command as CliCommand};
+use coresmart_core::audit::{AuditLog, EventKind};
+use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, Status, Store};
+use coresmart_core::{Error, MANIFEST_FILE};
+use tempfile::tempdir;
+
+const TABLE: &str =
+    "# Decisions\n\n| Date | Decision |\n| --- | --- |\n| 2026-01-01 | First |\n\nTail\n";
+const ROW: &str = "| 2026-12-02 | Second |";
+
+struct Fixture {
+    _dir: tempfile::TempDir,
+    root: PathBuf,
+    data: PathBuf,
+    target: PathBuf,
+}
+
+fn git(root: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+fn manifest(commit_on_apply: bool) -> String {
+    format!(
+        r#"
+schema = "coresmart/workspace@1"
+
+[project]
+name = "Atlas"
+
+[bindings.decisions]
+kind = "table"
+file = "control/decisions.md"
+append = true
+
+[git]
+commit_on_apply = {commit_on_apply}
+message_prefix = "coresmart: "
+"#
+    )
+}
+
+fn fixture(commit_on_apply: bool) -> Fixture {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("atlas");
+    fs::create_dir_all(root.join("control")).unwrap();
+    let target = root.join("control/decisions.md");
+    fs::write(&target, TABLE).unwrap();
+    fs::write(root.join(MANIFEST_FILE), manifest(commit_on_apply)).unwrap();
+    git(&root, &["init", "-q"]);
+    git(&root, &["config", "user.name", "Test"]);
+    git(&root, &["config", "user.email", "test@example.invalid"]);
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-q", "-m", "initial"]);
+    let data = dir.path().join("CORE-SMART Data");
+    Fixture {
+        _dir: dir,
+        root,
+        data,
+        target,
+    }
+}
+
+fn snapshot(root: &Path) -> BTreeSet<String> {
+    fn walk(base: &Path, dir: &Path, out: &mut BTreeSet<String>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let relative = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if path.is_dir() {
+                walk(base, &path, out);
+            } else {
+                out.insert(relative);
+            }
+        }
+    }
+    let mut out = BTreeSet::new();
+    walk(root, root, &mut out);
+    out
+}
+
+fn store_of(fixture: &Fixture) -> Store {
+    Store::new(workspace_dir(&fixture.data, &fixture.root).unwrap())
+}
+
+fn audit_of(fixture: &Fixture) -> AuditLog {
+    AuditLog::new(workspace_dir(&fixture.data, &fixture.root).unwrap())
+}
+
+#[test]
+fn propose_stores_json_and_logs_without_touching_the_project() {
+    let fixture = fixture(false);
+    let before = snapshot(&fixture.root);
+
+    let proposal = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();
+
+    assert_eq!(
+        proposal.base_hash,
+        sha256_hex(&fs::read(&fixture.target).unwrap())
+    );
+    assert_eq!(proposal.status, Status::Pending);
+    assert_eq!(
+        store_of(&fixture).get(&proposal.id).unwrap(),
+        Some(proposal.clone())
+    );
+    let events = audit_of(&fixture).read_all().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].kind, EventKind::Proposed);
+    assert_eq!(snapshot(&fixture.root), before);
+}
+
+#[test]
+fn propose_rejects_unknown_bindings() {
+    let fixture = fixture(false);
+    assert!(matches!(
+        propose(&fixture.root, &fixture.data, "missing", ROW, Origin::Ai),
+        Err(Error::UnknownBinding(_))
+    ));
+}
+
+#[test]
+fn propose_rejects_non_writable_bindings() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("atlas");
+    fs::create_dir_all(root.join("control/reports")).unwrap();
+    fs::write(
+        root.join(MANIFEST_FILE),
+        r#"
+schema = "coresmart/workspace@1"
+[project]
+name = "Atlas"
+[bindings.reports]
+kind = "folder"
+path = "control/reports"
+glob = "*.md"
+"#,
+    )
+    .unwrap();
+
+    assert!(matches!(
+        propose(
+            &root,
+            &dir.path().join("CORE-SMART Data"),
+            "reports",
+            ROW,
+            Origin::Ai
+        ),
+        Err(Error::UnsupportedWriteKind { .. })
+    ));
+}
+
+#[test]
+fn apply_writes_the_row_marks_applied_and_logs() {
+    let fixture = fixture(false);
+    let proposal = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();
+
+    let applied = apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    assert_eq!(applied.status, Status::Applied);
+    assert!(fs::read_to_string(&fixture.target).unwrap().contains(ROW));
+    let events = audit_of(&fixture).read_all().unwrap();
+    assert_eq!(events[1].kind, EventKind::Applied);
+}
+
+#[test]
+fn apply_marks_stale_and_logs_when_the_target_changed_after_proposal() {
+    let fixture = fixture(false);
+    let proposal = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();
+    fs::write(&fixture.target, "# Changed entirely\n").unwrap();
+
+    let error = apply(&fixture.root, &fixture.data, &proposal.id).unwrap_err();
+
+    assert!(matches!(error, Error::StaleHash { .. }));
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Stale
+    );
+    assert_eq!(
+        audit_of(&fixture).read_all().unwrap()[1].kind,
+        EventKind::Stale
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.target).unwrap(),
+        "# Changed entirely\n"
+    );
+}
+
+#[test]
+fn a_proposal_cannot_be_applied_twice() {
+    let fixture = fixture(false);
+    let proposal = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();
+    apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    let error = apply(&fixture.root, &fixture.data, &proposal.id).unwrap_err();
+    assert!(matches!(error, Error::ProposalNotPending(_)));
+}
+
+#[test]
+fn commit_on_apply_commits_only_the_changed_file() {
+    let fixture = fixture(true);
+    let other = fixture.root.join("control/other.md");
+    fs::write(&other, "uncommitted work\n").unwrap();
+    let proposal = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();
+
+    apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    let names = Command::new("git")
+        .args(["show", "--pretty=format:", "--name-only", "HEAD"])
+        .current_dir(&fixture.root)
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&names.stdout).trim(),
+        "control/decisions.md"
+    );
+    let status = Command::new("git")
+        .args(["status", "--short"])
+        .current_dir(&fixture.root)
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&status.stdout).contains("control/other.md"));
+    let message = Command::new("git")
+        .args(["log", "-1", "--pretty=format:%s"])
+        .current_dir(&fixture.root)
+        .output()
+        .unwrap();
+    let subject = String::from_utf8_lossy(&message.stdout);
+    assert!(subject.starts_with("coresmart: "));
+    assert!(subject.contains(&proposal.id));
+}
+
+#[test]
+fn no_commit_is_created_when_the_setting_is_off() {
+    let fixture = fixture(false);
+    let proposal = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();
+
+    apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    let log = Command::new("git")
+        .args(["rev-list", "--count", "HEAD"])
+        .current_dir(&fixture.root)
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&log.stdout).trim(), "1");
+}
+
+#[test]
+fn list_returns_proposals_oldest_first() {
+    let fixture = fixture(false);
+    let first = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();
+    let second = propose(
+        &fixture.root,
+        &fixture.data,
+        "decisions",
+        "| 2026-12-03 | Third |",
+        Origin::Human,
+    )
+    .unwrap();
+
+    let listed = list(&fixture.root, &fixture.data).unwrap();
+
+    assert_eq!(
+        listed
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![first.id.as_str(), second.id.as_str()]
+    );
+}
+
+#[test]
+fn field_binding_uses_its_label_and_match_from_the_manifest() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("atlas");
+    fs::create_dir_all(root.join("control")).unwrap();
+    let target = root.join("control/plan.md");
+    fs::write(&target, "Current plan (draft): Old\nBody\n").unwrap();
+    fs::write(
+        root.join(MANIFEST_FILE),
+        r#"
+schema = "coresmart/workspace@1"
+[project]
+name = "Atlas"
+[bindings.current-plan]
+kind = "field"
+file = "control/plan.md"
+label = "Current plan"
+match = "prefix"
+"#,
+    )
+    .unwrap();
+    let data = dir.path().join("CORE-SMART Data");
+    let proposal = propose(&root, &data, "current-plan", "New", Origin::Human).unwrap();
+
+    apply(&root, &data, &proposal.id).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&target).unwrap(),
+        "Current plan (draft): New\nBody\n"
+    );
+}
+
+#[test]
+fn cli_parses_the_three_write_commands() {
+    let parsed = Cli::try_parse_from([
+        "coresmart",
+        "--data-dir",
+        "/tmp/data",
+        "propose",
+        "--binding",
+        "decisions",
+        "--content-file",
+        "row.md",
+    ])
+    .unwrap();
+    assert!(matches!(parsed.command, CliCommand::Propose { .. }));
+
+    let parsed = Cli::try_parse_from(["coresmart", "apply", "01K0"]).unwrap();
+    assert!(matches!(parsed.command, CliCommand::Apply { .. }));
+
+    let parsed = Cli::try_parse_from(["coresmart", "list"]).unwrap();
+    assert!(matches!(parsed.command, CliCommand::List { .. }));
+}
