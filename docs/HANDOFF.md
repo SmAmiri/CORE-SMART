@@ -51,7 +51,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | `35c60ac` | docs — continuation handoff |
 | `4ef38b8` | M1 card — minimal front matter reader (7 tests) |
 | `27a11f8` | M1 card — folder listing via glob + CLI entries (8 tests) |
-| *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form |
+| *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form; ADR-0014 records the 13 M2 write-path decisions |
 | *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
 
 All verification commands are green on the latest commit (test counts are in
@@ -99,11 +99,16 @@ Evidence 2026-12-02: 34 tests green. The inspect report (text and --json)
 includes folder entries with title/date peeked from front matter. The M1
 gate decision belongs to the maintainer; the implementation side is done.
 
-### M2 — Kernel: write
+### M2 — Kernel: write (current)
 
-1. Proposal model in `coresmart-core::proposal`: id, origin (human|ai),
-   binding id, new content, `base_hash` (SHA-256 of file at proposal time),
-   created_at, status.
+Decisions: [ADR-0014](adr/0014-m2-write-path-decisions.md) (ULIDs, one JSON
+file per proposal, SHA-256 base hash, hashed workspace folder, stale status,
+atomic writes, append-only audit, `propose`/`apply`/`list`).
+
+1. [x] **M2.1** Proposal model in `coresmart-core::proposal`: ULID id, origin
+   (human|ai), binding id, new content, `base_hash` (SHA-256 of exact file
+   bytes), created_at, status; one JSON file per proposal in the hash-named
+   workspace folder under `CORE-SMART Data`. Evidence: 8 new tests.
 2. Hash-checked atomic writer: read → hash → compare `base_hash` → write
    temp file in same dir → rename. Stale hash → error, nothing written.
 3. Audit log: JSON lines in the app data directory (per workspace).

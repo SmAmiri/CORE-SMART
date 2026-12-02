@@ -64,6 +64,24 @@ pub enum Error {
          separator, and never contain `..`, empty segments, backslashes or a leading `/`"
     )]
     UnsafeBindingPath { id: String, path: String },
+
+    #[error("invalid proposal id `{0}`")]
+    BadProposalId(String),
+
+    #[error("proposal {0} already exists")]
+    ProposalExists(String),
+
+    #[error("cannot access proposal store at {0}: {1}")]
+    ProposalIo(String, #[source] std::io::Error),
+
+    #[error("cannot encode proposal {0}: {1}")]
+    ProposalEncode(String, #[source] serde_json::Error),
+
+    #[error("cannot decode proposal {0}: {1}")]
+    ProposalDecode(String, #[source] serde_json::Error),
+
+    #[error("cannot canonicalize workspace path {0}: {1}")]
+    WorkspaceCanonicalize(String, #[source] std::io::Error),
 }
 
 /// Convenience alias used throughout the kernel.
