@@ -134,7 +134,7 @@ impl Manifest {
         let raw = fs::read_to_string(&file)
             .map_err(|e| Error::ManifestRead(file.display().to_string(), e))?;
         let manifest: Manifest = toml::from_str(&raw)
-            .map_err(|e| Error::ManifestParse(file.display().to_string(), e))?;
+            .map_err(|e| Error::ManifestParse(file.display().to_string(), Box::new(e)))?;
         manifest.validate()?;
         Ok(Some(manifest))
     }

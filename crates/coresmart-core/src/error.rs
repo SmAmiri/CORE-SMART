@@ -13,7 +13,7 @@ pub enum Error {
     ManifestRead(String, #[source] std::io::Error),
 
     #[error("cannot parse {0}: {1}")]
-    ManifestParse(String, #[source] toml::de::Error),
+    ManifestParse(String, #[source] Box<toml::de::Error>),
 
     #[error("manifest schema {found:?}: this build understands {supported:?}")]
     UnsupportedSchema { found: String, supported: String },
@@ -129,6 +129,39 @@ pub enum Error {
 
     #[error("git {0} failed: {1}")]
     GitCommand(String, String),
+
+    #[error("pack not found: {0}")]
+    PackNotFound(String),
+
+    #[error("cannot read {0}: {1}")]
+    PackRead(String, #[source] std::io::Error),
+
+    #[error("cannot parse {0}: {1}")]
+    PackParse(String, #[source] Box<toml::de::Error>),
+
+    #[error("pack schema {found:?}: this build understands {supported:?}")]
+    UnsupportedPackSchema { found: String, supported: String },
+
+    #[error("invalid {section} id `{id}`: use lowercase kebab-case (a-z, 0-9, hyphen), at most 64 characters")]
+    BadPackId { section: String, id: String },
+
+    #[error("pack version must not be empty")]
+    EmptyPackVersion,
+
+    #[error("pack version `{0}` must be exact; ranges and wildcards are not supported")]
+    RangePackVersion(String),
+
+    #[error("unknown entity kind `{kind}` for entity `{id}`")]
+    UnknownEntityKind { id: String, kind: String },
+
+    #[error("unsafe path `{path}` in {section}")]
+    UnsafePackPath { section: String, path: String },
+
+    #[error("duplicate {section} id `{id}` in a pack")]
+    DuplicatePackItem { section: String, id: String },
+
+    #[error("gate `{gate}` refers to undeclared entity `{entity}`")]
+    UnknownPackEntity { gate: String, entity: String },
 }
 
 /// Convenience alias used throughout the kernel.

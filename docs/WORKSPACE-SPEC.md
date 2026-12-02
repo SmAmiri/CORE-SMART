@@ -21,11 +21,11 @@ lang  = "en"                # content language; drives text direction
 
 [[packs]]
 id      = "smart-control"
-version = "^0.1"
+version = "0.1.0"
 
 [[packs]]
 id      = "decision-records"
-version = "^0.1"
+version = "0.1.0"
 
 # Bindings: where each entity type lives in this project's files.
 
@@ -109,5 +109,6 @@ files: no file or directory is created inside the project.
   manifest must bind every required type.
 - Unknown keys are reported, not silently ignored.
 - The schema is published as JSON Schema in `schemas/workspace-1.json` (M1).
-- From M3 on, a **native wizard** generates manifests from method packs
-  (ADR-0013); hand-editing stays supported.
+- M3 ships a documented onboarding recipe for method packs; the **native
+  wizard** arrives with the desktop shell in M4 (ADR-0015). Hand-editing
+  stays supported.

@@ -18,6 +18,7 @@ pub mod error;
 pub mod frontmatter;
 pub mod listing;
 pub mod manifest;
+pub mod pack;
 pub mod paths;
 pub mod proposal;
 pub mod unicode;
@@ -28,6 +29,10 @@ pub use error::{Error, Result};
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
 pub use listing::{list_folders, FolderEntry};
 pub use manifest::{Binding, Manifest, Pack, Project, MANIFEST_FILE, SUPPORTED_SCHEMA};
+pub use pack::{
+    load as load_pack, parse as parse_pack, PackReport, PACK_FILE,
+    SUPPORTED_SCHEMA as SUPPORTED_PACK_SCHEMA,
+};
 pub use paths::{resolve_bindings, ResolvedBinding};
 pub use proposal::{
     new_id, sha256_hex, workspace_dir, Origin, Proposal, Status, Store, PROPOSALS_DIR,

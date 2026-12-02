@@ -61,6 +61,21 @@ pub enum Command {
         #[arg(default_value = ".")]
         root: PathBuf,
     },
+    /// Inspect method packs.
+    Pack {
+        #[command(subcommand)]
+        command: PackCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PackCommand {
+    /// Validate a method pack folder.
+    Validate {
+        /// Folder containing `pack.toml`.
+        #[arg(default_value = ".")]
+        dir: PathBuf,
+    },
 }
 
 fn parse_origin(value: &str) -> coresmart_core::Result<Origin> {
@@ -82,6 +97,28 @@ fn report<T>(result: coresmart_core::Result<T>, render: impl FnOnce(T) -> String
             1
         }
     }
+}
+
+/// Validate a method pack folder and build its read-only text report.
+pub fn validate_pack(dir: &Path) -> coresmart_core::Result<String> {
+    let report = coresmart_core::pack::load(dir)?;
+    let mut out = format!(
+        "pack: {} {}\nschema: {}\nentities: {}, templates: {}, views: {}, gates: {}\n",
+        report.pack.pack.id,
+        report.pack.pack.version,
+        report.pack.schema,
+        report.pack.entities.len(),
+        report.pack.templates.len(),
+        report.pack.views.len(),
+        report.pack.gates.len(),
+    );
+    if !report.warnings.is_empty() {
+        out.push_str("\ndiagnostics:\n");
+        for warning in &report.warnings {
+            out.push_str(&format!("  - {warning}\n"));
+        }
+    }
+    Ok(out)
 }
 
 /// Run a parsed command; returns the process exit code.
@@ -136,6 +173,9 @@ pub fn run(cli: Cli) -> i32 {
                 .collect::<Vec<_>>()
                 .join("\n")
         }),
+        Command::Pack { command } => match command {
+            PackCommand::Validate { dir } => report(validate_pack(&dir), |text| text),
+        },
     }
 }
 
