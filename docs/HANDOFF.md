@@ -50,7 +50,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | `6f19b07` | M1 — Rust kernel (`coresmart-core`), CLI (`coresmart inspect`), JSON Schema, en/fa locales, checks, CI, CONTRIBUTING, this handoff |
 | `35c60ac` | docs — continuation handoff |
 | *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form |
-| *latest* | M1 in progress — remaining cards: NFC path normalisation, folder binding listing, front-matter parser |
+| *latest* | M1 card: NFC path normalisation done — remaining: folder binding listing, front-matter parser |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real
@@ -87,7 +87,7 @@ the commands that must pass, plus the specific test evidence.
 - [x] `coresmart inspect <root>` — text report, `--json` switch, exit codes
       (0 ok / 1 error / 2 missing), diagnostics for unknown keys
 - [x] `schemas/workspace-1.json`
-- [ ] NFC-normalize binding paths before comparison (spec rule) + test
+- [x] NFC-normalize binding paths before comparison (spec rule) + test
 - [ ] `folder` binding listing (glob iteration, sorted, front-matter peek)
 - [ ] Front-matter parser (`yaml` subset) for `file` bindings
 DoD: as above + `cargo test --workspace` green; opening a real project still

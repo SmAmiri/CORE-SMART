@@ -52,7 +52,12 @@ pub fn resolve_bindings(root: &Path, manifest: &Manifest) -> Result<Vec<Resolved
             // Already rejected by `Manifest::validate`.
             _ => continue,
         };
-        let target = root.join(relative);
+        // Resolve the declared path under NFC equivalence (spec rule): a file
+        // stored in a different Unicode normalisation form than the manifest
+        // declares must still resolve. Falls back to the declared join so the
+        // caller can report a clean "missing" target.
+        let target =
+            crate::unicode::find_path(root, relative).unwrap_or_else(|| root.join(relative));
         let exists = if is_folder {
             target.is_dir()
         } else {

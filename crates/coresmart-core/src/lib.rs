@@ -16,10 +16,12 @@
 pub mod error;
 pub mod manifest;
 pub mod paths;
+pub mod unicode;
 
 pub use error::{Error, Result};
 pub use manifest::{Binding, Manifest, Pack, Project, MANIFEST_FILE, SUPPORTED_SCHEMA};
 pub use paths::{resolve_bindings, ResolvedBinding};
+pub use unicode::{find_path, nfc};
 
 /// The name of the application, kept in exactly one place on purpose.
 pub const APP_NAME: &str = "CORE-SMART";

@@ -206,3 +206,44 @@ file = "پروژه/تصمیمات.md"
     assert_eq!(resolved.len(), 1);
     assert!(resolved[0].exists);
 }
+
+#[test]
+fn binding_paths_resolve_across_nfc_forms() {
+    use unicode_normalization::UnicodeNormalization;
+
+    let (_dir, root) = workspace();
+    // A Persian (already-composed) folder, and a file stored decomposed (NFD):
+    // "cafe" + combining acute.
+    fs::create_dir_all(root.join("پروژه")).unwrap();
+    let on_disk = "cafe\u{301}.md";
+    let composed: String = on_disk.nfc().collect();
+    assert_ne!(
+        on_disk, composed,
+        "fixture must differ in normalisation form"
+    );
+    fs::write(root.join("پروژه").join(on_disk), "# Decisions\n").unwrap();
+
+    // The manifest declares the composed (NFC) form.
+    let text = format!(
+        r#"
+schema = "coresmart/workspace@1"
+
+[project]
+name = "Atlas"
+
+[bindings.decisions]
+kind = "file"
+file = "پروژه/{composed}"
+"#
+    );
+    write_manifest(&root, &text);
+    let manifest = Manifest::load(&root).unwrap();
+    let resolved = coresmart_core::resolve_bindings(&root, &manifest).unwrap();
+    assert_eq!(resolved.len(), 1);
+    assert!(
+        resolved[0].exists,
+        "NFC-declared path must resolve an NFD file on disk"
+    );
+    // The resolved target points at the real on-disk file.
+    assert!(resolved[0].target.is_file());
+}
