@@ -26,6 +26,9 @@ cards M4.3–M4.6 are pending. Decisions: [ADR-0016](adr/0016-m4-desktop-shell-d
 Status 2026-12-02 (M4.3): **Decision form complete** — CodeMirror 6 editing,
 line diff preview, explicit approve on the M2 proposal path (hash check,
 single-file apply, stale rejection); cards M4.4–M4.6 are pending.
+Status 2026-12-02 (M4.4): **Review queue complete** — proposal statuses,
+origin and append-only audit events shown without local paths; pending
+proposals can be approved from the queue; cards M4.5–M4.6 are pending.
 
 ## Transition decisions (ADR-0012)
 

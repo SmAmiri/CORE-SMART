@@ -4,10 +4,12 @@ import type { DecisionTarget } from "./generated/DecisionTarget";
 import type { ProposalView } from "./generated/ProposalView";
 import type { HubView } from "./generated/HubView";
 import type { RecentWorkspace } from "./generated/RecentWorkspace";
+import type { ReviewQueue } from "./generated/ReviewQueue";
 import { bindingCounts, shortHash } from "./hub";
 import { CodeEditor } from "./CodeEditor";
 import { approveDecision, decisionTarget, proposeDecision } from "./decision";
 import { diffLines } from "./diff";
+import { auditKindKey, reviewQueue, statusKey } from "./review";
 import { DEFAULT_LOCALE, textDirection, translate, type Locale } from "./i18n";
 import { getAppInfo } from "./ipc";
 import { listRecentWorkspaces, openWorkspace, pickDirectory } from "./workspace";
@@ -24,6 +26,7 @@ export function App() {
   const [draft, setDraft] = useState("");
   const [proposal, setProposal] = useState<ProposalView | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [review, setReview] = useState<ReviewQueue | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -69,6 +72,28 @@ export function App() {
   const writableBindings = view?.bindings.filter(
     (binding) => binding.kind === "field" || binding.kind === "table"
   ) ?? [];
+
+  async function handleReview(): Promise<void> {
+    if (!rootPath) return;
+    try {
+      setReview(await reviewQueue(rootPath));
+      setDecisionError(null);
+    } catch {
+      setDecisionError("failed");
+    }
+  }
+
+  async function handleApproveFromReview(id: string): Promise<void> {
+    if (!rootPath) return;
+    try {
+      await approveDecision(rootPath, id);
+      setReview(await reviewQueue(rootPath));
+      setView(await openWorkspace(rootPath));
+      setDecisionError(null);
+    } catch (error) {
+      setDecisionError(typeof error === "string" ? error : "failed");
+    }
+  }
 
   async function handlePropose(): Promise<void> {
     if (!rootPath || !target) return;
@@ -152,6 +177,11 @@ export function App() {
             {translate(locale, "hub-back")}
           </button>
           {view.has_manifest ? (
+            <button type="button" onClick={() => void handleReview()}>
+              {translate(locale, "action-review")}
+            </button>
+          ) : null}
+          {view.has_manifest ? (
             <div>
               <p>
                 {translate(locale, "hub-binding-count", {
@@ -219,6 +249,40 @@ export function App() {
                   ) : null}
                 </section>
               ) : null}
+            {review ? (
+              <section className="review-queue">
+                <h3>{translate(locale, "review-title")}</h3>
+                <h4>{translate(locale, "review-proposals")}</h4>
+                {review.items.length === 0 ? (
+                  <p>{translate(locale, "review-empty")}</p>
+                ) : (
+                  <ul>
+                    {review.items.map((item) => (
+                      <li key={item.id}>
+                        {item.id} · {item.binding} · {translate(locale, statusKey(item.status))} · {item.origin}
+                        {item.preview ? <span> · {item.preview}</span> : null}
+                        {item.status === "pending" ? (
+                          <button type="button" onClick={() => void handleApproveFromReview(item.id)}>
+                            {translate(locale, "action-approve")}
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <h4>{translate(locale, "review-audit")}</h4>
+                <ul>
+                  {review.audit.map((entry) => (
+                    <li key={entry.proposal_id + entry.kind + entry.timestamp}>
+                      {translate(locale, auditKindKey(entry.kind))} · {entry.proposal_id} · {entry.binding} · {entry.origin}
+                    </li>
+                  ))}
+                </ul>
+                {decisionError ? (
+                  <p role="alert">{translate(locale, "error-decision-" + decisionError)}</p>
+                ) : null}
+              </section>
+            ) : null}
             </div>
           ) : null}
         </section>

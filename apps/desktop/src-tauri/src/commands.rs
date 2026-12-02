@@ -4,6 +4,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::decision::{self, DecisionTarget, ProposalView};
+use crate::review::{self, ReviewQueue};
 use crate::workspace::{self, HubView, RecentWorkspace};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -80,4 +81,10 @@ pub fn propose_decision(
 #[tauri::command]
 pub fn approve_decision(root: String, id: String) -> std::result::Result<ProposalView, String> {
     decision::approve(&PathBuf::from(root), &id).map_err(str::to_string)
+}
+
+/// Pending, applied and stale proposals plus the append-only audit trail.
+#[tauri::command]
+pub fn review_queue(root: String) -> std::result::Result<ReviewQueue, String> {
+    review::list(&PathBuf::from(root)).map_err(|error| error.to_string())
 }
