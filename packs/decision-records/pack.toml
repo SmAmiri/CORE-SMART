@@ -1,0 +1,24 @@
+schema = "coresmart/pack@1"
+
+[pack]
+id = "decision-records"
+version = "0.1.0"
+name_key = "pack-decision-records-name"
+description_key = "pack-decision-records-description"
+
+[[entities]]
+id = "decision"
+kind = "table"
+columns = { date = "Date", decision = "Decision", description = "Description", related = "Related" }
+
+[[templates]]
+id = "decision-row"
+path = "templates/decision-row.md"
+
+[[views]]
+id = "decision-table"
+kind = "table"
+
+[[gates]]
+id = "decision-has-date"
+entity = "decision"

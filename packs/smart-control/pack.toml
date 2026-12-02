@@ -1,0 +1,55 @@
+schema = "coresmart/pack@1"
+
+[pack]
+id = "smart-control"
+version = "0.1.0"
+name_key = "pack-smart-control-name"
+description_key = "pack-smart-control-description"
+
+[[entities]]
+id = "decision"
+kind = "table"
+
+[[entities]]
+id = "current-plan"
+kind = "field"
+
+[[entities]]
+id = "current-point"
+kind = "file"
+
+[[entities]]
+id = "problem"
+kind = "file"
+required = false
+
+[[entities]]
+id = "task"
+kind = "file"
+required = false
+
+[[entities]]
+id = "report"
+kind = "folder"
+required = false
+
+[[entities]]
+id = "blocker"
+kind = "file"
+required = false
+
+[[templates]]
+id = "current-plan-line"
+path = "templates/current-plan.md"
+
+[[templates]]
+id = "decision-row"
+path = "templates/decision-row.md"
+
+[[views]]
+id = "control-hub"
+kind = "dashboard"
+
+[[gates]]
+id = "current-plan-is-set"
+entity = "current-plan"

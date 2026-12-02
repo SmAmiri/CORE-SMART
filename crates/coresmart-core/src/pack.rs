@@ -61,6 +61,9 @@ pub struct Entity {
     pub kind: String,
     #[serde(default = "default_required")]
     pub required: bool,
+    /// `table` entities: entity field to header text (WORKSPACE-SPEC).
+    #[serde(default)]
+    pub columns: Option<BTreeMap<String, String>>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, toml::Value>,
 }

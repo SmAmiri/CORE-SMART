@@ -66,3 +66,16 @@ fn pack_validate_returns_an_error_for_an_invalid_pack() {
     .unwrap();
     assert!(validate_pack(dir.path()).is_err());
 }
+
+#[test]
+fn cli_validates_the_bundled_packs() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs");
+    for id in ["smart-control", "decision-records"] {
+        let report = validate_pack(&root.join(id)).unwrap();
+        assert!(report.contains(id), "missing id in report: {report}");
+        assert!(
+            !report.contains("diagnostics:"),
+            "unexpected diagnostics for {id}: {report}"
+        );
+    }
+}

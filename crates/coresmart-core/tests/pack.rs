@@ -170,3 +170,15 @@ fn json_schema_declares_the_supported_pack_schema() {
     assert_eq!(value["$id"], "schemas/pack-1.json");
     assert_eq!(value["properties"]["schema"]["const"], "coresmart/pack@1");
 }
+
+#[test]
+fn json_schema_allows_table_columns_on_entities() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/pack-1.json");
+    let raw = fs::read_to_string(path).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    let columns = &value["properties"]["entities"]["items"]["properties"]["columns"];
+    assert!(
+        columns.is_object(),
+        "schema has no entity.columns definition"
+    );
+}
