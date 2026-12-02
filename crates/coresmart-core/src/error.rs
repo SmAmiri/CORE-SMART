@@ -39,6 +39,9 @@ pub enum Error {
     #[error("folder binding `{0}` needs a `glob`")]
     MissingGlob(String),
 
+    #[error("front matter is opened with --- but never closed")]
+    UnclosedFrontMatter,
+
     #[error(
         "binding `{id}` declares an unsafe path `{path}`: paths must be relative, use `/` as \
          separator, and never contain `..`, empty segments, backslashes or a leading `/`"
