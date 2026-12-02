@@ -12,6 +12,7 @@ nav-reports = گزارش‌ها
 
 action-open-workspace = باز کردن پروژه
 action-inspect = بازرسی
+action-switch-locale = English
 action-apply-proposal = اعمال پیشنهاد
 action-reject-proposal = رد پیشنهاد
 

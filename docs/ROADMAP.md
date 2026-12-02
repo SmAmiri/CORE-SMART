@@ -19,6 +19,10 @@ maintainer; release and governance policy recorded in ADRs 0011–0013.
 gate awaits maintainer review of the evidence. Live plan and task cards:
 [HANDOFF.md](HANDOFF.md).
 
+Status 2026-12-02 (M4): **M4.1 scaffold/i18n complete** — Tauri 2 shell with
+React 18 + TypeScript + Vite, typed IPC, Fluent en/fa and RTL default; cards
+M4.2–M4.6 are pending. Decisions: [ADR-0016](adr/0016-m4-desktop-shell-decisions.md).
+
 ## Transition decisions (ADR-0012)
 
 - The legacy Python dashboard (`server.py`, port 9241) stays active during

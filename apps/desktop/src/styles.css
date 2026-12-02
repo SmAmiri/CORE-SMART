@@ -1,0 +1,26 @@
+:root {
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.shell {
+  padding-inline: 1.5rem;
+  padding-block: 1rem;
+}
+
+.shell-header {
+  margin-block-end: 1.5rem;
+}
+
+.shell-header button {
+  padding-inline: 0.75rem;
+  padding-block: 0.4rem;
+}
+
+.shell-status {
+  border-inline-start: 2px solid currentColor;
+  padding-inline-start: 0.75rem;
+}

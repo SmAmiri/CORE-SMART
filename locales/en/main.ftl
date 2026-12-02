@@ -12,6 +12,7 @@ nav-reports = Reports
 
 action-open-workspace = Open workspace
 action-inspect = Inspect
+action-switch-locale = فارسی
 action-apply-proposal = Apply proposal
 action-reject-proposal = Reject proposal
 
