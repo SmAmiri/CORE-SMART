@@ -1,10 +1,11 @@
 //! CLI implementation: `coresmart inspect`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 
-use coresmart_core::{resolve_bindings, Manifest, APP_NAME};
+use coresmart_core::{resolve_bindings, FolderEntry, Manifest, APP_NAME};
 
 /// CORE-SMART command line interface.
 #[derive(Debug, Parser)]
@@ -66,6 +67,7 @@ pub fn inspect(root: &Path, json: bool) -> coresmart_core::Result<Outcome> {
 
     if let Some(manifest) = &manifest {
         let resolved = resolve_bindings(&root, manifest)?;
+        let folders = coresmart_core::list_folders(&root, manifest)?;
         let missing = resolved.iter().filter(|b| !b.exists).count();
         code = if missing == 0 { 0 } else { 2 };
 
@@ -80,9 +82,9 @@ pub fn inspect(root: &Path, json: bool) -> coresmart_core::Result<Outcome> {
         }
 
         let report = if json {
-            render_json(&root, manifest, &resolved, &diagnostics)
+            render_json(&root, manifest, &resolved, &folders, &diagnostics)
         } else {
-            render_text(&root, manifest, &resolved, &diagnostics)
+            render_text(&root, manifest, &resolved, &folders, &diagnostics)
         };
         return Ok(Outcome { report, code });
     }
@@ -109,6 +111,7 @@ fn render_text(
     root: &Path,
     manifest: &Manifest,
     resolved: &[coresmart_core::ResolvedBinding],
+    folders: &BTreeMap<String, Vec<FolderEntry>>,
     diagnostics: &[String],
 ) -> String {
     let mut out = String::new();
@@ -134,6 +137,12 @@ fn render_text(
             "  {status}  {:<14} {:<9} {}\n",
             binding.id, binding.kind, binding.relative
         ));
+        if let Some(entries) = folders.get(&binding.id) {
+            for entry in entries {
+                let title = entry.title.as_deref().unwrap_or("");
+                out.push_str(&format!("      - {}  {}\n", entry.file, title));
+            }
+        }
     }
     if !diagnostics.is_empty() {
         out.push_str("\ndiagnostics:\n");
@@ -153,17 +162,32 @@ fn render_json(
     root: &Path,
     manifest: &Manifest,
     resolved: &[coresmart_core::ResolvedBinding],
+    folders: &BTreeMap<String, Vec<FolderEntry>>,
     diagnostics: &[String],
 ) -> String {
     let bindings: Vec<serde_json::Value> = resolved
         .iter()
         .map(|b| {
-            serde_json::json!({
+            let mut value = serde_json::json!({
                 "id": b.id,
                 "kind": b.kind,
                 "path": b.relative,
                 "exists": b.exists,
-            })
+            });
+            if let Some(entries) = folders.get(&b.id) {
+                let rendered: Vec<serde_json::Value> = entries
+                    .iter()
+                    .map(|entry| {
+                        serde_json::json!({
+                            "file": entry.file,
+                            "title": entry.title,
+                            "date": entry.date,
+                        })
+                    })
+                    .collect();
+                value["entries"] = serde_json::Value::Array(rendered);
+            }
+            value
         })
         .collect();
     let missing = resolved.iter().filter(|b| !b.exists).count();
@@ -260,5 +284,39 @@ glob = "*.md"
         )
         .unwrap();
         assert!(inspect(dir.path(), false).is_err());
+    }
+
+    #[test]
+    fn folder_entries_appear_in_the_text_report() {
+        let (_dir, root) = fixture();
+        fs::create_dir_all(root.join("control/reports")).unwrap();
+        fs::write(
+            root.join("control/reports/a.md"),
+            "---\ntitle: Alpha\n---\n",
+        )
+        .unwrap();
+        let outcome = inspect(&root, false).unwrap();
+        assert_eq!(outcome.code, 0);
+        assert!(outcome.report.contains("Alpha"));
+        assert!(outcome.report.contains("control/reports/a.md"));
+    }
+
+    #[test]
+    fn json_report_exposes_folder_entries() {
+        let (_dir, root) = fixture();
+        fs::create_dir_all(root.join("control/reports")).unwrap();
+        fs::write(
+            root.join("control/reports/b.md"),
+            "---\ndate: 2026-12-02\n---\n",
+        )
+        .unwrap();
+        let outcome = inspect(&root, true).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&outcome.report).unwrap();
+        let bindings = value["bindings"].as_array().unwrap();
+        let reports = bindings
+            .iter()
+            .find(|binding| binding["id"] == "reports")
+            .unwrap();
+        assert_eq!(reports["entries"][0]["date"], "2026-12-02");
     }
 }

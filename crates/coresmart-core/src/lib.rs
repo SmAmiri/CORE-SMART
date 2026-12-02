@@ -15,12 +15,14 @@
 
 pub mod error;
 pub mod frontmatter;
+pub mod listing;
 pub mod manifest;
 pub mod paths;
 pub mod unicode;
 
 pub use error::{Error, Result};
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
+pub use listing::{list_folders, FolderEntry};
 pub use manifest::{Binding, Manifest, Pack, Project, MANIFEST_FILE, SUPPORTED_SCHEMA};
 pub use paths::{resolve_bindings, ResolvedBinding};
 pub use unicode::{find_path, nfc};

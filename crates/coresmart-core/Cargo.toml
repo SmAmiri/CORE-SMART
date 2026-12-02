@@ -12,6 +12,7 @@ serde = { workspace = true }
 toml = { workspace = true }
 thiserror = { workspace = true }
 unicode-normalization = { workspace = true }
+glob = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

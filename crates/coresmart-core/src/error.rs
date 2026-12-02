@@ -42,6 +42,23 @@ pub enum Error {
     #[error("front matter is opened with --- but never closed")]
     UnclosedFrontMatter,
 
+    #[error("invalid glob for binding {id}: {pattern} ({reason})")]
+    InvalidGlob {
+        id: String,
+        pattern: String,
+        reason: String,
+    },
+
+    #[error("cannot walk glob for binding {id}: {reason}")]
+    GlobWalk { id: String, reason: String },
+
+    #[error("cannot read workspace entry {path}: {source}")]
+    EntryRead {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
     #[error(
         "binding `{id}` declares an unsafe path `{path}`: paths must be relative, use `/` as \
          separator, and never contain `..`, empty segments, backslashes or a leading `/`"
