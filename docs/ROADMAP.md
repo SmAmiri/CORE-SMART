@@ -13,8 +13,15 @@ maintainer from evidence (tests, demo), not from a report alone.
 | **M5** | AI hub | One OpenAI-compatible provider, keychain secrets, Agent Skills loader, MCP server (read-only + proposals) | External agent reads the project via MCP; AI write lands only in the review queue |
 | **M6** | Release v0.1 | Linux packages, CI, contributor docs, privacy-reviewed fixtures, public repository | Clean-machine install; no personal data in repo history |
 
-Status 2026-12-02: M0 awaiting ADR acceptance; M1 kernel + CLI landed and
-green. Live plan and task cards: [HANDOFF.md](HANDOFF.md).
+Status 2026-12-02: **M0 gate passed** — ADRs 0001–0010 accepted by the
+maintainer; release and governance policy recorded in ADRs 0011–0013.
+M1 in progress. Live plan and task cards: [HANDOFF.md](HANDOFF.md).
+
+## Transition decisions (ADR-0012)
+
+- The legacy Python dashboard (`server.py`, port 9241) stays active during
+  the transition and is retired **after M4**, then archived (never deleted).
+- The `GG-SMART` folder stays where it is; no reorganization is required.
 
 ## After v0.1 (not scheduled)
 

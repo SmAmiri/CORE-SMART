@@ -41,24 +41,23 @@ GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
 
 ## 3. Current state (2026-12-02)
 
-Repository: local `~/mohsen/CORE-SMART`, branch `main`, **no remote yet**.
+Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
+`~/mohsen/CORE-SMART`, branch `main`, remote `origin`.
 
 | Commit | Content |
 |---|---|
 | `b974caa` | M0 — vision, architecture, workspace spec, roadmap, ADRs 0001–0010 |
-| *latest* | M1 — Rust kernel (`coresmart-core`), CLI (`coresmart inspect`), JSON Schema, en/fa locales, checks, CI, CONTRIBUTING, this handoff |
+| `6f19b07` | M1 — Rust kernel (`coresmart-core`), CLI (`coresmart inspect`), JSON Schema, en/fa locales, checks, CI, CONTRIBUTING, this handoff |
+| `35c60ac` | docs — continuation handoff |
+| *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form |
+| *latest* | M1 in progress — remaining cards: NFC path normalisation, folder binding listing, front-matter parser |
 
-Verified green on the latest commit: `cargo test --workspace` (16 tests),
-`cargo fmt --check`, `cargo clippy -- -D warnings`,
-`node scripts/i18n-check.mjs`, `node scripts/check-links.mjs`.
-Zero-footprint spot check: `coresmart inspect` on a real project reported
-"no manifest" and created no files.
+All verification commands are green on the latest commit (test counts are in
+the commit log). Zero-footprint spot check: `coresmart inspect` on a real
+project reported "no manifest" and created no files.
 
-**Open items for the maintainer (no AI should decide these):**
-
-- Accept or amend the ADRs (all are still *Proposed*).
-- Create the private GitHub repo `hldvd/CORE-SMART` and add it as `origin`.
-- Decide when the repo goes public (planned: M6).
+**Maintainer-only actions (AI must never do these):** make the repository
+public (happens at M6 only, ADR-0011); publish releases; force-push.
 
 ## 4. Repo layout
 
@@ -161,7 +160,7 @@ Prompt template:
 > conventional commit per task (`feat(kernel): ...`). Do not force-push, do
 > not edit accepted ADRs, do not touch files outside the repo.
 
-Rules for session hosts: one task card per session; the model must paste
-verification output; a human (the maintainer) reviews and merges. AI must not
-accept ADRs, create the public repo, or publish releases — those are
-maintainer-only actions.
+Rules for session hosts: one task card per session (ADR-0012); the model must
+paste verification output; a human (the maintainer) reviews and merges. AI
+must not make the repository public, publish releases, force-push, or decide
+foundational matters without an ADR.

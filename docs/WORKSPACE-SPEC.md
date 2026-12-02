@@ -3,7 +3,8 @@
 Status: **Proposed.**
 
 A project is described by a TOML manifest. By default the manifest is stored in
-CORE-SMART's own data directory and **nothing is written into the project**
+CORE-SMART's own data directory — **`CORE-SMART Data`** in the per-user data
+location (ADR-0013) — and **nothing is written into the project**
 (ADR-0006). A user may choose to export it into the project as
 `coresmart.toml` so that it travels with the repository.
 
@@ -96,3 +97,5 @@ method packs (M3) will provide the onboarding recipe for such projects.
   manifest must bind every required type.
 - Unknown keys are reported, not silently ignored.
 - The schema is published as JSON Schema in `schemas/workspace-1.json` (M1).
+- From M3 on, a **native wizard** generates manifests from method packs
+  (ADR-0013); hand-editing stays supported.

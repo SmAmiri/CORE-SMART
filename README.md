@@ -4,9 +4,9 @@
 strategic thinking — and with every AI model and tool you need, under your
 control.**
 
-> Status: **pre-alpha — M1 (kernel + CLI) landed.** All foundational decisions
-> are *Proposed* until the maintainer accepts them.
-> Start here to continue development: [docs/HANDOFF.md](docs/HANDOFF.md).
+> Status: **M0 gate passed — all ADRs accepted; M1 in progress.**
+> Repository: `hldvd/CORE-SMART` (private until v0.1, ADR-0011).
+> Continue development here: [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## What it is
 

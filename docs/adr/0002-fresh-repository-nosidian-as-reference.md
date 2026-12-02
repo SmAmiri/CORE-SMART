@@ -1,6 +1,6 @@
 # ADR-0002: Start a fresh repository; NoSidian is a reference, not a base
 
-- Status: Proposed
+- Status: Accepted (2026-12-02, maintainer)
 - Date: 2026-12-01
 
 ## Context

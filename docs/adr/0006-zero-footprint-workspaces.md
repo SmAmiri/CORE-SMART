@@ -1,6 +1,6 @@
 # ADR-0006: Zero-footprint workspaces
 
-- Status: Proposed
+- Status: Accepted (2026-12-02, maintainer)
 - Date: 2026-12-01
 
 ## Context

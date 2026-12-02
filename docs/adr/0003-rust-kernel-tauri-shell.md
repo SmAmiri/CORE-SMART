@@ -1,6 +1,6 @@
 # ADR-0003: UI-agnostic Rust kernel; Tauri 2 desktop shell
 
-- Status: Proposed
+- Status: Accepted (2026-12-02, maintainer)
 - Date: 2026-12-01
 
 ## Context

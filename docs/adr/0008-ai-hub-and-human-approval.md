@@ -1,6 +1,6 @@
 # ADR-0008: AI through adapters, MCP and Agent Skills; every AI write is a proposal
 
-- Status: Proposed
+- Status: Accepted (2026-12-02, maintainer)
 - Date: 2026-12-01
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0010: Fluent i18n, RTL first-class, English and Persian at v0.1
 
-- Status: Proposed
+- Status: Accepted (2026-12-02, maintainer)
 - Date: 2026-12-01
 
 ## Decision

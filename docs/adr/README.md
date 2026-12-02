@@ -2,15 +2,19 @@
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-record-architecture-decisions.md) | Record decisions as ADRs | Proposed |
-| [0002](0002-fresh-repository-nosidian-as-reference.md) | Fresh repository; NoSidian as reference | Proposed |
-| [0003](0003-rust-kernel-tauri-shell.md) | UI-agnostic Rust kernel; Tauri 2 shell | Proposed |
-| [0004](0004-react-typescript-ui.md) | React + TypeScript UI | Proposed |
-| [0005](0005-files-are-source-of-truth.md) | Files are the source of truth | Proposed |
-| [0006](0006-zero-footprint-workspaces.md) | Zero-footprint workspaces | Proposed |
-| [0007](0007-declarative-method-packs-first.md) | Declarative method packs first | Proposed |
-| [0008](0008-ai-hub-and-human-approval.md) | AI hub; every AI write is a proposal | Proposed |
-| [0009](0009-mit-license.md) | MIT license | Proposed |
-| [0010](0010-i18n-rtl-first.md) | Fluent i18n, RTL first, en + fa | Proposed |
+| [0001](0001-record-architecture-decisions.md) | Record decisions as ADRs | Accepted |
+| [0002](0002-fresh-repository-nosidian-as-reference.md) | Fresh repository; NoSidian as reference | Accepted |
+| [0003](0003-rust-kernel-tauri-shell.md) | UI-agnostic Rust kernel; Tauri 2 shell | Accepted |
+| [0004](0004-react-typescript-ui.md) | React + TypeScript UI | Accepted |
+| [0005](0005-files-are-source-of-truth.md) | Files are the source of truth | Accepted |
+| [0006](0006-zero-footprint-workspaces.md) | Zero-footprint workspaces | Accepted |
+| [0007](0007-declarative-method-packs-first.md) | Declarative method packs first | Accepted |
+| [0008](0008-ai-hub-and-human-approval.md) | AI hub; every AI write is a proposal | Accepted |
+| [0009](0009-mit-license.md) | MIT license | Accepted |
+| [0010](0010-i18n-rtl-first.md) | Fluent i18n, RTL first, en + fa | Accepted |
+| [0011](0011-release-policy.md) | Private repo until v0.1; public at M6 | Accepted |
+| [0012](0012-development-governance.md) | One card per session; report and stop; transition timing | Accepted |
+| [0013](0013-v01-product-decisions.md) | `CORE-SMART Data` dir, CodeMirror 6, native wizard | Accepted |
 
-New ADRs: copy [0000-template.md](0000-template.md).
+New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
+immutable; supersede them with a new ADR (see ADR-0001).

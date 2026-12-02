@@ -1,6 +1,6 @@
 # ADR-0007: Declarative method packs first; sandboxed code extensions later
 
-- Status: Proposed
+- Status: Accepted (2026-12-02, maintainer)
 - Date: 2026-12-01
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0004: React + TypeScript for the UI
 
-- Status: Proposed
+- Status: Accepted (2026-12-02, maintainer)
 - Date: 2026-12-01
 
 ## Context

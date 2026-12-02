@@ -1,6 +1,6 @@
 # ADR-0005: Files are the source of truth; any index is disposable
 
-- Status: Proposed
+- Status: Accepted (2026-12-02, maintainer)
 - Date: 2026-12-01
 
 ## Context
