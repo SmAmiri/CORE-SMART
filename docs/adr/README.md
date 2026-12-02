@@ -15,6 +15,7 @@
 | [0011](0011-release-policy.md) | Private repo until v0.1; public at M6 | Accepted |
 | [0012](0012-development-governance.md) | One card per session; report and stop; transition timing | Accepted |
 | [0013](0013-v01-product-decisions.md) | `CORE-SMART Data` dir, CodeMirror 6, native wizard | Accepted |
+| [0014](0014-m2-write-path-decisions.md) | M2 write path: proposals, ULID, hash checks, atomic writes, audit, CLI | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
