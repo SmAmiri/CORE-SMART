@@ -15,7 +15,9 @@ maintainer from evidence (tests, demo), not from a report alone.
 
 Status 2026-12-02: **M0 gate passed** — ADRs 0001–0010 accepted by the
 maintainer; release and governance policy recorded in ADRs 0011–0013.
-M1 in progress. Live plan and task cards: [HANDOFF.md](HANDOFF.md).
+**M1 implementation complete** — 34 tests green, zero-footprint check held;
+gate awaits maintainer review of the evidence. Live plan and task cards:
+[HANDOFF.md](HANDOFF.md).
 
 ## Transition decisions (ADR-0012)
 

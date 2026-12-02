@@ -87,6 +87,18 @@ method packs (M3) will provide the onboarding recipe for such projects.
 | `frontmatter` | Keys of a file's YAML front matter | `keys = [...]` |
 | `canvas` | A JSON Canvas file | Nodes/edges exposed to views |
 
+## Front matter and folder listings (v1 reader)
+
+The v1 reader accepts a front matter block at the start of a Markdown file,
+delimited by --- lines. It exposes top-level scalar keys (plain or quoted
+values) and ignores comments, blank lines, nested maps and lists. Unclosed
+front matter is reported as an error; a file without front matter is valid.
+
+Folder bindings use glob (including ** for nested files). Matching files
+are listed in sorted order with their workspace-relative path plus the
+title and date front matter scalars when present. Listing only reads
+files: no file or directory is created inside the project.
+
 ## Rules
 
 - All paths are relative to the project root, Unicode, compared after NFC

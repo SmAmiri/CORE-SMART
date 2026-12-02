@@ -49,8 +49,10 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | `b974caa` | M0 — vision, architecture, workspace spec, roadmap, ADRs 0001–0010 |
 | `6f19b07` | M1 — Rust kernel (`coresmart-core`), CLI (`coresmart inspect`), JSON Schema, en/fa locales, checks, CI, CONTRIBUTING, this handoff |
 | `35c60ac` | docs — continuation handoff |
+| `4ef38b8` | M1 card — minimal front matter reader (7 tests) |
+| `27a11f8` | M1 card — folder listing via glob + CLI entries (8 tests) |
 | *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form |
-| *latest* | M1 card: NFC path normalisation done — remaining: folder binding listing, front-matter parser |
+| *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real
@@ -64,12 +66,12 @@ public (happens at M6 only, ADR-0011); publish releases; force-push.
 ```
 CORE-SMART/
 ├─ crates/
-│  ├─ coresmart-core/     # kernel: manifest, binding resolution, safe paths (no UI)
+│  ├─ coresmart-core/     # kernel: manifest, paths, front matter, folder listing (no UI)
 │  └─ coresmart-cli/      # `coresmart` binary (inspect)
 ├─ docs/
 │  ├─ HANDOFF.md          # this file
 │  ├─ VISION.md / ARCHITECTURE.md / WORKSPACE-SPEC.md / ROADMAP.md
-│  └─ adr/                # architecture decision records 0001–0010
+│  └─ adr/                # architecture decision records 0001–0013
 ├─ schemas/workspace-1.json   # JSON Schema for coresmart.toml
 ├─ locales/en/main.ftl, locales/fa/main.ftl   # Fluent catalogues
 ├─ scripts/               # i18n-check.mjs, check-links.mjs
@@ -88,10 +90,14 @@ the commands that must pass, plus the specific test evidence.
       (0 ok / 1 error / 2 missing), diagnostics for unknown keys
 - [x] `schemas/workspace-1.json`
 - [x] NFC-normalize binding paths before comparison (spec rule) + test
-- [ ] `folder` binding listing (glob iteration, sorted, front-matter peek)
-- [ ] Front-matter parser (`yaml` subset) for `file` bindings
+- [x] `folder` binding listing (glob iteration, sorted, front-matter peek)
+- [x] Front-matter parser (YAML scalar subset) for `file` bindings
 DoD: as above + `cargo test --workspace` green; opening a real project still
 writes zero files (`git status` inside the opened project stays clean).
+
+Evidence 2026-12-02: 34 tests green. The inspect report (text and --json)
+includes folder entries with title/date peeked from front matter. The M1
+gate decision belongs to the maintainer; the implementation side is done.
 
 ### M2 — Kernel: write
 
