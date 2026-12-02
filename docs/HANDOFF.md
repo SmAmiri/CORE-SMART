@@ -53,7 +53,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | `27a11f8` | M1 card — folder listing via glob + CLI entries (8 tests) |
 | *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form; ADR-0014 records the 13 M2 write-path decisions |
 | *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
-| *M2* | M2.1 and M2.2 complete (8 + 11 new tests); M2.3 audit log is next |
+| *M2* | M2.1–M2.3 complete (8 + 11 + 8 new tests); M2.4 CLI is next |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real
@@ -115,7 +115,10 @@ atomic writes, append-only audit, `propose`/`apply`/`list`).
    CRLF preserved) → temp file in the same directory → copy permissions →
    rename. Stale hash → error and `stale` status, nothing written; relative
    and symlink escapes are rejected. Evidence: 11 new tests.
-3. Audit log: JSON lines in the app data directory (per workspace).
+3. [x] **M2.3** Append-only JSON Lines audit log (`audit.jsonl`) in the
+   hash-named workspace folder under `CORE-SMART Data`. Events carry kind,
+   proposal id, origin and binding — never local paths or personal data.
+   Evidence: 8 new tests.
 4. CLI: `coresmart propose --binding decisions --content-file x.md`,
    `coresmart apply <id>`; git commit of exactly the changed file when
    `[git] commit_on_apply = true`.

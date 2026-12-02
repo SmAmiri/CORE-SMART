@@ -13,6 +13,7 @@
 //! * The kernel never formats locale text; CLI and UI layers map
 //!   [`Error`] values to localized messages.
 
+pub mod audit;
 pub mod error;
 pub mod frontmatter;
 pub mod listing;
@@ -22,6 +23,7 @@ pub mod proposal;
 pub mod unicode;
 pub mod writer;
 
+pub use audit::{AuditLog, Event, EventKind, AUDIT_FILE};
 pub use error::{Error, Result};
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
 pub use listing::{list_folders, FolderEntry};

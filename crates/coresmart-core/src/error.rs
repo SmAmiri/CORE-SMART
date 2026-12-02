@@ -97,6 +97,20 @@ pub enum Error {
 
     #[error("cannot write {0}: {1}")]
     WriteIo(String, #[source] std::io::Error),
+
+    #[error("cannot access audit log {0}: {1}")]
+    AuditIo(String, #[source] std::io::Error),
+
+    #[error("cannot encode audit event: {0}")]
+    AuditEncode(#[source] serde_json::Error),
+
+    #[error("cannot decode audit log line {line} in {path}: {source}")]
+    AuditDecode {
+        path: String,
+        line: usize,
+        #[source]
+        source: serde_json::Error,
+    },
 }
 
 /// Convenience alias used throughout the kernel.
