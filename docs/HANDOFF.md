@@ -1,0 +1,167 @@
+# Handoff: continuing CORE-SMART
+
+**Read this file first.** It is the single entry point for any contributor or
+AI assistant (including free-tier models) that continues this project. It is
+self-contained: everything needed to continue safely is here or one link away.
+
+## 1. What CORE-SMART is
+
+CORE-SMART is a local-first, project-independent command center for advancing
+projects with structured, strategic thinking. It opens an ordinary folder of
+Markdown files, reads its state through a manifest (`coresmart.toml`), and lets
+humans and AI models cooperate under explicit governance: **AI proposes,
+humans decide.** It will be published as free, open-source software (MIT) on
+GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
+
+## 2. Guardrails — every task must respect these
+
+1. **English-first core.** Code, identifiers, canonical entity/binding names,
+   docs and the manifest contract are English. User-facing text is localized
+   through `locales/` (Fluent, en + fa). Never hard-code another language into
+   the core.
+2. **Project independence.** The application knows no specific project, vault
+   or person. No project name, local path or private content is hard-coded
+   anywhere. Projects like control-folder workspaces (e.g. RTL/Persian
+   projects) are supported through manifests and method packs, not special
+   cases in code.
+3. **Zero footprint** (ADR-0006). Opening a workspace writes nothing into it.
+   Manifests, settings, indexes and audit logs live in CORE-SMART's data
+   directory; exporting `coresmart.toml` into a project is explicit opt-in.
+4. **Files are the source of truth** (ADR-0005). Plain Markdown (+ front
+   matter, tables, JSON Canvas later). Any index/cache is disposable.
+5. **Every non-human write is a proposal** (ADR-0008): review queue →
+   base-hash check → atomic write → (optional) single-file git commit →
+   audit entry.
+6. **MIT-only code** (ADR-0009). AGPL/GPL projects are studied for ideas,
+   never copied. Attribution lives in `README.md`.
+7. **No personal data.** Test fixtures are synthetic. Never commit real
+   project content, local paths, emails or names of private systems.
+8. **Decisions are ADRs** (ADR-0001). Foundational choice → new ADR in
+   `docs/adr/`. Accepted ADRs are immutable; supersede them.
+
+## 3. Current state (2026-12-02)
+
+Repository: local `~/mohsen/CORE-SMART`, branch `main`, **no remote yet**.
+
+| Commit | Content |
+|---|---|
+| `b974caa` | M0 — vision, architecture, workspace spec, roadmap, ADRs 0001–0010 |
+| *latest* | M1 — Rust kernel (`coresmart-core`), CLI (`coresmart inspect`), JSON Schema, en/fa locales, checks, CI, CONTRIBUTING, this handoff |
+
+Verified green on the latest commit: `cargo test --workspace` (16 tests),
+`cargo fmt --check`, `cargo clippy -- -D warnings`,
+`node scripts/i18n-check.mjs`, `node scripts/check-links.mjs`.
+Zero-footprint spot check: `coresmart inspect` on a real project reported
+"no manifest" and created no files.
+
+**Open items for the maintainer (no AI should decide these):**
+
+- Accept or amend the ADRs (all are still *Proposed*).
+- Create the private GitHub repo `hldvd/CORE-SMART` and add it as `origin`.
+- Decide when the repo goes public (planned: M6).
+
+## 4. Repo layout
+
+```
+CORE-SMART/
+├─ crates/
+│  ├─ coresmart-core/     # kernel: manifest, binding resolution, safe paths (no UI)
+│  └─ coresmart-cli/      # `coresmart` binary (inspect)
+├─ docs/
+│  ├─ HANDOFF.md          # this file
+│  ├─ VISION.md / ARCHITECTURE.md / WORKSPACE-SPEC.md / ROADMAP.md
+│  └─ adr/                # architecture decision records 0001–0010
+├─ schemas/workspace-1.json   # JSON Schema for coresmart.toml
+├─ locales/en/main.ftl, locales/fa/main.ftl   # Fluent catalogues
+├─ scripts/               # i18n-check.mjs, check-links.mjs
+└─ .github/workflows/ci.yml
+```
+
+## 5. Milestones and task cards
+
+Each card is sized for one short AI session. **DoD** = definition of done:
+the commands that must pass, plus the specific test evidence.
+
+### M1 — Kernel: read (current)
+
+- [x] Manifest parse + validation + path safety (`coresmart-core`)
+- [x] `coresmart inspect <root>` — text report, `--json` switch, exit codes
+      (0 ok / 1 error / 2 missing), diagnostics for unknown keys
+- [x] `schemas/workspace-1.json`
+- [ ] NFC-normalize binding paths before comparison (spec rule) + test
+- [ ] `folder` binding listing (glob iteration, sorted, front-matter peek)
+- [ ] Front-matter parser (`yaml` subset) for `file` bindings
+DoD: as above + `cargo test --workspace` green; opening a real project still
+writes zero files (`git status` inside the opened project stays clean).
+
+### M2 — Kernel: write
+
+1. Proposal model in `coresmart-core::proposal`: id, origin (human|ai),
+   binding id, new content, `base_hash` (SHA-256 of file at proposal time),
+   created_at, status.
+2. Hash-checked atomic writer: read → hash → compare `base_hash` → write
+   temp file in same dir → rename. Stale hash → error, nothing written.
+3. Audit log: JSON lines in the app data directory (per workspace).
+4. CLI: `coresmart propose --binding decisions --content-file x.md`,
+   `coresmart apply <id>`; git commit of exactly the changed file when
+   `[git] commit_on_apply = true`.
+DoD: unit tests for stale-hash rejection, path escape, atomic replace;
+integration test appending a row to a synthetic decisions-table binding.
+
+### M3 — Method packs
+
+Pack format `pack.toml` + validator (entity types, templates, quality gates,
+views). Built-in packs: `smart-control`, `decision-records`. Then a documented
+onboarding recipe for control-folder projects (the manifest maps Persian file
+names through bindings) — with zero GG-specific names in the core.
+DoD: a pack installs without kernel changes; invalid packs rejected with
+clear errors.
+
+### M4 — Desktop shell
+
+Tauri 2 + React 18 + TypeScript + Vite. Workspace picker, hub views driven by
+bindings, decision form with preview/approve (on M2), review queue, en/fa +
+RTL, Fluent runtime. DoD: `tsc` + UI tests green; manual acceptance script on
+a real project; no hard-coded paths in the shell.
+
+### M5 — AI hub
+
+Provider trait (OpenAI-compatible first), OS keychain secrets, Agent Skills
+(`SKILL.md`) loader, MCP server over loopback with a random token
+(read-only by default; write tools only create proposals).
+DoD: an external agent reads the project through MCP; an AI write lands only
+in the review queue; secrets never touch config files.
+
+### M6 — Release v0.1
+
+README with screenshots, docs pass, privacy review of full history, tags
+`v0.1.0`, then private → public repo flip. DoD: clean-machine build from the
+public repo; `git log` contains no personal data.
+
+## 6. Verification commands
+
+```bash
+cargo test --workspace
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+node scripts/i18n-check.mjs
+node scripts/check-links.mjs
+```
+
+## 7. How to run a continuation session (free models included)
+
+Prompt template:
+
+> You are continuing CORE-SMART. First read `docs/HANDOFF.md` (guardrails,
+> state, task cards) and the ADRs in `docs/adr/`. Pick task **<card id>**
+> (e.g. "M2.1 proposal model"). Implement it with tests first where practical.
+> Obey every guardrail; if a task requires a foundational choice, draft an ADR
+> instead of deciding silently. Run every command in section 6 and include the
+> raw output in your final report. Never commit personal data. Use one
+> conventional commit per task (`feat(kernel): ...`). Do not force-push, do
+> not edit accepted ADRs, do not touch files outside the repo.
+
+Rules for session hosts: one task card per session; the model must paste
+verification output; a human (the maintainer) reviews and merges. AI must not
+accept ADRs, create the public repo, or publish releases — those are
+maintainer-only actions.
