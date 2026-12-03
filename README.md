@@ -46,6 +46,7 @@ file names in any language or script.
 | [docs/M4-ACCEPTANCE.md](docs/M4-ACCEPTANCE.md) | M4 gate evidence and maintainer checklist |
 | [docs/M5-ACCEPTANCE.md](docs/M5-ACCEPTANCE.md) | M5 gate evidence and maintainer checklist |
 | [docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md) | M6 release evidence and maintainer checklist |
+| [docs/M6-MAINTAINER-RUNBOOK.md](docs/M6-MAINTAINER-RUNBOOK.md) | Maintainer-only release steps for v0.1.0 |
 | [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md) | Full-history privacy review before publication |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 
