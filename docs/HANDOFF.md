@@ -55,7 +55,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
 | *M2* | M2.1–M2.4 complete (8 + 11 + 8 + 11 new tests); milestone awaits maintainer review |
 | *M3 / M4* | M3 complete (98 tests green overall); M4.1–M4.6 complete per ADR-0016, including RTL/a11y polish and the acceptance script; all milestone gates await maintainer review |
-| *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1 provider/keychain (10 new tests) and M5.2 skills (8 new tests) complete; cards M5.3–M5.5 pending; gate awaits maintainer |
+| *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1 provider/keychain (10 tests), M5.2 skills (8 tests) and M5.3 read-only MCP (9 tests) complete; cards M5.4–M5.5 pending; gate awaits maintainer |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real
@@ -168,6 +168,11 @@ M5.2 adds a read-only loader for `CORE-SMART Data/skills/<id>/SKILL.md`:
 name/description summaries first, instruction text on load. Skill files are
 never executed and arbitrary paths are rejected; its eight tests are in
 `crates/coresmart-core/tests/skills.rs`.
+M5.3 adds `crates/coresmart-mcp`: HTTP/SSE bound to loopback only, a
+per-process random token kept in memory and printed once, and two read-only
+tools (`workspace_inspect`, `binding_entries`). It exposes no write
+or proposal tool yet (M5.4); its nine tests are in
+`crates/coresmart-mcp/tests/read_only.rs`.
 
 ### M6 — Release v0.1
 

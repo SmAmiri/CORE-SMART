@@ -1,6 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["crates/coresmart-core", "crates/coresmart-cli", "apps/desktop/src-tauri"]
+members = [
+    "crates/coresmart-core",
+    "crates/coresmart-cli",
+    "crates/coresmart-mcp",
+    "apps/desktop/src-tauri",
+]
 
 [workspace.package]
 version = "0.1.0"

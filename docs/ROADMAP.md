@@ -42,6 +42,9 @@ provider with an injectable transport; 10 new kernel tests. Decisions:
 Status 2026-12-03 (M5.2): **Skills loader complete** — SKILL.md files are read
 only from CORE-SMART Data/skills, summaries before instruction text, no code
 execution and no arbitrary paths; 8 new kernel tests. Cards M5.3-M5.5 pending.
+Status 2026-12-03 (M5.3): **Read-only MCP complete** — loopback HTTP/SSE with a
+per-process in-memory token and two read-only tools; no write path yet.
+9 new tests in the coresmart-mcp crate. Cards M5.4-M5.5 pending.
 
 ## Transition decisions (ADR-0012)
 

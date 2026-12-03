@@ -1,0 +1,17 @@
+[package]
+name = "coresmart-mcp"
+description = "Loopback MCP server with read-only tools for CORE-SMART"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+coresmart-core = { path = "../coresmart-core" }
+getrandom = "0.2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
