@@ -65,6 +65,8 @@ fn fixture(commit_on_apply: bool) -> Fixture {
     fs::write(&target, TABLE).unwrap();
     fs::write(root.join(MANIFEST_FILE), manifest(commit_on_apply)).unwrap();
     git(&root, &["init", "-q"]);
+    git(&root, &["config", "gc.auto", "0"]);
+    git(&root, &["config", "maintenance.auto", "false"]);
     git(&root, &["config", "user.name", "Test"]);
     git(&root, &["config", "user.email", "test@example.invalid"]);
     git(&root, &["add", "."]);
@@ -101,6 +103,23 @@ fn snapshot(root: &Path) -> BTreeSet<String> {
 
 fn store_of(fixture: &Fixture) -> Store {
     Store::new(workspace_dir(&fixture.data, &fixture.root).unwrap())
+}
+
+#[test]
+fn git_fixture_disables_background_maintenance() {
+    let fixture = fixture(false);
+    for (key, expected) in [("gc.auto", "0"), ("maintenance.auto", "false")] {
+        let output = Command::new("git")
+            .args(["config", "--get", key])
+            .current_dir(&fixture.root)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "git config --get {key} must be set"
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), expected);
+    }
 }
 
 fn audit_of(fixture: &Fixture) -> AuditLog {
