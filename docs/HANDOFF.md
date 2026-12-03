@@ -41,6 +41,11 @@ GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
 
 ## 3. Current state (2026-12-02)
 
+> **Update 2026-12-03:** v0.1.0 was released; the repository is public at
+> SmAmiri/CORE-SMART, main is at df2edd5 and ADR-0018 records the identity
+> rewrite. M7 is approved with five cards (ADR-0019, Proposed). Card M7.1
+> (strategic cockpit) is complete; M7.2–M7.5 are pending.
+
 Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, branch
 `main`, remote `origin`. Work from a local clone; its path is
 intentionally not recorded here (see [M6 privacy review](M6-PRIVACY-REVIEW.md)).
@@ -216,3 +221,15 @@ Rules for session hosts: one task card per session (ADR-0012); the model must
 paste verification output; a human (the maintainer) reviews and merges. AI
 must not make the repository public, publish releases, force-push, or decide
 foundational matters without an ADR.
+
+## 8. M7 — Strategic cockpit and thinking companion
+
+Decisions: [ADR-0019](adr/0019-m7-strategic-cockpit-and-companion-decisions.md)
+(Proposed). Card order: cockpit (M7.1), guided sessions (M7.2), decision
+memory (M7.3), in-interface companion (M7.4), real trial and gate (M7.5).
+M7.1 adds a read-only seven-slot cockpit projection in coresmart-core, a
+cockpit_view command and a localized cockpit screen; it writes nothing into
+the opened project. Its tests are in crates/coresmart-core/tests/cockpit.rs,
+apps/desktop/src-tauri/src/cockpit.rs and apps/desktop/src/cockpit.test.ts.
+DoD for the milestone: five checks, an acceptance script, a real demo and a
+clean build; the gate decision belongs to the maintainer.

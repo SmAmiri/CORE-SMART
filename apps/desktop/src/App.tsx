@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { CockpitView } from "./generated/CockpitView";
 import type { AppInfo } from "./generated/AppInfo";
 import type { DecisionTarget } from "./generated/DecisionTarget";
 import type { ProposalView } from "./generated/ProposalView";
@@ -9,6 +10,7 @@ import type { BindingInput } from "./generated/BindingInput";
 import type { ManifestDraft } from "./generated/ManifestDraft";
 import type { PackChoice } from "./generated/PackChoice";
 import { bindingCounts, shortHash } from "./hub";
+import { anomalyKey, cockpitCounts, freshnessKey, getCockpit, slotKey } from "./cockpit";
 import { bindingsForPacks, buildWizardManifest, exportWizardManifest, listWizardPacks, saveWizardManifest } from "./wizard";
 import { CodeEditor } from "./CodeEditor";
 import { approveDecision, decisionTarget, proposeDecision } from "./decision";
@@ -39,6 +41,9 @@ export function App() {
   const [wizardLang, setWizardLang] = useState<Locale>("fa");
   const [manifestDraft, setManifestDraft] = useState<ManifestDraft | null>(null);
   const [wizardError, setWizardError] = useState<string | null>(null);
+  const [cockpit, setCockpit] = useState<CockpitView | null>(null);
+  const [cockpitError, setCockpitError] = useState<string | null>(null);
+  const [screen, setScreen] = useState<"hub" | "cockpit">("hub");
 
   useEffect(() => {
     let mounted = true;
@@ -192,6 +197,9 @@ export function App() {
       const opened = await openWorkspace(path);
       setRootPath(path);
       setView(opened);
+      setCockpit(null);
+      setCockpitError(null);
+      setScreen("hub");
       const writable = opened.bindings.find(
         (binding) => binding.kind === "field" || binding.kind === "table"
       );
@@ -200,6 +208,18 @@ export function App() {
       setRecent(await listRecentWorkspaces());
     } catch {
       setFailed(true);
+    }
+  }
+
+  async function handleCockpit(): Promise<void> {
+    if (!rootPath) return;
+    try {
+      setCockpit(await getCockpit(rootPath));
+      setCockpitError(null);
+      setScreen("cockpit");
+    } catch {
+      setCockpitError("failed");
+      setScreen("cockpit");
     }
   }
 
@@ -236,12 +256,17 @@ export function App() {
       ) : (
         <section className="shell-status">
           <h2>{view.has_manifest ? view.name : translate(locale, "error-manifest-not-found")}</h2>
-          <button type="button" onClick={() => setView(null)}>
+          <button type="button" onClick={() => { setView(null); setScreen("hub"); }}>
             {translate(locale, "hub-back")}
           </button>
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleReview()}>
               {translate(locale, "action-review")}
+            </button>
+          ) : null}
+          {view.has_manifest ? (
+            <button type="button" onClick={() => void handleCockpit()}>
+              {translate(locale, "action-cockpit")}
             </button>
           ) : null}
           <button type="button" onClick={() => void handleOpenWizard()}>
@@ -413,6 +438,55 @@ export function App() {
                   </div>
                 ) : null}
                 {wizardError ? <p role="alert">{translate(locale, "error-wizard")}</p> : null}
+              </section>
+            ) : null}
+            {screen === "cockpit" ? (
+              <section className="cockpit">
+                <h3>{translate(locale, "cockpit-title")}</h3>
+                <button type="button" onClick={() => setScreen("hub")}>
+                  {translate(locale, "hub-back")}
+                </button>
+                {cockpitError ? <p role="alert">{translate(locale, "error-cockpit-failed")}</p> : null}
+                {cockpit && cockpit.has_manifest ? (
+                  <div>
+                    <p>
+                      {translate(locale, "cockpit-counts", {
+                        fresh: cockpitCounts(cockpit).fresh,
+                        stale: cockpitCounts(cockpit).stale,
+                        unknown: cockpitCounts(cockpit).unknown,
+                      })}
+                    </p>
+                    <ul>
+                      {cockpit.slots.map((slot) => (
+                        <li key={slot.id}>
+                          <b>{translate(locale, slotKey(slot.id))}</b>
+                          {" · "}{translate(locale, freshnessKey(slot.freshness))}
+                          {" · "}{translate(locale, "cockpit-entries", { count: slot.entries })}
+                          {slot.date ? " · " + translate(locale, "cockpit-date", { date: slot.date }) : ""}
+                          {slot.anomalies.length > 0 ? (
+                            <ul>
+                              {slot.anomalies.map((code) => (
+                                <li key={code}>{translate(locale, anomalyKey(code))}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                    <h4>{translate(locale, "hub-diagnostics")}</h4>
+                    {cockpit.anomalies.length === 0 ? (
+                      <p>{translate(locale, "hub-no-diagnostics")}</p>
+                    ) : (
+                      <ul>
+                        {cockpit.anomalies.map((code) => (
+                          <li key={code}>{translate(locale, anomalyKey(code))}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : (
+                  <p>{translate(locale, "error-manifest-not-found")}</p>
+                )}
               </section>
             ) : null}
         </section>

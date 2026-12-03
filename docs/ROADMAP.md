@@ -57,6 +57,13 @@ Status 2026-12-03 (M6.1): **Docs pass and full-history privacy review complete**
 removed from this handoff. Publication is blocked by personal author metadata
 in all 30 commits: remediation is maintainer-only. Details:
 [M6-PRIVACY-REVIEW.md](M6-PRIVACY-REVIEW.md).
+Status 2026-12-03 (M6): **v0.1.0 released** — identity rewrite, Linux packages,
+public flip, tag and release artifacts completed on explicit maintainer
+instruction. Details: [M6-ACCEPTANCE.md](M6-ACCEPTANCE.md).
+Status 2026-12-03 (M7.1): **Strategic cockpit complete** — a seven-slot
+read-only kernel projection, the cockpit_view command, an RTL/fa+en cockpit
+screen and synthetic-fixture tests. Card M7.2 pending. Decisions:
+[ADR-0019](adr/0019-m7-strategic-cockpit-and-companion-decisions.md) (Proposed).
 
 ## Transition decisions (ADR-0012)
 

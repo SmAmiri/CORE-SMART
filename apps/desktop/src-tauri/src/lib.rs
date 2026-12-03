@@ -1,3 +1,4 @@
+mod cockpit;
 mod commands;
 mod decision;
 mod review;
@@ -11,6 +12,7 @@ pub fn run() {
             commands::app_info,
             commands::open_workspace,
             commands::list_recent_workspaces,
+            commands::cockpit_view,
             commands::decision_target,
             commands::propose_decision,
             commands::approve_decision,

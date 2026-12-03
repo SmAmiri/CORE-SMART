@@ -15,6 +15,7 @@
 
 pub mod ai;
 pub mod audit;
+pub mod cockpit;
 pub mod error;
 pub mod frontmatter;
 pub mod listing;
@@ -32,6 +33,10 @@ pub use ai::{
     Role, SecretStore, Transport, UreqTransport,
 };
 pub use audit::{AuditLog, Event, EventKind, AUDIT_FILE};
+pub use cockpit::{
+    build as build_cockpit, CockpitView, Freshness, Slot, EMPTY_SLOT, MISSING_BINDING,
+    MISSING_FILE, SLOTS,
+};
 pub use error::{Error, Result};
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
 pub use listing::{list_folders, FolderEntry};
