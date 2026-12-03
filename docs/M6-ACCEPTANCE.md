@@ -43,6 +43,13 @@ Evidence collected for this card:
 6. Confirm the local `pre-rewrite` tag and the pre-rewrite bundle are not pushed;
    they contain the old identity and exist only as a rollback.
 
+## Release completion (2026-12-03)
+
+On explicit maintainer instruction the pending commits were pushed, the
+`v0.1.0` tag was created with the noreply identity, the repository was made
+public and both Linux artifacts were attached to the GitHub release. The local
+`pre-rewrite` tag and bundle were never pushed.
+
 ## Gate decision (maintainer)
 
 - Result: pass / needs-work / blocked — **pending**

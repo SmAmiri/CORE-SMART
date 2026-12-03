@@ -4,8 +4,9 @@
 strategic thinking — and with every AI model and tool you need, under your
 control.**
 
-> Status: **M0–M5 implemented; milestone gates await the maintainer.**
-> Repository: `hldvd/CORE-SMART` (private until v0.1, ADR-0011).
+> Status: **v0.1.0 released — M0–M6 implemented; milestone gate sign-off is
+> recorded by the maintainer.**
+> Repository: `SmAmiri/CORE-SMART` (public since v0.1, ADR-0011).
 > Continue development here: [docs/HANDOFF.md](docs/HANDOFF.md).
 > Publication readiness: [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md).
 
