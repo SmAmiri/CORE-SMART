@@ -55,7 +55,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
 | *M2* | M2.1–M2.4 complete (8 + 11 + 8 + 11 new tests); milestone awaits maintainer review |
 | *M3 / M4* | M3 complete (98 tests green overall); M4.1–M4.6 complete per ADR-0016, including RTL/a11y polish and the acceptance script; all milestone gates await maintainer review |
-| *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1 provider/keychain (10 tests), M5.2 skills (8 tests), M5.3 read-only MCP (9 tests) and M5.4 MCP proposals (7 tests) complete; card M5.5 pending; gate awaits maintainer |
+| *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1–M5.5 complete (10 + 8 + 9 + 7 tests, 160 tests overall); M5 acceptance evidence added; gate awaits maintainer |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real
@@ -177,6 +177,9 @@ M5.4 adds `create_proposal`, which reuses the M2 `propose` workflow:
 an AI proposal with a base hash lands in the review queue and audit log, and
 is never applied. The data directory must stay outside the workspace. Its
 seven tests are in `crates/coresmart-mcp/tests/proposals.rs`.
+M5.5 adds the gate evidence bundle: `docs/M5-ACCEPTANCE.md`,
+`scripts/acceptance-m5.sh` and `scripts/check-privacy-m5.mjs`
+(no local paths, personal names, emails or credential literals in M5 paths).
 
 ### M6 — Release v0.1
 

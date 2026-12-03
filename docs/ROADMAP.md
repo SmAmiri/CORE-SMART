@@ -49,6 +49,9 @@ Status 2026-12-03 (M5.4): **MCP proposal tool complete** — an AI write creates
 one M2 proposal plus a Proposed audit event in the app data directory; the
 workspace stays untouched and no apply tool is exposed. 7 new tests.
 Card M5.5 pending.
+Status 2026-12-03 (M5): **All five cards complete** — acceptance script,
+privacy review of M5 paths and gate evidence added. Gate awaits the maintainer:
+[M5-ACCEPTANCE.md](M5-ACCEPTANCE.md).
 
 ## Transition decisions (ADR-0012)
 
