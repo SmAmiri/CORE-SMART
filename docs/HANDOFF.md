@@ -41,8 +41,9 @@ GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
 
 ## 3. Current state (2026-12-02)
 
-Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
-`~/mohsen/CORE-SMART`, branch `main`, remote `origin`.
+Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, branch
+`main`, remote `origin`. Work from a local clone; its path is
+intentionally not recorded here (see [M6 privacy review](M6-PRIVACY-REVIEW.md)).
 
 | Commit | Content |
 |---|---|
@@ -56,6 +57,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | *M2* | M2.1–M2.4 complete (8 + 11 + 8 + 11 new tests); milestone awaits maintainer review |
 | *M3 / M4* | M3 complete (98 tests green overall); M4.1–M4.6 complete per ADR-0016, including RTL/a11y polish and the acceptance script; all milestone gates await maintainer review |
 | *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1–M5.5 complete (10 + 8 + 9 + 7 tests, 160 tests overall); M5 acceptance evidence added; gate awaits maintainer |
+| *M6* | M6.1 docs pass and full-history privacy review complete; publication blocked by personal author email in all 30 commits — maintainer-only remediation; no tag or public flip |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real

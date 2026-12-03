@@ -4,9 +4,10 @@
 strategic thinking — and with every AI model and tool you need, under your
 control.**
 
-> Status: **M0 gate passed — all ADRs accepted; M1 in progress.**
+> Status: **M0–M5 implemented; milestone gates await the maintainer.**
 > Repository: `hldvd/CORE-SMART` (private until v0.1, ADR-0011).
 > Continue development here: [docs/HANDOFF.md](docs/HANDOFF.md).
+> Publication readiness: [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md).
 
 ## What it is
 
@@ -42,6 +43,9 @@ file names in any language or script.
 | [docs/ONBOARDING.md](docs/ONBOARDING.md) | Onboarding recipe and Unicode binding mapping |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones to v0.1 and acceptance criteria |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Continuation plan for contributors and AI assistants |
+| [docs/M4-ACCEPTANCE.md](docs/M4-ACCEPTANCE.md) | M4 gate evidence and maintainer checklist |
+| [docs/M5-ACCEPTANCE.md](docs/M5-ACCEPTANCE.md) | M5 gate evidence and maintainer checklist |
+| [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md) | Full-history privacy review before publication |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 
 ## Project structure
@@ -50,11 +54,12 @@ file names in any language or script.
 CORE-SMART/
 ├─ crates/
 │  ├─ coresmart-core/     # kernel: manifests, bindings, safe paths (no UI)
-│  └─ coresmart-cli/      # `coresmart` command line interface
+│  ├─ coresmart-cli/      # `coresmart` command line interface
+│  └─ coresmart-mcp/      # loopback MCP server (read-only + proposals)
 ├─ docs/                  # vision, architecture, spec, roadmap, ADRs
 ├─ schemas/               # JSON Schema for coresmart.toml
 ├─ locales/               # Fluent catalogues (en, fa)
-└─ scripts/               # i18n parity + Markdown link checks
+└─ scripts/               # i18n, links, shell/privacy checks, acceptance
 ```
 
 ## Quick start
@@ -66,6 +71,15 @@ cargo run -p coresmart-cli -- inspect <folder>  # inspect any project folder
 
 `inspect` is read-only: it reports the project's declared bindings and
 missing files, and never writes into the folder it opens.
+
+The MCP server is local-only: `cargo run -p coresmart-mcp` prints a one-time
+token and listens on loopback for SSE clients. It exposes read-only tools plus
+a proposal-only write tool; see [docs/M5-ACCEPTANCE.md](docs/M5-ACCEPTANCE.md).
+
+## Screenshots
+
+Screenshots for the v0.1 README are pending the maintainer; the shell contract
+is recorded in [docs/M4-ACCEPTANCE.md](docs/M4-ACCEPTANCE.md).
 
 ## Acknowledgements
 

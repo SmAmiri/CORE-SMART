@@ -52,6 +52,11 @@ Card M5.5 pending.
 Status 2026-12-03 (M5): **All five cards complete** — acceptance script,
 privacy review of M5 paths and gate evidence added. Gate awaits the maintainer:
 [M5-ACCEPTANCE.md](M5-ACCEPTANCE.md).
+Status 2026-12-03 (M6.1): **Docs pass and full-history privacy review complete**
+— README reflects M0–M5 and the MCP crate, and the local checkout path was
+removed from this handoff. Publication is blocked by personal author metadata
+in all 30 commits: remediation is maintainer-only. Details:
+[M6-PRIVACY-REVIEW.md](M6-PRIVACY-REVIEW.md).
 
 ## Transition decisions (ADR-0012)
 
