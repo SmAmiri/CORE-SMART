@@ -1,0 +1,230 @@
+//! Kernel tests: MCP writes only create M2 proposals; nothing is applied.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use coresmart_core::audit::{AuditLog, EventKind};
+use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, Status, Store};
+use coresmart_core::MANIFEST_FILE;
+use coresmart_mcp::protocol::handle_line;
+use coresmart_mcp::tools::{call, list, ToolError};
+use coresmart_mcp::Server;
+use serde_json::{json, Value};
+use tempfile::{tempdir, TempDir};
+
+const TABLE: &str =
+    "# Decisions\n\n| Date | Decision |\n| --- | --- |\n| 2026-01-01 | First |\n\nTail\n";
+const ROW: &str = "| 2026-12-02 | Second |";
+
+struct Fixture {
+    _dir: TempDir,
+    root: PathBuf,
+    data: PathBuf,
+    target: PathBuf,
+}
+
+fn fixture() -> Fixture {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("atlas");
+    fs::create_dir_all(root.join("control")).unwrap();
+    let target = root.join("control/decisions.md");
+    fs::write(&target, TABLE).unwrap();
+    fs::write(
+        root.join(MANIFEST_FILE),
+        r#"schema = "coresmart/workspace@1"
+
+[project]
+name = "Atlas"
+
+[bindings.decisions]
+kind = "table"
+file = "control/decisions.md"
+append = true
+"#,
+    )
+    .unwrap();
+    let data = dir.path().join("CORE-SMART Data");
+    Fixture {
+        _dir: dir,
+        root,
+        data,
+        target,
+    }
+}
+
+fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(base, &path, out);
+            } else {
+                let relative = path
+                    .strip_prefix(base)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(relative, fs::read(path).unwrap());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(root, root, &mut out);
+    out
+}
+
+fn create_args(fixture: &Fixture) -> Value {
+    json!({
+        "root": fixture.root.to_str().unwrap(),
+        "data_dir": fixture.data.to_str().unwrap(),
+        "binding": "decisions",
+        "content": ROW,
+    })
+}
+
+fn create(fixture: &Fixture) -> Value {
+    call("create_proposal", &create_args(fixture)).unwrap()
+}
+
+#[test]
+fn list_advertises_a_proposal_only_write_tool() {
+    let tools = list();
+    let names: Vec<&str> = tools
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+
+    assert_eq!(
+        names,
+        vec!["workspace_inspect", "binding_entries", "create_proposal"]
+    );
+    assert!(tools[2]["description"]
+        .as_str()
+        .unwrap()
+        .contains("never applies"));
+    assert!(names.iter().all(|name| !name.contains("apply")));
+}
+
+#[test]
+fn create_proposal_writes_only_into_the_review_queue() {
+    let fixture = fixture();
+    let before = snapshot(&fixture.root);
+
+    let result = create(&fixture);
+
+    assert_eq!(result["status"], "pending");
+    assert_eq!(result["origin"], "ai");
+    assert_eq!(result["applied"], false);
+    let id = result["id"].as_str().unwrap();
+    let dir = workspace_dir(&fixture.data, &fixture.root).unwrap();
+    let proposal = Store::new(dir.clone()).get(id).unwrap().unwrap();
+    assert_eq!(proposal.origin, Origin::Ai);
+    assert_eq!(proposal.status, Status::Pending);
+    assert_eq!(proposal.binding, "decisions");
+    assert_eq!(
+        proposal.base_hash,
+        sha256_hex(&fs::read(&fixture.target).unwrap())
+    );
+    let events = AuditLog::new(dir).read_all().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].kind, EventKind::Proposed);
+    assert_eq!(snapshot(&fixture.root), before);
+}
+
+#[test]
+fn create_proposal_never_applies_the_change() {
+    let fixture = fixture();
+    let original = fs::read(&fixture.target).unwrap();
+
+    create(&fixture);
+
+    assert_eq!(fs::read(&fixture.target).unwrap(), original);
+    assert!(!String::from_utf8(fs::read(&fixture.target).unwrap())
+        .unwrap()
+        .contains(ROW));
+    let dir = workspace_dir(&fixture.data, &fixture.root).unwrap();
+    let events = AuditLog::new(dir).read_all().unwrap();
+    assert!(events.iter().all(|event| event.kind != EventKind::Applied));
+}
+
+#[test]
+fn data_dir_inside_the_workspace_is_rejected() {
+    let fixture = fixture();
+    let before = snapshot(&fixture.root);
+    let mut args = create_args(&fixture);
+    args["data_dir"] = json!(fixture.root.join("CORE-SMART Data").to_str().unwrap());
+
+    let result = call("create_proposal", &args);
+
+    assert!(matches!(result, Err(ToolError::InvalidArgs(_))));
+    assert_eq!(snapshot(&fixture.root), before);
+}
+
+#[test]
+fn unsupported_binding_kind_is_rejected_without_a_proposal() {
+    let fixture = fixture();
+    let mut args = create_args(&fixture);
+    args["binding"] = json!("missing");
+
+    assert!(call("create_proposal", &args).is_err());
+    assert_eq!(
+        fs::read_dir(&fixture.data)
+            .ok()
+            .map(|entries| entries.count()),
+        None
+    );
+}
+
+#[test]
+fn create_proposal_via_jsonrpc_returns_a_tool_result() {
+    let fixture = fixture();
+    let line = json!({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {"name": "create_proposal", "arguments": create_args(&fixture)},
+    })
+    .to_string();
+
+    let response: Value = serde_json::from_str(&handle_line(&line).unwrap()).unwrap();
+
+    assert_eq!(response["result"]["isError"], false);
+    let text = response["result"]["content"][0]["text"].as_str().unwrap();
+    let result: Value = serde_json::from_str(text).unwrap();
+    assert!(result["id"].is_string());
+    assert_eq!(result["applied"], false);
+}
+
+#[test]
+fn transport_requires_a_token_for_proposal_writes() {
+    let fixture = fixture();
+    let server = Server::start().unwrap();
+    let arguments = create_args(&fixture);
+    let args = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "create_proposal", "arguments": arguments},
+    })
+    .to_string();
+    let request = format!(
+        "POST /messages?session=none HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\n\r\n{args}",
+        args.len()
+    );
+    let mut stream = TcpStream::connect(server.addr()).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    stream.write_all(request.as_bytes()).unwrap();
+
+    let mut answer = [0u8; 64];
+    let read = stream.read(&mut answer).unwrap_or(0);
+    let answer = String::from_utf8_lossy(&answer[..read]);
+
+    assert!(answer.contains("401"));
+    assert!(!fixture.data.exists());
+}

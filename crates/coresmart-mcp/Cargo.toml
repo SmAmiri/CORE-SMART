@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 coresmart-core = { path = "../coresmart-core" }
+coresmart-cli = { path = "../coresmart-cli" }
 getrandom = "0.2"
 serde = { workspace = true }
 serde_json = { workspace = true }

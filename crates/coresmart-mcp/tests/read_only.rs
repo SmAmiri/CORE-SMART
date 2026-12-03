@@ -69,19 +69,23 @@ fn initialize_advertises_only_the_tools_capability() {
 }
 
 #[test]
-fn tools_list_has_no_write_or_proposal_tools() {
+fn tools_list_separates_read_tools_from_the_proposal_tool() {
     let tools = list();
     let names: Vec<&str> = tools
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
 
-    assert_eq!(names, vec!["workspace_inspect", "binding_entries"]);
+    assert_eq!(
+        names,
+        vec!["workspace_inspect", "binding_entries", "create_proposal"]
+    );
     let response = rpc("tools/list", json!({}));
-    assert_eq!(response["result"]["tools"].as_array().unwrap().len(), 2);
-    assert!(names.iter().all(|name| !name.contains("apply")));
-    assert!(names.iter().all(|name| !name.contains("propose")));
-    assert!(names.iter().all(|name| !name.contains("write")));
+    assert_eq!(response["result"]["tools"].as_array().unwrap().len(), 3);
+    let read_tools = &names[..2];
+    assert!(read_tools.iter().all(|name| !name.contains("apply")));
+    assert!(read_tools.iter().all(|name| !name.contains("proposal")));
+    assert!(read_tools.iter().all(|name| !name.contains("write")));
 }
 
 #[test]

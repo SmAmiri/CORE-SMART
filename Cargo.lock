@@ -537,6 +537,7 @@ dependencies = [
 name = "coresmart-mcp"
 version = "0.1.0"
 dependencies = [
+ "coresmart-cli",
  "coresmart-core",
  "getrandom 0.2.17",
  "serde",

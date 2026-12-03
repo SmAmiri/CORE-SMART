@@ -4,8 +4,10 @@
 //! root supplied by the caller (ADR-0008, no personal data in logs).
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use coresmart_cli::workflow::{default_data_dir, propose};
+use coresmart_core::Origin;
 use coresmart_core::{list_folders, resolve_bindings, Manifest};
 use serde_json::{json, Value};
 
@@ -14,6 +16,7 @@ pub enum ToolError {
     Unknown(String),
     InvalidArgs(String),
     Read(String),
+    Write(String),
 }
 
 impl ToolError {
@@ -22,6 +25,7 @@ impl ToolError {
             Self::Unknown(name) => format!("Unknown tool: {name}"),
             Self::InvalidArgs(reason) => format!("Invalid arguments: {reason}"),
             Self::Read(reason) => format!("Read failed: {reason}"),
+            Self::Write(reason) => format!("Write failed: {reason}"),
         }
     }
 }
@@ -49,6 +53,20 @@ pub fn list() -> Vec<Value> {
                 }
             }
         }),
+        json!({
+            "name": "create_proposal",
+            "description": "Create an AI proposal in the review queue; never applies it",
+            "inputSchema": {
+                "type": "object",
+                "required": ["root", "binding", "content"],
+                "properties": {
+                    "root": {"type": "string"},
+                    "binding": {"type": "string"},
+                    "content": {"type": "string"},
+                    "data_dir": {"type": "string"}
+                }
+            }
+        }),
     ]
 }
 
@@ -56,6 +74,7 @@ pub fn call(name: &str, args: &Value) -> Result<Value, ToolError> {
     match name {
         "workspace_inspect" => inspect(args),
         "binding_entries" => entries(args),
+        "create_proposal" => create(args),
         other => Err(ToolError::Unknown(other.to_string())),
     }
 }
@@ -136,4 +155,41 @@ fn entries(args: &Value) -> Result<Value, ToolError> {
         })
         .collect();
     Ok(json!({"binding": id, "entries": entries}))
+}
+
+fn create(args: &Value) -> Result<Value, ToolError> {
+    let root = root_arg(args)?;
+    let binding = args
+        .get("binding")
+        .and_then(Value::as_str)
+        .ok_or_else(|| ToolError::InvalidArgs("binding is required".to_string()))?;
+    let content = args
+        .get("content")
+        .and_then(Value::as_str)
+        .ok_or_else(|| ToolError::InvalidArgs("content is required".to_string()))?;
+    let data_dir = args
+        .get("data_dir")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(default_data_dir);
+
+    let root_absolute = std::path::absolute(root)
+        .map_err(|_| ToolError::InvalidArgs("root must be a valid path".to_string()))?;
+    let data_absolute = std::path::absolute(&data_dir)
+        .map_err(|_| ToolError::InvalidArgs("data_dir must be a valid path".to_string()))?;
+    if data_absolute.starts_with(&root_absolute) {
+        return Err(ToolError::InvalidArgs(
+            "data_dir must stay outside the workspace".to_string(),
+        ));
+    }
+
+    let proposal = propose(root, &data_dir, binding, content, Origin::Ai)
+        .map_err(|_| ToolError::Write("proposal could not be created".to_string()))?;
+    Ok(json!({
+        "id": proposal.id,
+        "binding": binding,
+        "status": "pending",
+        "origin": "ai",
+        "applied": false,
+    }))
 }
