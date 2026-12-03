@@ -23,6 +23,7 @@ pub mod pack;
 pub mod paths;
 pub mod proposal;
 pub mod settings;
+pub mod skills;
 pub mod unicode;
 pub mod writer;
 
@@ -46,6 +47,10 @@ pub use proposal::{
 pub use settings::{
     load as load_settings, save as save_settings, settings_path, ProviderKind, ProviderSettings,
     Settings, SETTINGS_FILE,
+};
+pub use skills::{
+    list as list_skills, load as load_skill, skills_path, Skill, SkillSummary, SKILLS_DIR,
+    SKILL_FILE,
 };
 pub use unicode::{find_path, nfc};
 pub use writer::{apply, Edit, FieldMatch};

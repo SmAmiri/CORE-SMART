@@ -195,6 +195,17 @@ pub enum Error {
 
     #[error("provider response contains no message text")]
     EmptyProviderResponse,
+
+    #[error(
+        "bad skill id `{0}`: use lowercase kebab-case (a-z, 0-9, hyphen), at most 64 characters"
+    )]
+    BadSkillId(String),
+
+    #[error("cannot read skill {0}: {1}")]
+    SkillRead(String, #[source] std::io::Error),
+
+    #[error("invalid skill {id}: {reason}")]
+    SkillInvalid { id: String, reason: String },
 }
 
 /// Convenience alias used throughout the kernel.

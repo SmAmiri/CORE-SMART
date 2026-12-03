@@ -39,6 +39,9 @@ Status 2026-12-03 (M5.1): **Provider/keychain complete** — secret-free
 settings in CORE-SMART Data, OS keychain store and the OpenAI-compatible
 provider with an injectable transport; 10 new kernel tests. Decisions:
 [ADR-0017](adr/0017-m5-ai-hub-decisions.md) (Proposed). Cards M5.2-M5.5 pending.
+Status 2026-12-03 (M5.2): **Skills loader complete** — SKILL.md files are read
+only from CORE-SMART Data/skills, summaries before instruction text, no code
+execution and no arbitrary paths; 8 new kernel tests. Cards M5.3-M5.5 pending.
 
 ## Transition decisions (ADR-0012)
 

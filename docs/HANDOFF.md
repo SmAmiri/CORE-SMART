@@ -55,7 +55,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
 | *M2* | M2.1–M2.4 complete (8 + 11 + 8 + 11 new tests); milestone awaits maintainer review |
 | *M3 / M4* | M3 complete (98 tests green overall); M4.1–M4.6 complete per ADR-0016, including RTL/a11y polish and the acceptance script; all milestone gates await maintainer review |
-| *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1 provider/keychain complete (10 new tests); cards M5.2–M5.5 pending; gate awaits maintainer |
+| *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1 provider/keychain (10 new tests) and M5.2 skills (8 new tests) complete; cards M5.3–M5.5 pending; gate awaits maintainer |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real
@@ -164,6 +164,10 @@ provider/keychain (M5.1), skills (M5.2), read-only MCP (M5.3), MCP proposals
 (M5.4), acceptance (M5.5). M5.1 adds secret-free settings, the OS keychain
 store and the OpenAI-compatible provider with an injected HTTP seam; its ten
 tests are in `crates/coresmart-core/tests/ai.rs`.
+M5.2 adds a read-only loader for `CORE-SMART Data/skills/<id>/SKILL.md`:
+name/description summaries first, instruction text on load. Skill files are
+never executed and arbitrary paths are rejected; its eight tests are in
+`crates/coresmart-core/tests/skills.rs`.
 
 ### M6 — Release v0.1
 
