@@ -54,8 +54,9 @@ privacy review of M5 paths and gate evidence added. Gate awaits the maintainer:
 [M5-ACCEPTANCE.md](M5-ACCEPTANCE.md).
 Status 2026-12-03 (M6.1): **Docs pass and full-history privacy review complete**
 — README reflects M0–M5 and the MCP crate, and the local checkout path was
-removed from this handoff. Publication is blocked by personal author metadata
-in all 30 commits: remediation is maintainer-only. Details:
+removed from this handoff. At that time publication was blocked by personal
+author metadata in all 30 commits; this was remediated before v0.1.0 and is
+superseded by the M6 status line below. Details (historical):
 [M6-PRIVACY-REVIEW.md](M6-PRIVACY-REVIEW.md).
 Status 2026-12-03 (M6): **v0.1.0 released** — identity rewrite, Linux packages,
 public flip, tag and release artifacts completed on explicit maintainer
@@ -71,9 +72,27 @@ screen and synthetic-fixture tests. Card M7.2 pending. Decisions:
   the transition and is retired **after M4**, then archived (never deleted).
 - The `GG-SMART` folder stays where it is; no reorganization is required.
 
-## After v0.1 (not scheduled)
+## v0.2 - Project Visibility (planned, not started)
 
-Index and search (SQLite FTS5) · board / timeline / canvas views · more method
-packs (OKR, RICE/ICE, pre-mortem, systems maps, spec-driven) · WebAssembly code
-extensions · MCP client for the built-in assistant · ACP · Windows and macOS
-builds.
+Goal: let a manager understand project status visually without reading raw
+Markdown. Priority order: a binding-driven task board vertical slice, then
+search and disposable indexing, then a timeline or progress-history view.
+These are separate small cards, never one implementation task.
+
+M7.2-M7.5 remain the active milestone. v0.2 starts only after M7 is complete
+or the maintainer explicitly reorders the milestones.
+
+| Card | Scope | Depends on |
+|---|---|---|
+| V0.2.1 | Read-only task board vertical slice over one table binding with a status column. Detailed scope: [V02-CARD-1.md](V02-CARD-1.md). | M7.1 cockpit |
+| V0.2.2 | Folder-backed task status and pack-declared board columns; blocked until a new ADR is proposed and accepted. | V0.2.1, maintainer decision |
+| V0.2.3 | Search scope decision: draft one proposed ADR for a disposable index; no code. | V0.2.1 |
+| V0.2.4 | Read-only search over in-memory projection data; no persistence. | V0.2.3 accepted |
+| V0.2.5 | Read-only timeline / progress-history projection. | V0.2.1 |
+| V0.2.6 | v0.2 acceptance script and gate evidence; gate decision stays with the maintainer. | V0.2.1-V0.2.5 |
+
+Still unscheduled after v0.2: more method packs (OKR, RICE/ICE, pre-mortem,
+systems maps, spec-driven), WebAssembly code extensions, MCP client for the
+built-in assistant, ACP, and Windows/macOS builds. A folder-backed board or a
+persistent index needs its own ADR before implementation; no such ADR is
+drafted in this baseline session.

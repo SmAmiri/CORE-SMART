@@ -39,12 +39,32 @@ GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
 8. **Decisions are ADRs** (ADR-0001). Foundational choice → new ADR in
    `docs/adr/`. Accepted ADRs are immutable; supersede them.
 
-## 3. Current state (2026-12-02)
+## 3. Current state (verified 2026-12-04)
 
-> **Update 2026-12-03:** v0.1.0 was released; the repository is public at
-> SmAmiri/CORE-SMART, main is at df2edd5 and ADR-0018 records the identity
-> rewrite. M7 is approved with five cards (ADR-0019, Proposed). Card M7.1
-> (strategic cockpit) is complete; M7.2–M7.5 are pending.
+Repository: SmAmiri/CORE-SMART (public), branch main, remote origin. The
+public tag v0.1.0 points at df2edd5. At verification time local main also
+contained 890338a (M7.1 cockpit), one commit ahead of origin/main. Work from
+a local clone; no local path is recorded here.
+
+| Area | Verified current state |
+|---|---|
+| M0 | Gate accepted by the maintainer (2026-12-02) |
+| M1–M6 | Implementation and automated evidence complete |
+| Gates M4 / M5 / M6 | Decision fields still pending; no sign-off is recorded |
+| v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
+| Identity | Published history uses the SmAmiri noreply identity (ADR-0018, Proposed) |
+| M7 | Approved with five cards (ADR-0019, Proposed); M7.1 complete, M7.2–M7.5 pending |
+| Verification | Five standard checks green; 171 Rust tests and 24 UI tests green at 890338a |
+
+Only the maintainer may accept a gate or move an ADR to Accepted. AI must
+never make the repository public, publish releases, force-push or fill a
+gate field.
+
+### Historical task-card timeline (2026-12-02/03, superseded)
+
+The table below records how the work was done. Statements about a private
+hldvd repository, a publication blocker and a missing tag were superseded by
+the release recorded in [M6-ACCEPTANCE.md](M6-ACCEPTANCE.md).
 
 Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, branch
 `main`, remote `origin`. Work from a local clone; its path is
@@ -62,14 +82,15 @@ intentionally not recorded here (see [M6 privacy review](M6-PRIVACY-REVIEW.md)).
 | *M2* | M2.1–M2.4 complete (8 + 11 + 8 + 11 new tests); milestone awaits maintainer review |
 | *M3 / M4* | M3 complete (98 tests green overall); M4.1–M4.6 complete per ADR-0016, including RTL/a11y polish and the acceptance script; all milestone gates await maintainer review |
 | *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1–M5.5 complete (10 + 8 + 9 + 7 tests, 160 tests overall); M5 acceptance evidence added; gate awaits maintainer |
-| *M6* | M6.1 docs pass and full-history privacy review complete; publication blocked by personal author email in all 30 commits — maintainer-only remediation; no tag or public flip |
+| *M6* | M6.1 docs pass and full-history privacy review complete; at that time publication was blocked by personal author email in all 30 commits — remediated before the v0.1.0 release |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real
 project reported "no manifest" and created no files.
 
-**Maintainer-only actions (AI must never do these):** make the repository
-public (happens at M6 only, ADR-0011); publish releases; force-push.
+The public flip, tagging and release publication are complete and remain
+maintainer-only actions (ADR-0011, ADR-0018). AI must never force-push or
+fill a maintainer gate field. Open work is listed in sections 8 and 9.
 
 ## 4. Repo layout
 
@@ -84,7 +105,7 @@ CORE-SMART/
 ├─ docs/
 │  ├─ HANDOFF.md          # this file
 │  ├─ VISION.md / ARCHITECTURE.md / WORKSPACE-SPEC.md / ROADMAP.md
-│  └─ adr/                # architecture decision records 0001–0017
+│  └─ adr/                # architecture decision records 0001–0019
 ├─ schemas/workspace-1.json   # JSON Schema for coresmart.toml
 ├─ locales/en/main.ftl, locales/fa/main.ftl   # Fluent catalogues
 ├─ scripts/               # i18n-check.mjs, check-links.mjs
@@ -96,7 +117,7 @@ CORE-SMART/
 Each card is sized for one short AI session. **DoD** = definition of done:
 the commands that must pass, plus the specific test evidence.
 
-### M1 — Kernel: read (current)
+### M1 — Kernel: read (complete)
 
 - [x] Manifest parse + validation + path safety (`coresmart-core`)
 - [x] `coresmart inspect <root>` — text report, `--json` switch, exit codes
@@ -112,7 +133,7 @@ Evidence 2026-12-02: 34 tests green. The inspect report (text and --json)
 includes folder entries with title/date peeked from front matter. The M1
 gate decision belongs to the maintainer; the implementation side is done.
 
-### M2 — Kernel: write (current)
+### M2 — Kernel: write (complete)
 
 Decisions: [ADR-0014](adr/0014-m2-write-path-decisions.md) (ULIDs, one JSON
 file per proposal, SHA-256 base hash, hashed workspace folder, stale status,
@@ -193,6 +214,9 @@ M5.5 adds the gate evidence bundle: `docs/M5-ACCEPTANCE.md`,
 README with screenshots, docs pass, privacy review of full history, tags
 `v0.1.0`, then private → public repo flip. DoD: clean-machine build from the
 public repo; `git log` contains no personal data.
+Completed on explicit maintainer instruction; see
+[M6-ACCEPTANCE.md](M6-ACCEPTANCE.md). The M6 gate decision field is still
+pending and belongs to the maintainer. README screenshots remain open.
 
 ## 6. Verification commands
 
@@ -219,8 +243,9 @@ Prompt template:
 
 Rules for session hosts: one task card per session (ADR-0012); the model must
 paste verification output; a human (the maintainer) reviews and merges. AI
-must not make the repository public, publish releases, force-push, or decide
-foundational matters without an ADR.
+must not repeat the completed public flip or release, must not force-push,
+and must not decide foundational matters without an ADR. The M4/M5/M6 gate
+fields stay pending until the maintainer fills them.
 
 ## 8. M7 — Strategic cockpit and thinking companion
 
@@ -233,3 +258,17 @@ the opened project. Its tests are in crates/coresmart-core/tests/cockpit.rs,
 apps/desktop/src-tauri/src/cockpit.rs and apps/desktop/src/cockpit.test.ts.
 DoD for the milestone: five checks, an acceptance script, a real demo and a
 clean build; the gate decision belongs to the maintainer.
+At the verification date M7.2–M7.5 are not started.
+
+## 9. Post-v0.1 plan - v0.2 Project Visibility
+
+The planned milestone after M7 is v0.2 Project Visibility. Its priority order
+is a binding-driven task board vertical slice, then search with disposable
+indexing, then a timeline or progress-history view. Each is a separate small
+card. See [ROADMAP.md](ROADMAP.md) for the card list and
+[V02-CARD-1.md](V02-CARD-1.md) for the detailed first card.
+
+v0.2 is planned, not started, and M7.2-M7.5 remain the active queue. The first
+card is read-only and needs no new binding contract: a table binding with a
+columns map already expresses task rows and a status column. Folder-backed
+status and any persistent index need their own proposed ADR before work begins.

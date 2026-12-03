@@ -1,6 +1,11 @@
 # M6.5 maintainer runbook
 
-These are the remaining release actions. They are maintainer-only under
+> Historical checklist. Every step below was completed on explicit
+> maintainer instruction for v0.1.0; see
+> [M6-ACCEPTANCE.md](M6-ACCEPTANCE.md). It is retained only as a record and
+> must not be treated as pending work.
+
+These were the remaining release actions. They are maintainer-only under
 ADR-0011, ADR-0012 and [ADR-0018](adr/0018-m6-release-and-privacy-decisions.md).
 The AI has not tagged the release, pushed the pending commits, changed
 visibility, published artifacts or retired the legacy dashboard.

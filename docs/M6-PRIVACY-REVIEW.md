@@ -1,5 +1,10 @@
 # M6 privacy review — full history
 
+> Historical (2026-12-03). The blocker and "no release tag" findings below
+> were resolved before v0.1.0: the history was rewritten with the noreply
+> identity, the tag v0.1.0 was created at df2edd5 and the repository is
+> public. See [M6-ACCEPTANCE.md](M6-ACCEPTANCE.md) for the release record.
+
 Status 2026-12-03: **review complete; publication blocked pending maintainer
 remediation**. Scope: all `30 commits in `HEAD` and every tracked file.
 

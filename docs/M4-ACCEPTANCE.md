@@ -45,5 +45,6 @@ Its raw output belongs in the session report; this file is the index.
 - Date: _to be filled by the maintainer_
 
 After M4 the maintainer disables the legacy dashboard service and archives
-its files (ADR-0012). This is not an AI action. The repository stays private
-until M6 (ADR-0011).
+its files (ADR-0012). This is not an AI action. The "repository stays private
+until M6" statement was the pre-release plan (ADR-0011); v0.1.0 was tagged and
+the repository became public on explicit maintainer instruction.

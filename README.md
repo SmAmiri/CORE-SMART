@@ -4,11 +4,14 @@
 strategic thinking — and with every AI model and tool you need, under your
 control.**
 
-> Status: **v0.1.0 released — M0–M6 implemented; milestone gate sign-off is
-> recorded by the maintainer.**
+> Status: **v0.1.0 tagged and released — M0–M6 implemented.** Only the M0
+> gate is recorded as accepted; the M4/M5/M6 gate forms still read pending.
+> Development continues at M7 (M7.1 cockpit complete).
 > Repository: `SmAmiri/CORE-SMART` (public since v0.1, ADR-0011).
 > Continue development here: [docs/HANDOFF.md](docs/HANDOFF.md).
-> Publication readiness: [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md).
+> Release evidence: [docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md). The
+> pre-publication review is kept as history in
+> [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md).
 
 ## What it is
 
@@ -42,13 +45,13 @@ file names in any language or script.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kernel, layers, data flow, extension model |
 | [docs/WORKSPACE-SPEC.md](docs/WORKSPACE-SPEC.md) | How a project folder is described (`coresmart.toml`) |
 | [docs/ONBOARDING.md](docs/ONBOARDING.md) | Onboarding recipe and Unicode binding mapping |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones to v0.1 and acceptance criteria |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones, acceptance criteria and the post-v0.1 plan |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Continuation plan for contributors and AI assistants |
 | [docs/M4-ACCEPTANCE.md](docs/M4-ACCEPTANCE.md) | M4 gate evidence and maintainer checklist |
 | [docs/M5-ACCEPTANCE.md](docs/M5-ACCEPTANCE.md) | M5 gate evidence and maintainer checklist |
 | [docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md) | M6 release evidence and maintainer checklist |
-| [docs/M6-MAINTAINER-RUNBOOK.md](docs/M6-MAINTAINER-RUNBOOK.md) | Maintainer-only release steps for v0.1.0 |
-| [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md) | Full-history privacy review before publication |
+| [docs/M6-MAINTAINER-RUNBOOK.md](docs/M6-MAINTAINER-RUNBOOK.md) | Completed maintainer-only release checklist for v0.1.0 |
+| [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md) | Pre-publication privacy review (historical) |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 
 ## Project structure
@@ -96,8 +99,10 @@ development packages (CI installs `libwebkit2gtk-4.1-dev` and
 `librsvg2-dev`). The deb declares `libwebkit2gtk-4.1-0` and
 `libgtk-3-0`; package metadata contains no personal data.
 
-Artifacts are build outputs and are not committed. The maintainer publishes
-release artifacts only after gate approval (ADR-0011).
+Artifacts are build outputs and are not committed. The tag, public flip and
+release artifacts for v0.1.0 are recorded in
+[docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md); the M4/M5/M6 gate decision
+fields remain pending.
 
 ## Screenshots
 

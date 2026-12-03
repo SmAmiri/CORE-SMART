@@ -2,6 +2,8 @@
 
 Status 2026-12-03: **implementation complete; gate awaits the maintainer**.
 All fixtures are synthetic; no project content or personal data is included.
+The release was executed on explicit maintainer instruction; the gate field
+below is still pending because no maintainer sign-off is recorded.
 Decisions: [ADR-0018](adr/0018-m6-release-and-privacy-decisions.md) (Proposed)
 and [ADR-0011](adr/0011-release-policy.md) (Accepted).
 
@@ -56,5 +58,6 @@ public and both Linux artifacts were attached to the GitHub release. The local
 - Notes: _to be filled by the maintainer_
 - Date: _to be filled by the maintainer_
 
-Maintainer-only actions after this gate: create the `v0.1.0` tag, make the
-repository public, publish release artifacts and retire the legacy dashboard.
+The v0.1.0 tag, public flip and release artifacts are complete; see the
+release completion section above. Retiring the legacy dashboard remains a
+maintainer action.

@@ -47,5 +47,7 @@ generated per process, held in memory and printed once.
 - Notes: _to be filled by the maintainer_
 - Date: _to be filled by the maintainer_
 
-The repository stays private until M6 (ADR-0011); publication, releases and
-force-pushes remain maintainer-only actions.
+The "repository stays private until M6" statement was the pre-release plan
+(ADR-0011); v0.1.0 was tagged and the repository became public on explicit
+maintainer instruction. Publication, releases and force-pushes remain
+maintainer-only actions.
