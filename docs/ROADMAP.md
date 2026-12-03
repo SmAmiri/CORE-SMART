@@ -35,6 +35,10 @@ CORE-SMART Data and exported to the project only on explicit opt-in.
 Status 2026-12-03 (M4): **All six cards complete** — RTL/accessibility polish,
 acceptance script and gate evidence bundle added. Gate awaits the maintainer:
 [M4-ACCEPTANCE.md](M4-ACCEPTANCE.md).
+Status 2026-12-03 (M5.1): **Provider/keychain complete** — secret-free
+settings in CORE-SMART Data, OS keychain store and the OpenAI-compatible
+provider with an injectable transport; 10 new kernel tests. Decisions:
+[ADR-0017](adr/0017-m5-ai-hub-decisions.md) (Proposed). Cards M5.2-M5.5 pending.
 
 ## Transition decisions (ADR-0012)
 

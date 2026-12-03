@@ -162,6 +162,39 @@ pub enum Error {
 
     #[error("gate `{gate}` refers to undeclared entity `{entity}`")]
     UnknownPackEntity { gate: String, entity: String },
+
+    #[error("cannot read settings {0}: {1}")]
+    SettingsRead(String, #[source] std::io::Error),
+
+    #[error("cannot parse settings {0}: {1}")]
+    SettingsParse(String, #[source] Box<toml::de::Error>),
+
+    #[error("cannot encode settings: {0}")]
+    SettingsEncode(String),
+
+    #[error("cannot write settings {0}: {1}")]
+    SettingsWrite(String, #[source] std::io::Error),
+
+    #[error("invalid settings: {0}")]
+    InvalidSettings(String),
+
+    #[error("keychain error: {0}")]
+    Keychain(String),
+
+    #[error("missing secret for label `{0}`")]
+    MissingSecret(String),
+
+    #[error("provider request failed: {0}")]
+    ProviderRequest(String),
+
+    #[error("cannot encode provider request: {0}")]
+    ProviderEncode(#[source] serde_json::Error),
+
+    #[error("cannot decode provider response: {0}")]
+    ProviderDecode(#[source] serde_json::Error),
+
+    #[error("provider response contains no message text")]
+    EmptyProviderResponse,
 }
 
 /// Convenience alias used throughout the kernel.

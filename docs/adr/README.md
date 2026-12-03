@@ -18,6 +18,7 @@
 | [0014](0014-m2-write-path-decisions.md) | M2 write path: proposals, ULID, hash checks, atomic writes, audit, CLI | Accepted |
 | [0015](0015-m3-method-pack-decisions.md) | M3 method packs (supersedes ADR-0013 wizard timing only) | Accepted |
 | [0016](0016-m4-desktop-shell-decisions.md) | M4 desktop shell: scope, order, privacy, UX, acceptance | Accepted |
+| [0017](0017-m5-ai-hub-decisions.md) | M5 AI hub: provider, keychain, skills, MCP, acceptance | Proposed |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).

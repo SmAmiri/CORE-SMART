@@ -13,6 +13,7 @@
 //! * The kernel never formats locale text; CLI and UI layers map
 //!   [`Error`] values to localized messages.
 
+pub mod ai;
 pub mod audit;
 pub mod error;
 pub mod frontmatter;
@@ -21,9 +22,14 @@ pub mod manifest;
 pub mod pack;
 pub mod paths;
 pub mod proposal;
+pub mod settings;
 pub mod unicode;
 pub mod writer;
 
+pub use ai::{
+    Completion, CompletionRequest, KeychainStore, Message, OpenAiCompatibleProvider, Provider,
+    Role, SecretStore, Transport, UreqTransport,
+};
 pub use audit::{AuditLog, Event, EventKind, AUDIT_FILE};
 pub use error::{Error, Result};
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
@@ -36,6 +42,10 @@ pub use pack::{
 pub use paths::{resolve_bindings, ResolvedBinding};
 pub use proposal::{
     new_id, sha256_hex, workspace_dir, Origin, Proposal, Status, Store, PROPOSALS_DIR,
+};
+pub use settings::{
+    load as load_settings, save as save_settings, settings_path, ProviderKind, ProviderSettings,
+    Settings, SETTINGS_FILE,
 };
 pub use unicode::{find_path, nfc};
 pub use writer::{apply, Edit, FieldMatch};

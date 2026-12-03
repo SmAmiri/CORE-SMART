@@ -17,6 +17,8 @@ glob = { workspace = true }
 ulid = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
+keyring = "3"
+ureq = { version = "2", features = ["json"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }
