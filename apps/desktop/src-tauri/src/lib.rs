@@ -1,6 +1,7 @@
 mod commands;
 mod decision;
 mod review;
+mod wizard;
 mod workspace;
 
 pub fn run() {
@@ -14,6 +15,10 @@ pub fn run() {
             commands::propose_decision,
             commands::approve_decision,
             commands::review_queue,
+            commands::list_wizard_packs,
+            commands::build_wizard_manifest,
+            commands::save_wizard_manifest,
+            commands::export_wizard_manifest,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run CORE-SMART");

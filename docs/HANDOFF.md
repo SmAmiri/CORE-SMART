@@ -54,7 +54,7 @@ Repository: **`hldvd/CORE-SMART` on GitHub (private, ADR-0011)**, local at
 | *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form; ADR-0014 records the 13 M2 write-path decisions |
 | *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
 | *M2* | M2.1–M2.4 complete (8 + 11 + 8 + 11 new tests); milestone awaits maintainer review |
-| *M3 / M4* | M3 complete (98 tests green overall); M4.1 scaffold, M4.2 picker/hub, M4.3 decision form and M4.4 review queue complete per ADR-0016; M4.5–M4.6 pending; all milestone gates await maintainer review |
+| *M3 / M4* | M3 complete (98 tests green overall); M4.1 scaffold, M4.2 picker/hub, M4.3 decision form, M4.4 review queue and M4.5 wizard complete per ADR-0016; M4.6 pending; all milestone gates await maintainer review |
 
 All verification commands are green on the latest commit (test counts are in
 the commit log). Zero-footprint spot check: `coresmart inspect` on a real

@@ -5,7 +5,11 @@ import type { ProposalView } from "./generated/ProposalView";
 import type { HubView } from "./generated/HubView";
 import type { RecentWorkspace } from "./generated/RecentWorkspace";
 import type { ReviewQueue } from "./generated/ReviewQueue";
+import type { BindingInput } from "./generated/BindingInput";
+import type { ManifestDraft } from "./generated/ManifestDraft";
+import type { PackChoice } from "./generated/PackChoice";
 import { bindingCounts, shortHash } from "./hub";
+import { bindingsForPacks, buildWizardManifest, exportWizardManifest, listWizardPacks, saveWizardManifest } from "./wizard";
 import { CodeEditor } from "./CodeEditor";
 import { approveDecision, decisionTarget, proposeDecision } from "./decision";
 import { diffLines } from "./diff";
@@ -27,6 +31,14 @@ export function App() {
   const [proposal, setProposal] = useState<ProposalView | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [review, setReview] = useState<ReviewQueue | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [packs, setPacks] = useState<PackChoice[]>([]);
+  const [selectedPacks, setSelectedPacks] = useState<string[]>([]);
+  const [bindings, setBindings] = useState<BindingInput[]>([]);
+  const [projectName, setProjectName] = useState("");
+  const [wizardLang, setWizardLang] = useState<Locale>("fa");
+  const [manifestDraft, setManifestDraft] = useState<ManifestDraft | null>(null);
+  const [wizardError, setWizardError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -72,6 +84,57 @@ export function App() {
   const writableBindings = view?.bindings.filter(
     (binding) => binding.kind === "field" || binding.kind === "table"
   ) ?? [];
+
+  async function handleOpenWizard(): Promise<void> {
+    if (!rootPath) return;
+    try {
+      const available = await listWizardPacks();
+      const defaults = available.filter((pack) => pack.source === "builtin").map((pack) => pack.id);
+      setPacks(available);
+      setSelectedPacks(defaults);
+      setBindings(bindingsForPacks(available, defaults));
+      setWizardOpen(true);
+      setManifestDraft(null);
+      setWizardError(null);
+    } catch {
+      setWizardError("failed");
+    }
+  }
+
+  async function handleBuildManifest(): Promise<void> {
+    try {
+      setManifestDraft(await buildWizardManifest(projectName, wizardLang, selectedPacks, bindings));
+      setWizardError(null);
+    } catch {
+      setWizardError("failed");
+    }
+  }
+
+  async function handleSaveManifest(): Promise<void> {
+    if (!rootPath || !manifestDraft) return;
+    try {
+      await saveWizardManifest(rootPath, manifestDraft.text);
+      setView(await openWorkspace(rootPath));
+      setWizardError(null);
+    } catch {
+      setWizardError("failed");
+    }
+  }
+
+  async function handleExportManifest(): Promise<void> {
+    if (!rootPath || !manifestDraft) return;
+    try {
+      await exportWizardManifest(rootPath, manifestDraft.text);
+      setView(await openWorkspace(rootPath));
+      setWizardError(null);
+    } catch {
+      setWizardError("failed");
+    }
+  }
+
+  function updateBinding(index: number, field: keyof BindingInput, value: string): void {
+    setBindings((current) => current.map((row, position) => position === index ? { ...row, [field]: value } : row));
+  }
 
   async function handleReview(): Promise<void> {
     if (!rootPath) return;
@@ -181,6 +244,9 @@ export function App() {
               {translate(locale, "action-review")}
             </button>
           ) : null}
+          <button type="button" onClick={() => void handleOpenWizard()}>
+            {translate(locale, "action-new-manifest")}
+          </button>
           {view.has_manifest ? (
             <div>
               <p>
@@ -285,6 +351,70 @@ export function App() {
             ) : null}
             </div>
           ) : null}
+            {wizardOpen ? (
+              <section className="wizard">
+                <h3>{translate(locale, "wizard-title")}</h3>
+                <label>
+                  {translate(locale, "wizard-name")}
+                  <input value={projectName} onChange={(event) => setProjectName(event.target.value)} />
+                </label>
+                <label>
+                  {translate(locale, "wizard-lang")}
+                  <select value={wizardLang} onChange={(event) => setWizardLang(event.target.value as Locale)}>
+                    <option value="fa">fa</option>
+                    <option value="en">en</option>
+                  </select>
+                </label>
+                <h4>{translate(locale, "wizard-packs")}</h4>
+                <ul>
+                  {packs.map((pack) => (
+                    <li key={pack.source + pack.id}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={selectedPacks.includes(pack.id)}
+                          onChange={(event) => setSelectedPacks((current) => event.target.checked ? [...current, pack.id] : current.filter((id) => id !== pack.id))}
+                        />
+                        {pack.id} {pack.version} ({pack.source})
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <h4>{translate(locale, "wizard-bindings")}</h4>
+                {bindings.length === 0 ? (
+                  <p>{translate(locale, "wizard-empty")}</p>
+                ) : (
+                  <ul>
+                    {bindings.map((row, index) => (
+                      <li key={row.id}>
+                        {row.id} ({row.kind})
+                        <input
+                          aria-label={row.id}
+                          value={row.path}
+                          placeholder={row.kind === "folder" ? "folder" : "file.md"}
+                          onChange={(event) => updateBinding(index, "path", event.target.value)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" onClick={() => void handleBuildManifest()}>
+                  {translate(locale, "wizard-build")}
+                </button>
+                {manifestDraft ? (
+                  <div>
+                    <pre>{manifestDraft.text}</pre>
+                    <button type="button" onClick={() => void handleSaveManifest()}>
+                      {translate(locale, "wizard-save")}
+                    </button>
+                    <button type="button" onClick={() => void handleExportManifest()}>
+                      {translate(locale, "wizard-export")}
+                    </button>
+                  </div>
+                ) : null}
+                {wizardError ? <p role="alert">{translate(locale, "error-wizard")}</p> : null}
+              </section>
+            ) : null}
         </section>
       )}
     </main>

@@ -29,6 +29,9 @@ single-file apply, stale rejection); cards M4.4–M4.6 are pending.
 Status 2026-12-02 (M4.4): **Review queue complete** — proposal statuses,
 origin and append-only audit events shown without local paths; pending
 proposals can be approved from the queue; cards M4.5–M4.6 are pending.
+Status 2026-12-03 (M4.5): **Manifest wizard complete** — built-in and user
+packs, generated manifest validated against the workspace schema, saved to
+CORE-SMART Data and exported to the project only on explicit opt-in.
 
 ## Transition decisions (ADR-0012)
 

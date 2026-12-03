@@ -96,7 +96,9 @@ fn now_ms() -> u64 {
 /// Build the hub view from a workspace without touching the project.
 pub fn open(root: &Path) -> Result<HubView> {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let Some(manifest) = Manifest::try_load(&root)? else {
+    let Some(manifest) =
+        Manifest::try_load(&root)?.or_else(|| crate::wizard::load_saved(&root, &data_dir()))
+    else {
         return Ok(HubView {
             name: String::new(),
             lang: String::new(),

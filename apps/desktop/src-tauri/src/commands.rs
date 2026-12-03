@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 use crate::decision::{self, DecisionTarget, ProposalView};
 use crate::review::{self, ReviewQueue};
+use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
 use crate::workspace::{self, HubView, RecentWorkspace};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -87,4 +88,34 @@ pub fn approve_decision(root: String, id: String) -> std::result::Result<Proposa
 #[tauri::command]
 pub fn review_queue(root: String) -> std::result::Result<ReviewQueue, String> {
     review::list(&PathBuf::from(root)).map_err(|error| error.to_string())
+}
+
+/// Built-in and user packs available to the wizard.
+#[tauri::command]
+pub fn list_wizard_packs() -> Vec<PackChoice> {
+    wizard::list(&workspace::data_dir())
+}
+
+/// Validate a generated manifest without writing it anywhere.
+#[tauri::command]
+pub fn build_wizard_manifest(
+    name: String,
+    lang: String,
+    packs: Vec<String>,
+    bindings: Vec<BindingInput>,
+) -> std::result::Result<ManifestDraft, String> {
+    wizard::build(&name, &lang, &packs, &bindings).map_err(|error| error.to_string())
+}
+
+/// Save the draft in the data directory; never in the project.
+#[tauri::command]
+pub fn save_wizard_manifest(root: String, text: String) -> std::result::Result<(), String> {
+    wizard::save(&PathBuf::from(root), &workspace::data_dir(), &text)
+        .map_err(|error| error.to_string())
+}
+
+/// Explicit opt-in export of coresmart.toml into the project.
+#[tauri::command]
+pub fn export_wizard_manifest(root: String, text: String) -> std::result::Result<(), String> {
+    wizard::export(&PathBuf::from(root), &text).map_err(|error| error.to_string())
 }

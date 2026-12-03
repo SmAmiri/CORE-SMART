@@ -11,11 +11,13 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 coresmart-core = { path = "../../../crates/coresmart-core" }
 coresmart-cli = { path = "../../../crates/coresmart-cli" }
+include_dir = "0.7"
 serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { version = "2", default-features = false, features = ["wry"] }
 tauri-plugin-dialog = "2"
 ts-rs = "12"
+toml = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
