@@ -76,6 +76,26 @@ The MCP server is local-only: `cargo run -p coresmart-mcp` prints a one-time
 token and listens on loopback for SSE clients. It exposes read-only tools plus
 a proposal-only write tool; see [docs/M5-ACCEPTANCE.md](docs/M5-ACCEPTANCE.md).
 
+## Linux packages
+
+The desktop shell bundles to AppImage and Debian packages:
+
+```bash
+cd apps/desktop
+npm ci
+npx tauri build --bundles appimage,deb
+```
+
+Artifacts are written to `target/release/bundle/` at the repository root as
+`appimage/CORE-SMART_0.1.0_amd64.AppImage` and
+`deb/CORE-SMART_0.1.0_amd64.deb`. Building needs WebKitGTK 4.1 and librsvg
+development packages (CI installs `libwebkit2gtk-4.1-dev` and
+`librsvg2-dev`). The deb declares `libwebkit2gtk-4.1-0` and
+`libgtk-3-0`; package metadata contains no personal data.
+
+Artifacts are build outputs and are not committed. The maintainer publishes
+release artifacts only after gate approval (ADR-0011).
+
 ## Screenshots
 
 Screenshots for the v0.1 README are pending the maintainer; the shell contract
