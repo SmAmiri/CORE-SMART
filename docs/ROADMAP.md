@@ -32,6 +32,9 @@ proposals can be approved from the queue; cards M4.5–M4.6 are pending.
 Status 2026-12-03 (M4.5): **Manifest wizard complete** — built-in and user
 packs, generated manifest validated against the workspace schema, saved to
 CORE-SMART Data and exported to the project only on explicit opt-in.
+Status 2026-12-03 (M4): **All six cards complete** — RTL/accessibility polish,
+acceptance script and gate evidence bundle added. Gate awaits the maintainer:
+[M4-ACCEPTANCE.md](M4-ACCEPTANCE.md).
 
 ## Transition decisions (ADR-0012)
 
