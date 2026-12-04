@@ -17,6 +17,7 @@ pub mod ai;
 pub mod audit;
 pub mod board;
 pub mod cockpit;
+pub mod decision_memory;
 pub mod error;
 pub mod folder_board;
 pub mod frontmatter;
@@ -26,6 +27,7 @@ pub mod onboard;
 pub mod pack;
 pub mod paths;
 pub mod proposal;
+pub mod session;
 pub mod settings;
 pub mod skills;
 pub mod table;
@@ -46,6 +48,7 @@ pub use cockpit::{
     build as build_cockpit, CockpitView, Freshness, Slot, EMPTY_SLOT, MISSING_BINDING,
     MISSING_FILE, SLOTS,
 };
+pub use decision_memory::{build as build_decision_memory, DecisionMemoryView, DecisionRecord};
 pub use error::{Error, Result};
 pub use folder_board::build as build_folder_board;
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
@@ -64,6 +67,7 @@ pub use paths::{resolve_bindings, ResolvedBinding};
 pub use proposal::{
     new_id, sha256_hex, workspace_dir, Origin, Proposal, Status, Store, PROPOSALS_DIR,
 };
+pub use session::{build as build_session, SessionStep};
 pub use settings::{
     load as load_settings, save as save_settings, settings_path, ProviderKind, ProviderSettings,
     Settings, SETTINGS_FILE,

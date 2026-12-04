@@ -261,6 +261,11 @@ clean build; the gate decision belongs to the maintainer.
 The maintainer ordered v0.2 before M7.2–M7.5 on 2026-12-04 (ADR-0020,
 Accepted); M7.2–M7.5 are not started.
 
+Status 2026-12-04 (M7 complete): M7.2 guided sessions, M7.3 decision memory,
+M7.4 in-interface companion and M7.5 acceptance evidence are implemented.
+The maintainer then ordered the V0.2 track stopped and M7 finished in full.
+M8 (local search and indexing) is next. Gate decisions remain maintainer-only.
+
 ## 9. Post-v0.1 plan - v0.2 Project Visibility
 
 The approved next milestone is v0.2 Project Visibility. Its priority order

@@ -13,6 +13,10 @@ import type { PackChoice } from "./generated/PackChoice";
 import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
 import { getFolderBoard } from "./folderBoard";
+import { askCompanion, getDecisionMemory, getSession } from "./m7";
+import type { SessionView } from "./generated/SessionView";
+import type { DecisionMemoryView } from "./generated/DecisionMemoryView";
+import type { CompanionAnswer } from "./generated/CompanionAnswer";
 import type { OnboardReport } from "./generated/OnboardReport";
 import type { StatusPreview } from "./generated/StatusPreview";
 import type { TableCandidate } from "./generated/TableCandidate";
@@ -61,11 +65,16 @@ export function App() {
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard" | "folder-board">("hub");
+  const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking">("hub");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [folderBoard, setFolderBoard] = useState<BoardView | null>(null);
   const [folderBoardError, setFolderBoardError] = useState<string | null>(null);
+  const [session, setSession] = useState<SessionView | null>(null);
+  const [memory, setMemory] = useState<DecisionMemoryView | null>(null);
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState<CompanionAnswer | null>(null);
+  const [thinkingError, setThinkingError] = useState<string | null>(null);
   const [onboardReport, setOnboardReport] = useState<OnboardReport | null>(null);
   const [onboardError, setOnboardError] = useState<string | null>(null);
   const [selectedTable, setSelectedTable] = useState("");
@@ -297,6 +306,32 @@ export function App() {
     }
   }
 
+  async function handleThinking(): Promise<void> {
+    if (!rootPath) return;
+    setSession(null);
+    setMemory(null);
+    setAnswer(null);
+    setThinkingError(null);
+    setScreen("thinking");
+    try {
+      setSession(await getSession(rootPath));
+      setMemory(await getDecisionMemory(rootPath));
+    } catch {
+      setThinkingError("failed");
+    }
+  }
+
+  async function handleAsk(): Promise<void> {
+    if (!rootPath || !question.trim()) return;
+    setAnswer(null);
+    setThinkingError(null);
+    try {
+      setAnswer(await askCompanion(rootPath, question.trim()));
+    } catch {
+      setThinkingError("companion");
+    }
+  }
+
   function currentCandidate(): TableCandidate | null {
     return (
       onboardReport?.candidates.find((item) => candidateKey(item) === selectedTable) ?? null
@@ -397,6 +432,11 @@ export function App() {
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleFolderBoard()}>
               {translate(locale, "action-folder-board")}
+            </button>
+          ) : null}
+          {view.has_manifest ? (
+            <button type="button" onClick={() => void handleThinking()}>
+              {translate(locale, "action-thinking")}
             </button>
           ) : null}
           <button type="button" onClick={() => void handleOpenWizard()}>
@@ -708,6 +748,48 @@ export function App() {
                     ) : null}
                   </div>
                 )}
+              </section>
+            ) : null}
+            {screen === "thinking" ? (
+              <section className="board">
+                <h3>{translate(locale, "thinking-title")}</h3>
+                <button type="button" onClick={() => setScreen("hub")}>
+                  {translate(locale, "hub-back")}
+                </button>
+                {thinkingError ? <p role="alert">{translate(locale, "thinking-error")}</p> : null}
+                {session?.steps.map((step, index) => (
+                  <p key={step.id}>
+                    {index + 1}. {translate(locale, step.prompt_key)}
+                    {step.focus_slot ? " · " + step.focus_slot : ""}
+                  </p>
+                ))}
+                <h4>{translate(locale, "thinking-memory")}</h4>
+                <ul>
+                  {memory?.records.map((record) => (
+                    <li key={record.id}>
+                      {record.title} · {record.relative}:{record.line}
+                    </li>
+                  ))}
+                </ul>
+                <label>
+                  {translate(locale, "thinking-question")}
+                  <input value={question} onChange={(event) => setQuestion(event.target.value)} />
+                </label>
+                <button type="button" disabled={!question.trim()} onClick={() => void handleAsk()}>
+                  {translate(locale, "thinking-ask")}
+                </button>
+                {answer ? (
+                  <div>
+                    <p>{translate(locale, answer.mode === "ai" ? "thinking-mode-ai" : "thinking-mode-offline")}</p>
+                    <p>{answer.text}</p>
+                    <ul>
+                      {answer.citations.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                    <p>{translate(locale, "thinking-no-apply")}</p>
+                  </div>
+                ) : null}
               </section>
             ) : null}
             {screen === "cockpit" ? (

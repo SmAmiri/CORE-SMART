@@ -42,6 +42,16 @@ All notable changes to CORE-SMART are recorded here.
   artifacts remain those published with v0.1.0.
 - No GitHub release was published as part of this preparation.
 
+## M7 (complete) - 2026-12-04
+
+- M7.2 guided sessions: four read-only steps from observation to verification.
+- M7.3 decision memory: bound decisions with relative paths and line numbers.
+- M7.4 in-interface companion: read-only, proposal-only answers, with an
+  offline cockpit summary when no provider is configured.
+- M7.5 acceptance script and read-only CLI thinking report.
+- The maintainer stopped the V0.2 numbering; M8 local search and indexing is
+  the next milestone.
+
 ## v0.1.0 - 2026-12-03
 
 - First public release: Rust kernel, Tauri desktop shell, method packs, AI hub

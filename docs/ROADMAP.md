@@ -100,15 +100,27 @@ Status 2026-12-04 (V0.2.2): **folder-backed board complete** - pack-declared
 columns in order, unmapped-folder state, read-only desktop and CLI views, and
 a hash-checked acceptance run. Next card: V0.2.3 search scope decision.
 
+Status 2026-12-04 (maintainer decision): the V0.2 card numbering is stopped.
+The remaining v0.2 ideas are carried into M8. M7.2-M7.5 are complete, so M7 is
+done and the next milestone is M8 - local search and indexing (ADR-0019,
+decision 11). V0.2.3-V0.2.6 rows below are historical and superseded.
+
 | Card | Scope | Depends on |
 |---|---|---|
 | V0.2.1 | Read-only task board vertical slice over one table binding with a status column. Detailed scope: [V02-CARD-1.md](V02-CARD-1.md). | M7.1 cockpit |
 | Onboarding | Read-only table discovery, stable diagnostics and a human-chosen temporary board. No number; see [V02-CARD-ONBOARDING.md](V02-CARD-ONBOARDING.md). | V0.2.1 |
 | V0.2.2 | Folder-backed task status and pack-declared board columns; detailed scope: [V02-CARD-2.md](V02-CARD-2.md). [ADR-0021](adr/0021-folder-backed-status-and-board-columns.md) accepted 2026-12-04. | V0.2.1, ADR-0021 |
-| V0.2.3 | Search scope decision: draft one proposed ADR for a disposable index; no code. | V0.2.1 |
-| V0.2.4 | Read-only search over in-memory projection data; no persistence. | V0.2.3 accepted |
-| V0.2.5 | Read-only timeline / progress-history projection. | V0.2.1 |
-| V0.2.6 | v0.2 acceptance script and gate evidence; gate decision stays with the maintainer. | V0.2.1-V0.2.5 |
+| V0.2.3 | Superseded: search scope decision moves to M8.1. | Historical |
+| V0.2.4 | Superseded: read-only search moves to M8.3. | Historical |
+| V0.2.5 | Superseded: timeline view remains unscheduled. | Historical |
+| V0.2.6 | Superseded: gate evidence moves to M8.4. | Historical |
+
+## M8 - Local search and indexing (next)
+
+Goal: find information across a workspace without making the index a source
+of truth. Based on ADR-0019 decision 11, cards are M8.1 search scope and
+disposable-index ADR, M8.2 local index, M8.3 read-only search UI, and M8.4
+acceptance and gate evidence. No work starts before its card is approved.
 
 Still unscheduled after v0.2: more method packs (OKR, RICE/ICE, pre-mortem,
 systems maps, spec-driven), WebAssembly code extensions, MCP client for the

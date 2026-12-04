@@ -2,6 +2,7 @@ mod board;
 mod cockpit;
 mod commands;
 mod decision;
+mod m7;
 mod onboard;
 mod review;
 mod wizard;
@@ -17,6 +18,9 @@ pub fn run() {
             commands::cockpit_view,
             commands::board_view,
             commands::folder_board_view,
+            commands::session_view,
+            commands::decision_memory_view,
+            commands::companion_ask,
             commands::onboard_scan,
             commands::onboard_distinct,
             commands::onboard_preview,

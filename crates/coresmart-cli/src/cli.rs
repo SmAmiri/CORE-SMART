@@ -51,6 +51,11 @@ pub enum Command {
         #[arg(long)]
         packs_dir: Option<PathBuf>,
     },
+    /// Show guided-session steps and decision memory without writing.
+    Thinking {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
     /// Create a proposal against the exact bytes of a binding file.
     Propose {
         #[arg(default_value = ".")]
@@ -210,6 +215,37 @@ pub fn folder_board_report(root: &Path, packs_dir: &Path) -> coresmart_core::Res
 }
 
 /// Run a parsed command; returns the process exit code.
+pub fn thinking_report(root: &Path) -> coresmart_core::Result<String> {
+    let Some(manifest) = coresmart_core::Manifest::try_load(root)? else {
+        let mut out = String::from("thinking: state=missing-binding");
+        out.push(char::from(10u8));
+        return Ok(out);
+    };
+    let cockpit = coresmart_core::build_cockpit(root, &manifest)?;
+    let steps = coresmart_core::build_session(&cockpit);
+    let memory = coresmart_core::build_decision_memory(root, &manifest)?;
+    let mut out = format!(
+        "thinking: steps={} decisions={}",
+        steps.len(),
+        memory.records.len()
+    );
+    out.push(char::from(10u8));
+    for step in steps {
+        out.push_str(&format!(
+            "step: {} focus={}",
+            step.id,
+            step.focus_slot.unwrap_or_else(|| "-".to_string())
+        ));
+        out.push(char::from(10u8));
+    }
+    for record in memory.records {
+        out.push_str(&format!("decision: {} line={}", record.title, record.line));
+        out.push(char::from(10u8));
+    }
+    Ok(out)
+}
+
+/// Run a parsed command; returns the process exit code.
 ///
 /// Exit codes: `0` ok (or no manifest), `1` error, `2` missing targets.
 pub fn run(cli: Cli) -> i32 {
@@ -231,6 +267,7 @@ pub fn run(cli: Cli) -> i32 {
                 .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs"));
             report(folder_board_report(&root, &dir), |text| text)
         }
+        Command::Thinking { root } => report(thinking_report(&root), |text| text),
         Command::Propose {
             root,
             binding,

@@ -7,6 +7,7 @@ use ts_rs::TS;
 use crate::board::{self, BoardView};
 use crate::cockpit::{self, CockpitView};
 use crate::decision::{self, DecisionTarget, ProposalView};
+use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{self, OnboardReport, StatusPreview, TableSelection};
 use crate::review::{self, ReviewQueue};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
@@ -98,6 +99,27 @@ pub fn folder_board_view(path: String) -> std::result::Result<BoardView, String>
 #[tauri::command]
 pub fn onboard_scan(path: String) -> std::result::Result<OnboardReport, String> {
     onboard::scan(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Guided thinking steps over the read-only cockpit.
+#[tauri::command]
+pub fn session_view(path: String) -> std::result::Result<SessionView, String> {
+    m7::session(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Read-only decision memory from the bound decisions slot.
+#[tauri::command]
+pub fn decision_memory_view(path: String) -> std::result::Result<DecisionMemoryView, String> {
+    m7::memory(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Ask the read-only companion; it never applies a change.
+#[tauri::command]
+pub fn companion_ask(
+    path: String,
+    question: String,
+) -> std::result::Result<CompanionAnswer, String> {
+    m7::companion(&PathBuf::from(path), &question).map_err(|error| error.to_string())
 }
 
 /// Count status values before rendering a temporary board.
