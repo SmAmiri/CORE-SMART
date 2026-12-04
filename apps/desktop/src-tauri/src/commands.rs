@@ -6,6 +6,7 @@ use ts_rs::TS;
 use crate::board::{self, BoardView};
 use crate::cockpit::{self, CockpitView};
 use crate::decision::{self, DecisionTarget, ProposalView};
+use crate::onboard::{self, OnboardReport, StatusPreview, TableSelection};
 use crate::review::{self, ReviewQueue};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
 use crate::workspace::{self, HubView, RecentWorkspace};
@@ -71,6 +72,30 @@ pub fn cockpit_view(path: String) -> std::result::Result<CockpitView, String> {
 #[tauri::command]
 pub fn board_view(path: String) -> std::result::Result<BoardView, String> {
     board::view(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Discover candidate tables without touching the workspace.
+#[tauri::command]
+pub fn onboard_scan(path: String) -> std::result::Result<OnboardReport, String> {
+    onboard::scan(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Count status values before rendering a temporary board.
+#[tauri::command]
+pub fn onboard_distinct(
+    path: String,
+    selection: TableSelection,
+) -> std::result::Result<StatusPreview, String> {
+    onboard::distinct(&PathBuf::from(path), selection).map_err(|error| error.to_string())
+}
+
+/// Build a board view from the human-made, in-memory mapping.
+#[tauri::command]
+pub fn onboard_preview(
+    path: String,
+    selection: TableSelection,
+) -> std::result::Result<BoardView, String> {
+    onboard::preview(&PathBuf::from(path), selection).map_err(|error| error.to_string())
 }
 
 /// Read the editable region of a writable binding without touching the file.

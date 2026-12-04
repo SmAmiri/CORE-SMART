@@ -21,11 +21,13 @@ pub mod error;
 pub mod frontmatter;
 pub mod listing;
 pub mod manifest;
+pub mod onboard;
 pub mod pack;
 pub mod paths;
 pub mod proposal;
 pub mod settings;
 pub mod skills;
+pub mod table;
 pub mod unicode;
 pub mod writer;
 
@@ -35,8 +37,9 @@ pub use ai::{
 };
 pub use audit::{AuditLog, Event, EventKind, AUDIT_FILE};
 pub use board::{
-    build as build_board, BoardCard, BoardColumn, BoardState, BoardView, STATUS_FIELD, TITLE_FIELD,
-    UNKNOWN_STATUS,
+    build as build_board, build_selection as build_board_selection,
+    distinct_statuses as board_distinct_statuses, BoardCard, BoardColumn, BoardState, BoardView,
+    StatusPreview, TableSelection, STATUS_FIELD, TITLE_FIELD, UNKNOWN_STATUS,
 };
 pub use cockpit::{
     build as build_cockpit, CockpitView, Freshness, Slot, EMPTY_SLOT, MISSING_BINDING,
@@ -46,6 +49,11 @@ pub use error::{Error, Result};
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
 pub use listing::{list_folders, FolderEntry};
 pub use manifest::{Binding, Manifest, Pack, Project, MANIFEST_FILE, SUPPORTED_SCHEMA};
+pub use onboard::{
+    scan as onboard_scan, scan_with as onboard_scan_with, Diagnostic as OnboardDiagnostic,
+    OnboardReport, ScanLimits, TableCandidate, CODE_AMBIGUOUS_HEADER, CODE_MISSING_BINDING,
+    CODE_MISSING_FILE, CODE_UNICODE_MISMATCH, CODE_UNREADABLE_TABLE,
+};
 pub use pack::{
     load as load_pack, parse as parse_pack, PackReport, PACK_FILE,
     SUPPORTED_SCHEMA as SUPPORTED_PACK_SCHEMA,
@@ -62,6 +70,7 @@ pub use skills::{
     list as list_skills, load as load_skill, skills_path, Skill, SkillSummary, SKILLS_DIR,
     SKILL_FILE,
 };
+pub use table::{parse_all as parse_tables, parse_first as parse_table, ParsedTable};
 pub use unicode::{find_path, nfc};
 pub use writer::{apply, Edit, FieldMatch};
 

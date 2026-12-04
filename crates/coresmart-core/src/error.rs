@@ -95,6 +95,12 @@ pub enum Error {
     #[error("cannot find {0} in the target file")]
     TargetRegionNotFound(String),
 
+    #[error("table at line {line} not found in {path}")]
+    TableNotFound { path: String, line: usize },
+
+    #[error("header {header} not found in table at {path}")]
+    TableHeaderNotFound { path: String, header: String },
+
     #[error("cannot write {0}: {1}")]
     WriteIo(String, #[source] std::io::Error),
 

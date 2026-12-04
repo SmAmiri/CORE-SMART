@@ -50,8 +50,13 @@ pub fn view(root: &Path) -> Result<BoardView> {
         });
     };
     let built = build_board(root, &manifest)?;
-    Ok(BoardView {
-        has_manifest: true,
+    Ok(from_kernel(built, true))
+}
+
+/// Map a kernel board projection to the typed IPC model.
+pub fn from_kernel(built: coresmart_core::BoardView, has_manifest: bool) -> BoardView {
+    BoardView {
+        has_manifest,
         binding: built.binding,
         state: built.state.as_str().to_string(),
         columns: built
@@ -74,7 +79,7 @@ pub fn view(root: &Path) -> Result<BoardView> {
             .collect(),
         diagnostics: built.diagnostics,
         total: built.total,
-    })
+    }
 }
 
 #[cfg(test)]

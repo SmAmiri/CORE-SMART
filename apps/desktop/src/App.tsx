@@ -10,7 +10,22 @@ import type { ReviewQueue } from "./generated/ReviewQueue";
 import type { BindingInput } from "./generated/BindingInput";
 import type { ManifestDraft } from "./generated/ManifestDraft";
 import type { PackChoice } from "./generated/PackChoice";
-import { boardCardLabel, boardCount, boardDiagnostics, boardStateKey, getBoard } from "./board";
+import { getBoard } from "./board";
+import { BoardPanel } from "./BoardPanel";
+import type { OnboardReport } from "./generated/OnboardReport";
+import type { StatusPreview } from "./generated/StatusPreview";
+import type { TableCandidate } from "./generated/TableCandidate";
+import {
+  candidateKey,
+  diagnosticKey,
+  diagnosticLabelKey,
+  getDistinctStatuses,
+  getOnboardPreview,
+  getOnboardReport,
+  reasonLabelKey,
+  selectionFor,
+  usableCandidates,
+} from "./onboard";
 import { bindingCounts, shortHash } from "./hub";
 import { anomalyKey, cockpitCounts, freshnessKey, getCockpit, slotKey } from "./cockpit";
 import { bindingsForPacks, buildWizardManifest, exportWizardManifest, listWizardPacks, saveWizardManifest } from "./wizard";
@@ -45,9 +60,17 @@ export function App() {
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"hub" | "cockpit" | "board">("hub");
+  const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard">("hub");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [onboardReport, setOnboardReport] = useState<OnboardReport | null>(null);
+  const [onboardError, setOnboardError] = useState<string | null>(null);
+  const [selectedTable, setSelectedTable] = useState("");
+  const [statusHeader, setStatusHeader] = useState("");
+  const [titleHeader, setTitleHeader] = useState("");
+  const [distinct, setDistinct] = useState<StatusPreview | null>(null);
+  const [onboardView, setOnboardView] = useState<BoardView | null>(null);
+  const [onboardViewError, setOnboardViewError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -241,6 +264,70 @@ export function App() {
     }
   }
 
+  async function handleOnboard(): Promise<void> {
+    if (!rootPath) return;
+    setScreen("onboard");
+    setOnboardReport(null);
+    setOnboardError(null);
+    setSelectedTable("");
+    setStatusHeader("");
+    setTitleHeader("");
+    setDistinct(null);
+    setOnboardView(null);
+    setOnboardViewError(null);
+    try {
+      setOnboardReport(await getOnboardReport(rootPath));
+    } catch {
+      setOnboardError("failed");
+    }
+  }
+
+  function currentCandidate(): TableCandidate | null {
+    return (
+      onboardReport?.candidates.find((item) => candidateKey(item) === selectedTable) ?? null
+    );
+  }
+
+  function selectTable(candidate: TableCandidate): void {
+    setSelectedTable(candidateKey(candidate));
+    setStatusHeader(candidate.status_hint ?? "");
+    setTitleHeader(
+      candidate.headers.find((header) => header.toLowerCase() === "title") ?? ""
+    );
+    setDistinct(null);
+    setOnboardView(null);
+    setOnboardViewError(null);
+  }
+
+  async function handleCount(): Promise<void> {
+    const candidate = currentCandidate();
+    if (!rootPath || !candidate || !statusHeader) return;
+    setDistinct(null);
+    setOnboardView(null);
+    try {
+      setDistinct(
+        await getDistinctStatuses(rootPath, selectionFor(candidate, statusHeader, titleHeader))
+      );
+      setOnboardViewError(null);
+    } catch {
+      setOnboardViewError("count");
+    }
+  }
+
+  async function handleRender(): Promise<void> {
+    const candidate = currentCandidate();
+    if (!rootPath || !candidate || !statusHeader) return;
+    setOnboardView(null);
+    setOnboardViewError(null);
+    try {
+      setOnboardView(
+        await getOnboardPreview(rootPath, selectionFor(candidate, statusHeader, titleHeader))
+      );
+    } catch {
+      setOnboardViewError("preview");
+    }
+  }
+
   return (
     <main className="shell" dir={textDirection(locale)} lang={locale}>
       <header className="shell-header">
@@ -294,6 +381,9 @@ export function App() {
           ) : null}
           <button type="button" onClick={() => void handleOpenWizard()}>
             {translate(locale, "action-new-manifest")}
+          </button>
+          <button type="button" onClick={() => void handleOnboard()}>
+            {translate(locale, "action-onboard")}
           </button>
           {view.has_manifest ? (
             <div>
@@ -469,43 +559,121 @@ export function App() {
                 <button type="button" onClick={() => setScreen("hub")}>
                   {translate(locale, "hub-back")}
                 </button>
-                {board === null ? (
-                  <p role="status">{translate(locale, "board-loading")}</p>
-                ) : boardError ? (
-                  <p role="alert">{translate(locale, "error-board")}</p>
-                ) : board && board.has_manifest && board.state === "valid" ? (
+                <BoardPanel view={board} error={boardError} loading={board === null} locale={locale} />
+              </section>
+            ) : null}
+            {screen === "onboard" ? (
+              <section className="board">
+                <h3>{translate(locale, "onboard-title")}</h3>
+                <button type="button" onClick={() => setScreen("hub")}>
+                  {translate(locale, "hub-back")}
+                </button>
+                {onboardError ? <p role="alert">{translate(locale, "onboard-error")}</p> : null}
+                {onboardReport === null ? (
+                  <p role="status">{translate(locale, "onboard-loading")}</p>
+                ) : (
                   <div>
-                    <p>{translate(locale, "board-card-count", { count: boardCount(board) })}</p>
-                    <div className="board-columns">
-                      {board.columns.map((column) => (
-                        <section className="board-column" key={column.status} aria-label={column.status}>
-                          <h4>{column.status}</h4>
+                    <p>{translate(locale, "onboard-scanned", { count: onboardReport.scanned_files })}</p>
+                    <p>{translate(locale, "onboard-candidates", { count: usableCandidates(onboardReport).length })}</p>
+                    {onboardReport.truncated ? (
+                      <p role="status">{translate(locale, "onboard-truncated")}</p>
+                    ) : null}
+                    <ul>
+                      {usableCandidates(onboardReport).map((item) => (
+                        <li key={candidateKey(item)}>
+                          <button type="button" onClick={() => selectTable(item)}>
+                            {item.relative} · {item.line} · {translate(locale, "onboard-rows", { count: item.rows })}
+                          </button>
                           <ul>
-                            {column.cards.map((card) => (
-                              <li key={card.id}>
-                                <article tabIndex={0} aria-label={boardCardLabel(card.title, card.status)}>
-                                  <b>{card.title}</b> · {card.status}
-                                </article>
-                              </li>
+                            {item.reasons.map((reason) => (
+                              <li key={reason}>{translate(locale, reasonLabelKey(reason))}</li>
                             ))}
                           </ul>
-                        </section>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p role="status">{translate(locale, boardStateKey(board ? board.state : "missing-binding"))}</p>
-                )}
-                {board && board.diagnostics.length > 0 ? (
-                  <div>
-                    <h4>{translate(locale, "hub-diagnostics")}</h4>
-                    <ul>
-                      {boardDiagnostics(board).map((item) => (
-                        <li key={item}>{item}</li>
+                        </li>
                       ))}
                     </ul>
+                    {usableCandidates(onboardReport).length === 0 ? (
+                      <p role="status">{translate(locale, "onboard-no-candidates")}</p>
+                    ) : null}
+                    {currentCandidate() ? (
+                      <div>
+                        <label>
+                          {translate(locale, "onboard-status-column")}
+                          <select
+                            value={statusHeader}
+                            onChange={(event) => {
+                              setStatusHeader(event.target.value);
+                              setDistinct(null);
+                              setOnboardView(null);
+                            }}
+                          >
+                            <option value="">{translate(locale, "onboard-none")}</option>
+                            {currentCandidate()?.headers.map((header) => (
+                              <option key={header} value={header}>{header}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          {translate(locale, "onboard-title-column")}
+                          <select
+                            value={titleHeader}
+                            onChange={(event) => {
+                              setTitleHeader(event.target.value);
+                              setDistinct(null);
+                              setOnboardView(null);
+                            }}
+                          >
+                            <option value="">{translate(locale, "onboard-none")}</option>
+                            {currentCandidate()?.headers.map((header) => (
+                              <option key={header} value={header}>{header}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <button type="button" disabled={!statusHeader} onClick={() => void handleCount()}>
+                          {translate(locale, "onboard-count")}
+                        </button>
+                        {distinct ? (
+                          <p role="status">
+                            {translate(locale, "onboard-distinct", {
+                              distinct: distinct.distinct,
+                              rows: distinct.rows,
+                            })}
+                          </p>
+                        ) : null}
+                        <button type="button" disabled={!statusHeader} onClick={() => void handleRender()}>
+                          {translate(locale, "onboard-render")}
+                        </button>
+                        <p>{translate(locale, "onboard-temporary-note")}</p>
+                        {onboardViewError ? (
+                          <p role="alert">
+                            {translate(
+                              locale,
+                              onboardViewError === "count" ? "onboard-count-error" : "onboard-preview-error"
+                            )}
+                          </p>
+                        ) : null}
+                        <BoardPanel view={onboardView} error={null} loading={false} locale={locale} />
+                      </div>
+                    ) : null}
+                    {onboardReport.diagnostics.length > 0 ? (
+                      <div>
+                        <h4>{translate(locale, "hub-diagnostics")}</h4>
+                        <ul>
+                          {Array.from(
+                            new Map(
+                              onboardReport.diagnostics.map((item) => [diagnosticKey(item), item])
+                            ).values()
+                          ).map((item) => (
+                            <li key={diagnosticKey(item)}>
+                              {translate(locale, diagnosticLabelKey(item.code))} · {item.relative || translate(locale, "onboard-workspace")}
+                              {item.line > 0 ? ":" + item.line : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
+                )}
               </section>
             ) : null}
             {screen === "cockpit" ? (

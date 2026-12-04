@@ -38,7 +38,7 @@ acceptance script and gate evidence bundle added. Gate awaits the maintainer:
 Status 2026-12-03 (M5.1): **Provider/keychain complete** — secret-free
 settings in CORE-SMART Data, OS keychain store and the OpenAI-compatible
 provider with an injectable transport; 10 new kernel tests. Decisions:
-[ADR-0017](adr/0017-m5-ai-hub-decisions.md) (Proposed). Cards M5.2-M5.5 pending.
+[ADR-0017](adr/0017-m5-ai-hub-decisions.md) (Accepted). Cards M5.2-M5.5 pending.
 Status 2026-12-03 (M5.2): **Skills loader complete** — SKILL.md files are read
 only from CORE-SMART Data/skills, summaries before instruction text, no code
 execution and no arbitrary paths; 8 new kernel tests. Cards M5.3-M5.5 pending.
@@ -64,7 +64,7 @@ instruction. Details: [M6-ACCEPTANCE.md](M6-ACCEPTANCE.md).
 Status 2026-12-03 (M7.1): **Strategic cockpit complete** — a seven-slot
 read-only kernel projection, the cockpit_view command, an RTL/fa+en cockpit
 screen and synthetic-fixture tests. Card M7.2 pending. Decisions:
-[ADR-0019](adr/0019-m7-strategic-cockpit-and-companion-decisions.md) (Proposed).
+[ADR-0019](adr/0019-m7-strategic-cockpit-and-companion-decisions.md) (Accepted).
 
 ## Transition decisions (ADR-0012)
 
@@ -87,9 +87,16 @@ projection, board_view command, RTL en/fa screen and synthetic-fixture tests;
 reference workspace stayed unchanged. Commit 4df4e41. Next card: GG-SMART
 read-only onboarding and binding diagnostics.
 
+Status 2026-12-04 (onboarding): **read-only onboarding and binding diagnostics
+complete** - bounded table discovery, five stable diagnostic codes, human
+choice and a temporary board through the V0.2.1 projection, plus a hash-checked
+read-only CLI scan. No card number assigned; see V02-CARD-ONBOARDING.md. V0.2.2
+remains blocked until a new ADR is accepted.
+
 | Card | Scope | Depends on |
 |---|---|---|
 | V0.2.1 | Read-only task board vertical slice over one table binding with a status column. Detailed scope: [V02-CARD-1.md](V02-CARD-1.md). | M7.1 cockpit |
+| Onboarding | Read-only table discovery, stable diagnostics and a human-chosen temporary board. No number; see [V02-CARD-ONBOARDING.md](V02-CARD-ONBOARDING.md). | V0.2.1 |
 | V0.2.2 | Folder-backed task status and pack-declared board columns; blocked until a new ADR is proposed and accepted. | V0.2.1, maintainer decision |
 | V0.2.3 | Search scope decision: draft one proposed ADR for a disposable index; no code. | V0.2.1 |
 | V0.2.4 | Read-only search over in-memory projection data; no persistence. | V0.2.3 accepted |

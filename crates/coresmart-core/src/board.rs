@@ -8,9 +8,11 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use crate::error::Result;
-use crate::manifest::Manifest;
-use crate::paths::{resolve_bindings, ResolvedBinding};
+use crate::error::{Error, Result};
+use crate::manifest::{Binding, Manifest, Project, SUPPORTED_SCHEMA};
+use crate::paths::{ensure_entity_path, resolve_bindings, ResolvedBinding};
+use crate::table::{parse_all, ParsedTable};
+use crate::unicode::find_path;
 
 /// Canonical entity field used for board columns.
 pub const STATUS_FIELD: &str = "status";
@@ -88,49 +90,6 @@ impl BoardView {
     }
 }
 
-fn split_cells(line: &str) -> Vec<String> {
-    let trimmed = line.trim().trim_start_matches('|').trim_end_matches('|');
-    trimmed
-        .split('|')
-        .map(|cell| cell.trim().to_string())
-        .collect()
-}
-
-fn is_separator(line: &str) -> bool {
-    let trimmed = line.trim();
-    trimmed.starts_with('|')
-        && trimmed.ends_with('|')
-        && trimmed.contains('-')
-        && trimmed.chars().all(is_separator_char)
-}
-
-fn is_separator_char(value: char) -> bool {
-    matches!(value, '|' | '-' | ':' | ' ' | '\t')
-}
-
-fn parse_table(text: &str) -> Option<(Vec<String>, Vec<Vec<String>>)> {
-    let lines: Vec<&str> = text.lines().collect();
-    let start = lines
-        .iter()
-        .position(|line| line.trim_start().starts_with('|'))?;
-    let separator = lines.get(start + 1).copied()?;
-    if !is_separator(separator) {
-        return None;
-    }
-    let header = split_cells(lines[start]);
-    if header.is_empty() || header.iter().all(|cell| cell.is_empty()) {
-        return None;
-    }
-    let mut rows = Vec::new();
-    for line in lines.iter().skip(start + 2) {
-        if !line.trim_start().starts_with('|') {
-            break;
-        }
-        rows.push(split_cells(line));
-    }
-    Some((header, rows))
-}
-
 fn candidate(binding: &ResolvedBinding, manifest: &Manifest) -> bool {
     if binding.kind != "table" {
         return false;
@@ -202,11 +161,12 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
             ));
         }
     };
-    let columns = manifest
+    let entry = manifest
         .bindings
         .get(&binding.id)
         .and_then(|entry| entry.columns.as_ref())
         .expect("candidate has a columns map");
+    let columns = entry;
     let status_header = columns.get(STATUS_FIELD).expect("candidate maps status");
     if columns
         .values()
@@ -220,13 +180,20 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
             Vec::new(),
         ));
     }
-    let Some((header, rows)) = parse_table(&text) else {
+    let ordinal = manifest
+        .bindings
+        .get(&binding.id)
+        .and_then(|entry| entry.index)
+        .unwrap_or(0);
+    let Some(parsed) = parse_all(&text).into_iter().nth(ordinal) else {
         return Ok(BoardView::diagnostic(
             &binding.id,
             BoardState::MalformedTable,
             Vec::new(),
         ));
     };
+    let header = &parsed.header;
+    let rows = &parsed.rows;
     let status_index = header.iter().position(|cell| cell == status_header);
     let Some(status_index) = status_index else {
         return Ok(BoardView::diagnostic(
@@ -313,5 +280,105 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
         columns: columns_out,
         diagnostics,
         total,
+    })
+}
+
+/// A human-made mapping from one discovered table to the board projection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TableSelection {
+    pub relative: String,
+    pub line: usize,
+    pub status_header: String,
+    pub title_header: Option<String>,
+}
+
+/// Distinct status count shown before a temporary board is rendered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatusPreview {
+    pub distinct: usize,
+    pub rows: usize,
+}
+
+fn table_by_line(root: &Path, selection: &TableSelection) -> Result<(usize, ParsedTable)> {
+    ensure_entity_path("onboard", &selection.relative)?;
+    let target =
+        find_path(root, &selection.relative).unwrap_or_else(|| root.join(&selection.relative));
+    let text = fs::read_to_string(&target).map_err(|source| Error::EntryRead {
+        path: selection.relative.clone(),
+        source,
+    })?;
+    parse_all(&text)
+        .into_iter()
+        .enumerate()
+        .find(|(_, table)| table.line == selection.line)
+        .ok_or_else(|| Error::TableNotFound {
+            path: selection.relative.clone(),
+            line: selection.line,
+        })
+}
+
+fn selection_manifest(selection: &TableSelection, ordinal: usize) -> Manifest {
+    let mut columns = std::collections::BTreeMap::new();
+    columns.insert(STATUS_FIELD.to_string(), selection.status_header.clone());
+    if let Some(title) = &selection.title_header {
+        columns.insert(TITLE_FIELD.to_string(), title.clone());
+    }
+    let binding = Binding {
+        kind: "table".to_string(),
+        file: Some(selection.relative.clone()),
+        path: None,
+        glob: None,
+        label: None,
+        match_: None,
+        heading: None,
+        level: None,
+        columns: Some(columns),
+        append: None,
+        index: Some(ordinal),
+        keys: None,
+        extra: std::collections::BTreeMap::new(),
+    };
+    Manifest {
+        schema: SUPPORTED_SCHEMA.to_string(),
+        project: Project {
+            id: None,
+            name: "Onboard".to_string(),
+            lang: "en".to_string(),
+            root: ".".to_string(),
+        },
+        packs: Vec::new(),
+        bindings: std::collections::BTreeMap::from([("onboard".to_string(), binding)]),
+        extra: std::collections::BTreeMap::new(),
+    }
+}
+
+/// Project a human selection through the same path as a declared table binding.
+pub fn build_selection(root: &Path, selection: &TableSelection) -> Result<BoardView> {
+    let (ordinal, _) = table_by_line(root, selection)?;
+    build(root, &selection_manifest(selection, ordinal))
+}
+
+/// Count distinct status values without returning any cell content.
+pub fn distinct_statuses(root: &Path, selection: &TableSelection) -> Result<StatusPreview> {
+    let (_, table) = table_by_line(root, selection)?;
+    let Some(status_index) = table
+        .header
+        .iter()
+        .position(|cell| cell == &selection.status_header)
+    else {
+        return Err(Error::TableHeaderNotFound {
+            path: selection.relative.clone(),
+            header: selection.status_header.clone(),
+        });
+    };
+    let values: BTreeSet<&str> = table
+        .rows
+        .iter()
+        .filter(|row| row.len() == table.header.len())
+        .filter_map(|row| row.get(status_index).map(|value| value.as_str()))
+        .collect();
+    Ok(StatusPreview {
+        distinct: values.len(),
+        rows: table.rows.len(),
     })
 }

@@ -4,4 +4,4 @@ mod cli;
 pub mod git;
 pub mod workflow;
 
-pub use cli::{inspect, run, validate_pack, Cli, Command, Outcome, PackCommand};
+pub use cli::{inspect, onboard_report, run, validate_pack, Cli, Command, Outcome, PackCommand};

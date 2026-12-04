@@ -36,6 +36,12 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Discover candidate Markdown tables and binding gaps without writing.
+    Onboard {
+        /// Project folder to inspect read-only.
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
     /// Create a proposal against the exact bytes of a binding file.
     Propose {
         #[arg(default_value = ".")]
@@ -121,6 +127,34 @@ pub fn validate_pack(dir: &Path) -> coresmart_core::Result<String> {
     Ok(out)
 }
 
+/// Build a read-only onboarding summary with paths and lines, never cell text.
+pub fn onboard_report(root: &Path) -> coresmart_core::Result<String> {
+    let report = coresmart_core::onboard_scan(root)?;
+    let mut out = format!(
+        "onboard: files={} candidates={} truncated={}\n",
+        report.scanned_files,
+        report.candidates.len(),
+        report.truncated
+    );
+    for candidate in &report.candidates {
+        out.push_str(&format!(
+            "table: {} line={} rows={} status={} bound={}\n",
+            candidate.relative,
+            candidate.line,
+            candidate.rows,
+            candidate.status_hint.as_deref().unwrap_or("-"),
+            candidate.bound
+        ));
+    }
+    for diagnostic in &report.diagnostics {
+        out.push_str(&format!(
+            "diagnostic: {} relative={} line={}\n",
+            diagnostic.code, diagnostic.relative, diagnostic.line
+        ));
+    }
+    Ok(out)
+}
+
 /// Run a parsed command; returns the process exit code.
 ///
 /// Exit codes: `0` ok (or no manifest), `1` error, `2` missing targets.
@@ -137,6 +171,7 @@ pub fn run(cli: Cli) -> i32 {
                 1
             }
         },
+        Command::Onboard { root } => report(onboard_report(&root), |text| text),
         Command::Propose {
             root,
             binding,

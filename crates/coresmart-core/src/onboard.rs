@@ -1,0 +1,325 @@
+//! Read-only workspace onboarding and binding diagnostics.
+//!
+//! Discovery lists candidate Markdown tables with relative paths and line
+//! numbers. It never writes into the workspace, never follows symlinks and
+//! never interprets free text as task data (ADR-0005, ADR-0006, ADR-0020).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::board::STATUS_FIELD;
+use crate::error::Result;
+use crate::manifest::{Binding, Manifest};
+use crate::table::parse_all;
+use crate::unicode::{find_path, nfc};
+
+pub const CODE_MISSING_BINDING: &str = "missing-binding";
+pub const CODE_MISSING_FILE: &str = "missing-file";
+pub const CODE_AMBIGUOUS_HEADER: &str = "ambiguous-header";
+pub const CODE_UNREADABLE_TABLE: &str = "unreadable-table";
+pub const CODE_UNICODE_MISMATCH: &str = "unicode-mismatch";
+
+pub const DEFAULT_MAX_FILES: usize = 2000;
+pub const DEFAULT_MAX_BYTES: u64 = 2 * 1024 * 1024;
+pub const DEFAULT_MAX_DEPTH: usize = 8;
+
+const SKIP_DIRS: [&str; 3] = [".git", "node_modules", "target"];
+
+/// Explicit ceilings for a bounded, read-only walk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScanLimits {
+    pub max_files: usize,
+    pub max_bytes: u64,
+    pub max_depth: usize,
+}
+
+impl Default for ScanLimits {
+    fn default() -> Self {
+        Self {
+            max_files: DEFAULT_MAX_FILES,
+            max_bytes: DEFAULT_MAX_BYTES,
+            max_depth: DEFAULT_MAX_DEPTH,
+        }
+    }
+}
+
+/// A stable diagnostic. Details are fixed tokens, never project content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub code: &'static str,
+    pub relative: String,
+    pub line: usize,
+    pub detail: &'static str,
+}
+
+/// One discovered Markdown table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TableCandidate {
+    pub relative: String,
+    pub line: usize,
+    pub ordinal: usize,
+    pub headers: Vec<String>,
+    pub rows: usize,
+    pub bound: bool,
+    pub status_hint: Option<String>,
+    pub usable: bool,
+    pub reasons: Vec<&'static str>,
+}
+
+/// The complete read-only discovery report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnboardReport {
+    pub has_manifest: bool,
+    pub candidates: Vec<TableCandidate>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub scanned_files: usize,
+    pub truncated: bool,
+}
+
+fn collect_files(
+    root: &Path,
+    dir: &Path,
+    limits: &ScanLimits,
+    depth: usize,
+    out: &mut Vec<(String, PathBuf)>,
+    truncated: &mut bool,
+    budget: &mut usize,
+) -> Result<()> {
+    if depth > limits.max_depth {
+        *truncated = true;
+        return Ok(());
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if file_type.is_dir() {
+            if SKIP_DIRS.contains(&name.as_str()) || name.starts_with('.') {
+                continue;
+            }
+            collect_files(root, &path, limits, depth + 1, out, truncated, budget)?;
+            continue;
+        }
+        if !file_type.is_file() || *budget == 0 {
+            if file_type.is_file() {
+                *truncated = true;
+            }
+            continue;
+        }
+        *budget -= 1;
+        let extension = path
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if extension != "md" && extension != "markdown" {
+            continue;
+        }
+        if fs::metadata(&path)
+            .map(|metadata| metadata.len() > limits.max_bytes)
+            .unwrap_or(true)
+        {
+            *truncated = true;
+            continue;
+        }
+        let relative = path
+            .strip_prefix(root)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .replace(char::from(92u8), "/");
+        out.push((relative, path));
+    }
+    Ok(())
+}
+
+fn canonical_status(header: &str) -> bool {
+    header.eq_ignore_ascii_case(STATUS_FIELD)
+}
+
+fn duplicate_header(header: &[String]) -> bool {
+    header.iter().enumerate().any(|(index, value)| {
+        header
+            .iter()
+            .skip(index + 1)
+            .any(|other| nfc(other) == nfc(value))
+    })
+}
+
+fn bound_table(manifest: &Option<Manifest>, relative: &str, ordinal: usize) -> bool {
+    let Some(manifest) = manifest else {
+        return false;
+    };
+    manifest.bindings.values().any(|binding| {
+        binding.kind == "table"
+            && binding.columns.is_some()
+            && binding.index.unwrap_or(0) == ordinal
+            && binding
+                .file
+                .as_deref()
+                .is_some_and(|file| nfc(file) == nfc(relative))
+    })
+}
+
+fn declared_binding_diagnostics(
+    manifest: &Option<Manifest>,
+    root: &Path,
+    out: &mut Vec<Diagnostic>,
+) {
+    let Some(manifest) = manifest else {
+        out.push(Diagnostic {
+            code: CODE_MISSING_BINDING,
+            relative: String::new(),
+            line: 0,
+            detail: "manifest-absent",
+        });
+        return;
+    };
+    let tables: Vec<&Binding> = manifest
+        .bindings
+        .values()
+        .filter(|binding| binding.kind == "table")
+        .collect();
+    if tables.is_empty() {
+        out.push(Diagnostic {
+            code: CODE_MISSING_BINDING,
+            relative: String::new(),
+            line: 0,
+            detail: "no-table-binding",
+        });
+    }
+    for binding in tables {
+        let Some(declared) = binding.file.as_deref() else {
+            continue;
+        };
+        if crate::paths::ensure_entity_path("onboard", declared).is_err() {
+            continue;
+        }
+        match find_path(root, declared) {
+            Some(found) if found.is_file() => {
+                if !root.join(declared).is_file() {
+                    out.push(Diagnostic {
+                        code: CODE_UNICODE_MISMATCH,
+                        relative: declared.to_string(),
+                        line: 0,
+                        detail: "nfc-path-differs",
+                    });
+                }
+            }
+            _ => out.push(Diagnostic {
+                code: CODE_MISSING_FILE,
+                relative: declared.to_string(),
+                line: 0,
+                detail: "declared-file-absent",
+            }),
+        }
+    }
+}
+
+/// Discover candidate tables and binding gaps with explicit read limits.
+pub fn scan_with(root: &Path, limits: &ScanLimits) -> Result<OnboardReport> {
+    let manifest = Manifest::try_load(root)?;
+    let mut files = Vec::new();
+    let mut truncated = false;
+    let mut budget = limits.max_files;
+    collect_files(
+        root,
+        root,
+        limits,
+        0,
+        &mut files,
+        &mut truncated,
+        &mut budget,
+    )?;
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+
+    let mut diagnostics = Vec::new();
+    let mut candidates = Vec::new();
+    for (relative, path) in &files {
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(_) => {
+                diagnostics.push(Diagnostic {
+                    code: CODE_UNREADABLE_TABLE,
+                    relative: relative.clone(),
+                    line: 0,
+                    detail: "not-utf8",
+                });
+                continue;
+            }
+        };
+        for (ordinal, table) in parse_all(&text).into_iter().enumerate() {
+            let ambiguous = duplicate_header(&table.header);
+            let status_matches: Vec<&String> = table
+                .header
+                .iter()
+                .filter(|header| canonical_status(header))
+                .collect();
+            let status_hint =
+                (!ambiguous && status_matches.len() == 1).then(|| status_matches[0].clone());
+            let bound = bound_table(&manifest, relative, ordinal);
+            let mut reasons = Vec::new();
+            if ambiguous {
+                reasons.push("ambiguous-header");
+                diagnostics.push(Diagnostic {
+                    code: CODE_AMBIGUOUS_HEADER,
+                    relative: relative.clone(),
+                    line: table.line,
+                    detail: "duplicate-header",
+                });
+            }
+            if status_hint.is_some() {
+                reasons.push("status-exact");
+            } else if !ambiguous {
+                reasons.push("status-absent");
+            }
+            if table.rows.is_empty() {
+                reasons.push("empty");
+            }
+            reasons.push(if bound { "bound" } else { "unbound" });
+            let usable = !ambiguous && !table.rows.is_empty();
+            candidates.push(TableCandidate {
+                relative: relative.clone(),
+                line: table.line,
+                ordinal,
+                headers: table.header,
+                rows: table.rows.len(),
+                bound,
+                status_hint,
+                usable,
+                reasons,
+            });
+        }
+    }
+    declared_binding_diagnostics(&manifest, root, &mut diagnostics);
+    diagnostics.sort_by(|left, right| {
+        (left.code, left.relative.as_str(), left.line, left.detail).cmp(&(
+            right.code,
+            right.relative.as_str(),
+            right.line,
+            right.detail,
+        ))
+    });
+    candidates.sort_by(|left, right| {
+        (left.relative.as_str(), left.line).cmp(&(right.relative.as_str(), right.line))
+    });
+    Ok(OnboardReport {
+        has_manifest: manifest.is_some(),
+        candidates,
+        diagnostics,
+        scanned_files: files.len(),
+        truncated,
+    })
+}
+
+/// Discover candidate tables with the default ceilings.
+pub fn scan(root: &Path) -> Result<OnboardReport> {
+    scan_with(root, &ScanLimits::default())
+}
