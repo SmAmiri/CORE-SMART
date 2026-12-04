@@ -17,6 +17,7 @@ glob = { workspace = true }
 ulid = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
+rusqlite = { workspace = true }
 keyring = "3"
 ureq = { version = "2", features = ["json"] }
 

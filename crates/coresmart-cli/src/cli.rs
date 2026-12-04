@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 
-use coresmart_core::{resolve_bindings, Error, FolderEntry, Manifest, Origin, APP_NAME};
+use coresmart_core::{
+    resolve_bindings, Error, FolderEntry, IndexState, Manifest, Origin, APP_NAME,
+};
 
 use crate::workflow;
 
@@ -56,6 +58,11 @@ pub enum Command {
         #[arg(default_value = ".")]
         root: PathBuf,
     },
+    /// Manage the disposable, binding-driven FTS5 search index.
+    Index {
+        #[command(subcommand)]
+        command: IndexCommand,
+    },
     /// Create a proposal against the exact bytes of a binding file.
     Propose {
         #[arg(default_value = ".")]
@@ -96,6 +103,87 @@ pub enum PackCommand {
         #[arg(default_value = ".")]
         dir: PathBuf,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum IndexCommand {
+    /// Explicitly rebuild the index in the application data directory.
+    Rebuild {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
+    /// Report index state and diagnostics without building anything.
+    Status {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
+    /// Search an existing index; a missing index yields no hits.
+    Search {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        #[arg(long)]
+        query: String,
+        #[arg(long, default_value = "20")]
+        limit: usize,
+    },
+}
+
+fn state_name(state: IndexState) -> &'static str {
+    match state {
+        IndexState::Missing => "missing",
+        IndexState::Ready => "ready",
+        IndexState::Stale => "stale",
+    }
+}
+
+/// Rebuild the disposable index and return a compact read-only report.
+pub fn index_rebuild_report(root: &Path, data_dir: &Path) -> coresmart_core::Result<String> {
+    let Some(manifest) = coresmart_core::Manifest::try_load(root)? else {
+        return Ok(String::from("index: state=missing-binding"));
+    };
+    let summary = coresmart_core::rebuild_index(root, &manifest, data_dir)?;
+    Ok(format!(
+        "index: state={} files={} lines={} skipped={}",
+        state_name(summary.state),
+        summary.files,
+        summary.lines,
+        summary.skipped
+    ))
+}
+
+/// Report index state without creating or refreshing the index.
+pub fn index_status_report(root: &Path, data_dir: &Path) -> coresmart_core::Result<String> {
+    let status = coresmart_core::index_status(root, data_dir)?;
+    let diagnostics = if status.diagnostics.is_empty() {
+        String::from("none")
+    } else {
+        status.diagnostics.join(",")
+    };
+    Ok(format!(
+        "index: state={} files={} diagnostics={}",
+        state_name(status.state),
+        status.files,
+        diagnostics
+    ))
+}
+
+/// Search an existing index and return relative paths, lines and text only.
+pub fn index_search_report(
+    root: &Path,
+    data_dir: &Path,
+    query: &str,
+    limit: usize,
+) -> coresmart_core::Result<String> {
+    let hits = coresmart_core::search_index(root, data_dir, query, limit)?;
+    let mut out = format!("search: hits={}", hits.len());
+    for hit in hits {
+        out.push(char::from(10u8));
+        out.push_str(&format!(
+            "hit: {} line={} text={}",
+            hit.relative, hit.line, hit.text
+        ));
+    }
+    Ok(out)
 }
 
 fn parse_origin(value: &str) -> coresmart_core::Result<Origin> {
@@ -268,6 +356,18 @@ pub fn run(cli: Cli) -> i32 {
             report(folder_board_report(&root, &dir), |text| text)
         }
         Command::Thinking { root } => report(thinking_report(&root), |text| text),
+        Command::Index { command } => match command {
+            IndexCommand::Rebuild { root } => {
+                report(index_rebuild_report(&root, &data_dir), |text| text)
+            }
+            IndexCommand::Status { root } => {
+                report(index_status_report(&root, &data_dir), |text| text)
+            }
+            IndexCommand::Search { root, query, limit } => report(
+                index_search_report(&root, &data_dir, &query, limit),
+                |text| text,
+            ),
+        },
         Command::Propose {
             root,
             binding,

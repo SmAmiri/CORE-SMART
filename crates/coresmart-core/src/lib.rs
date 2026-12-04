@@ -9,7 +9,8 @@
 //! Invariants (see `docs/adr/`):
 //!
 //! * Zero footprint — opening a workspace never writes into it (ADR-0006).
-//! * Files are the source of truth — the kernel holds no database (ADR-0005).
+//! * Files are the source of truth — any index is a disposable projection in
+//!   application data, never a second source of truth (ADR-0005, ADR-0022).
 //! * The kernel never formats locale text; CLI and UI layers map
 //!   [`Error`] values to localized messages.
 
@@ -27,6 +28,7 @@ pub mod onboard;
 pub mod pack;
 pub mod paths;
 pub mod proposal;
+pub mod search_index;
 pub mod session;
 pub mod settings;
 pub mod skills;
@@ -66,6 +68,11 @@ pub use pack::{
 pub use paths::{resolve_bindings, ResolvedBinding};
 pub use proposal::{
     new_id, sha256_hex, workspace_dir, Origin, Proposal, Status, Store, PROPOSALS_DIR,
+};
+pub use search_index::{
+    index_path, rebuild as rebuild_index, search as search_index, status as index_status,
+    IndexState, IndexStatus, IndexSummary, SearchHit, CODE_INDEX_STALE, CODE_MISSING_INDEX,
+    INDEX_FILE,
 };
 pub use session::{build as build_session, SessionStep};
 pub use settings::{

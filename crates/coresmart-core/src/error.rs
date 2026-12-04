@@ -224,6 +224,9 @@ pub enum Error {
 
     #[error("invalid skill {id}: {reason}")]
     SkillInvalid { id: String, reason: String },
+
+    #[error("search index error: {0}")]
+    Index(String),
 }
 
 /// Convenience alias used throughout the kernel.
