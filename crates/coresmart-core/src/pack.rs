@@ -81,11 +81,24 @@ pub struct Template {
     pub extra: BTreeMap<String, toml::Value>,
 }
 
+/// One ordered board column declared by a pack view.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct ViewColumn {
+    pub id: String,
+    #[serde(default)]
+    pub folder: String,
+    pub name_key: String,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, toml::Value>,
+}
+
 /// A declared view definition.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct View {
     pub id: String,
     pub kind: String,
+    #[serde(default)]
+    pub columns: Vec<ViewColumn>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, toml::Value>,
 }
@@ -139,6 +152,13 @@ pub fn parse(text: &str) -> Result<PackReport> {
             &view.extra,
             &mut warnings,
         );
+        for column in &view.columns {
+            collect_warnings(
+                &format!("unchecked key(s) in view column `{}`", column.id),
+                &column.extra,
+                &mut warnings,
+            );
+        }
     }
     for gate in &pack.gates {
         collect_warnings(
@@ -209,6 +229,29 @@ fn validate(pack: &Pack) -> Result<()> {
     check_unique("view", pack.views.iter().map(|item| item.id.as_str()))?;
     for view in &pack.views {
         check_id("view", &view.id)?;
+        let mut folders = BTreeSet::new();
+        for column in &view.columns {
+            check_id("view-column", &column.id)?;
+            if column.name_key.trim().is_empty() {
+                return Err(Error::EmptyPackNameKey {
+                    view: view.id.clone(),
+                    column: column.id.clone(),
+                });
+            }
+            if column.folder.contains('/') || column.folder.contains('\\') || column.folder == ".."
+            {
+                return Err(Error::BadViewColumnFolder {
+                    view: view.id.clone(),
+                    folder: column.folder.clone(),
+                });
+            }
+            if !folders.insert(column.folder.clone()) {
+                return Err(Error::DuplicatePackItem {
+                    section: "view-column".to_string(),
+                    id: column.folder.clone(),
+                });
+            }
+        }
     }
     check_unique("gate", pack.gates.iter().map(|item| item.id.as_str()))?;
     for gate in &pack.gates {

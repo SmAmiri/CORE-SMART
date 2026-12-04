@@ -1,9 +1,9 @@
 # V0.2.2 - Folder-backed board
 
-- Status: Blocked - ADR-0021 is Proposed; no implementation started
+- Status: Complete 2026-12-04 - ADR-0021 accepted by the maintainer
 - Date: 2026-12-04
 - Depends on: V0.2.1 board projection, read-only onboarding card,
-  [ADR-0021](adr/0021-folder-backed-status-and-board-columns.md) (Proposed)
+  [ADR-0021](adr/0021-folder-backed-status-and-board-columns.md) (Accepted)
 - Sequencing: starts only after the maintainer accepts ADR-0021; V0.2.3 is the
   following card
 
@@ -83,3 +83,11 @@ complete with synthetic fixtures only; all five standard checks plus i18n,
 links and shell checks reported with raw output; one conventional commit with
 the noreply identity; no push, tag, release or gate-field edit unless explicitly
 instructed.
+
+## Reference observation (2026-12-04)
+
+A synthetic workspace with a folder binding and the built-in pack board view
+produced pack-ordered columns todo, doing and done, including one empty column.
+A file in an undeclared folder produced unmapped-folder with a relative path
+instead of a guessed column, and the workspace hash was unchanged before and
+after the read-only CLI scan.

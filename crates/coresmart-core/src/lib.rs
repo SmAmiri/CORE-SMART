@@ -18,6 +18,7 @@ pub mod audit;
 pub mod board;
 pub mod cockpit;
 pub mod error;
+pub mod folder_board;
 pub mod frontmatter;
 pub mod listing;
 pub mod manifest;
@@ -46,6 +47,7 @@ pub use cockpit::{
     MISSING_FILE, SLOTS,
 };
 pub use error::{Error, Result};
+pub use folder_board::build as build_folder_board;
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
 pub use listing::{list_folders, FolderEntry};
 pub use manifest::{Binding, Manifest, Pack, Project, MANIFEST_FILE, SUPPORTED_SCHEMA};

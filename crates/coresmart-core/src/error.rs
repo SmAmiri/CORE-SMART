@@ -101,6 +101,18 @@ pub enum Error {
     #[error("header {header} not found in table at {path}")]
     TableHeaderNotFound { path: String, header: String },
 
+    #[error("binding {id} of kind {kind} cannot select a pack view")]
+    ViewOnWrongKind { id: String, kind: String },
+
+    #[error("invalid view reference {0}: expected pack-id/view-id")]
+    BadViewReference(String),
+
+    #[error("view {view} has a bad column folder {folder}")]
+    BadViewColumnFolder { view: String, folder: String },
+
+    #[error("view {view} column {column} has no name_key")]
+    EmptyPackNameKey { view: String, column: String },
+
     #[error("cannot write {0}: {1}")]
     WriteIo(String, #[source] std::io::Error),
 

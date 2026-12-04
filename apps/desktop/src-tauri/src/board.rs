@@ -23,6 +23,7 @@ pub struct BoardCard {
 #[ts(export, export_to = "../../src/generated/")]
 pub struct BoardColumn {
     pub status: String,
+    pub name_key: Option<String>,
     pub cards: Vec<BoardCard>,
 }
 
@@ -64,6 +65,7 @@ pub fn from_kernel(built: coresmart_core::BoardView, has_manifest: bool) -> Boar
             .into_iter()
             .map(|column| BoardColumn {
                 status: column.status,
+                name_key: column.name_key,
                 cards: column
                     .cards
                     .into_iter()

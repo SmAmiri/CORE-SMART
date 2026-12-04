@@ -115,6 +115,31 @@ pub fn list(data_dir: &Path) -> Vec<PackChoice> {
     packs
 }
 
+/// Parsed built-in and user packs, used to resolve pack-declared board views.
+pub fn full_packs(data_dir: &Path) -> Vec<pack::Pack> {
+    let mut out = Vec::new();
+    for file in BUILTIN_PACKS.files() {
+        if file.path().ends_with(PACK_FILE) {
+            let text = String::from_utf8_lossy(file.contents());
+            if let Ok(report) = pack::parse(&text) {
+                out.push(report.pack);
+            }
+        }
+    }
+    let root = data_dir.join("packs");
+    if let Ok(entries) = fs::read_dir(&root) {
+        for entry in entries.flatten() {
+            if entry.path().is_dir() {
+                if let Ok(report) = pack::load(&entry.path()) {
+                    out.push(report.pack);
+                }
+            }
+        }
+    }
+    out.sort_by(|left, right| left.pack.id.cmp(&right.pack.id));
+    out
+}
+
 fn validated(text: &str) -> Result<Manifest> {
     let manifest: Manifest = toml::from_str(text)
         .map_err(|source| Error::ManifestParse("generated manifest".into(), Box::new(source)))?;

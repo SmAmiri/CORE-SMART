@@ -33,6 +33,8 @@ pub enum BoardState {
     UnreadableFile,
     AmbiguousBinding,
     AmbiguousStatusMapping,
+    UnmappedFolder,
+    UnresolvedView,
 }
 
 impl BoardState {
@@ -47,6 +49,8 @@ impl BoardState {
             Self::UnreadableFile => "unreadable-file",
             Self::AmbiguousBinding => "ambiguous-binding",
             Self::AmbiguousStatusMapping => "ambiguous-status-mapping",
+            Self::UnmappedFolder => "unmapped-folder",
+            Self::UnresolvedView => "unresolved-view",
         }
     }
 }
@@ -65,6 +69,7 @@ pub struct BoardCard {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoardColumn {
     pub status: String,
+    pub name_key: Option<String>,
     pub cards: Vec<BoardCard>,
 }
 
@@ -79,7 +84,7 @@ pub struct BoardView {
 }
 
 impl BoardView {
-    fn diagnostic(binding: &str, state: BoardState, diagnostics: Vec<String>) -> Self {
+    pub(crate) fn diagnostic(binding: &str, state: BoardState, diagnostics: Vec<String>) -> Self {
         Self {
             binding: binding.to_string(),
             state,
@@ -264,6 +269,7 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
                 .collect();
             BoardColumn {
                 status,
+                name_key: None,
                 cards: matching,
             }
         })
@@ -335,6 +341,7 @@ fn selection_manifest(selection: &TableSelection, ordinal: usize) -> Manifest {
         columns: Some(columns),
         append: None,
         index: Some(ordinal),
+        view: None,
         keys: None,
         extra: std::collections::BTreeMap::new(),
     };

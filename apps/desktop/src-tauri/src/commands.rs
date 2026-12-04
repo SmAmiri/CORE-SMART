@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use coresmart_core::{build_folder_board, Manifest};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -72,6 +73,25 @@ pub fn cockpit_view(path: String) -> std::result::Result<CockpitView, String> {
 #[tauri::command]
 pub fn board_view(path: String) -> std::result::Result<BoardView, String> {
     board::view(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Read-only board over a folder binding with a pack-declared view.
+#[tauri::command]
+pub fn folder_board_view(path: String) -> std::result::Result<BoardView, String> {
+    let root = PathBuf::from(path);
+    let Some(manifest) = Manifest::try_load(&root).map_err(|error| error.to_string())? else {
+        return Ok(BoardView {
+            has_manifest: false,
+            binding: String::new(),
+            state: "missing-binding".to_string(),
+            columns: Vec::new(),
+            diagnostics: Vec::new(),
+            total: 0,
+        });
+    };
+    let packs = wizard::full_packs(&workspace::data_dir());
+    let built = build_folder_board(&root, &manifest, &packs).map_err(|error| error.to_string())?;
+    Ok(board::from_kernel(built, true))
 }
 
 /// Discover candidate tables without touching the workspace.

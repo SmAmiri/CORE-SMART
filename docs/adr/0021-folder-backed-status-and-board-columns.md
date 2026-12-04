@@ -1,8 +1,11 @@
 # ADR-0021: Folder-backed status and pack-declared board columns
 
-- Status: Proposed (2026-12-04, maintainer decision required)
+- Status: Accepted (2026-12-04, maintainer)
 - Date: 2026-12-04
 - Basis: ADR-0005, ADR-0006, ADR-0007, ADR-0010, ADR-0015, ADR-0020
+- Maintainer decision 2026-12-04: items 1 to 6 accepted; the pack schema stays
+  coresmart/pack@1 with additive keys; a column is defined by the first path
+  segment. V0.2.2 implementation is authorised.
 
 ## Context
 

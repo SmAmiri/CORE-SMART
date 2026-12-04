@@ -12,6 +12,7 @@ import type { ManifestDraft } from "./generated/ManifestDraft";
 import type { PackChoice } from "./generated/PackChoice";
 import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
+import { getFolderBoard } from "./folderBoard";
 import type { OnboardReport } from "./generated/OnboardReport";
 import type { StatusPreview } from "./generated/StatusPreview";
 import type { TableCandidate } from "./generated/TableCandidate";
@@ -60,9 +61,11 @@ export function App() {
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard">("hub");
+  const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard" | "folder-board">("hub");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [folderBoard, setFolderBoard] = useState<BoardView | null>(null);
+  const [folderBoardError, setFolderBoardError] = useState<string | null>(null);
   const [onboardReport, setOnboardReport] = useState<OnboardReport | null>(null);
   const [onboardError, setOnboardError] = useState<string | null>(null);
   const [selectedTable, setSelectedTable] = useState("");
@@ -264,6 +267,18 @@ export function App() {
     }
   }
 
+  async function handleFolderBoard(): Promise<void> {
+    if (!rootPath) return;
+    setFolderBoard(null);
+    setFolderBoardError(null);
+    setScreen("folder-board");
+    try {
+      setFolderBoard(await getFolderBoard(rootPath));
+    } catch {
+      setFolderBoardError("failed");
+    }
+  }
+
   async function handleOnboard(): Promise<void> {
     if (!rootPath) return;
     setScreen("onboard");
@@ -377,6 +392,11 @@ export function App() {
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleBoard()}>
               {translate(locale, "action-board")}
+            </button>
+          ) : null}
+          {view.has_manifest ? (
+            <button type="button" onClick={() => void handleFolderBoard()}>
+              {translate(locale, "action-folder-board")}
             </button>
           ) : null}
           <button type="button" onClick={() => void handleOpenWizard()}>
@@ -560,6 +580,20 @@ export function App() {
                   {translate(locale, "hub-back")}
                 </button>
                 <BoardPanel view={board} error={boardError} loading={board === null} locale={locale} />
+              </section>
+            ) : null}
+            {screen === "folder-board" ? (
+              <section className="board">
+                <h3>{translate(locale, "folder-board-title")}</h3>
+                <button type="button" onClick={() => setScreen("hub")}>
+                  {translate(locale, "hub-back")}
+                </button>
+                <BoardPanel
+                  view={folderBoard}
+                  error={folderBoardError}
+                  loading={folderBoard === null}
+                  locale={locale}
+                />
               </section>
             ) : null}
             {screen === "onboard" ? (

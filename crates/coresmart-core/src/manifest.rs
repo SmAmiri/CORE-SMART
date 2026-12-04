@@ -98,6 +98,9 @@ pub struct Binding {
     pub append: Option<bool>,
     /// `table`/`section` bindings: which table/section to use.
     pub index: Option<usize>,
+    /// folder bindings: a pack board view reference (pack-id/view-id).
+    #[serde(default)]
+    pub view: Option<String>,
     /// `frontmatter` bindings: keys to expose.
     pub keys: Option<Vec<String>>,
     /// Anything else the manifest declares; reported, never silently ignored.
@@ -190,6 +193,20 @@ impl Manifest {
                 }
                 (None, None) => {
                     return Err(Error::MissingBindingPath(id.clone()));
+                }
+            }
+            if let Some(view) = &binding.view {
+                if binding.kind != "folder" {
+                    return Err(Error::ViewOnWrongKind {
+                        id: id.clone(),
+                        kind: binding.kind.clone(),
+                    });
+                }
+                let mut parts = view.split('/');
+                let pack_id = parts.next().unwrap_or("");
+                let view_id = parts.next().unwrap_or("");
+                if parts.next().is_some() || !is_valid_id(pack_id) || !is_valid_id(view_id) {
+                    return Err(Error::BadViewReference(view.clone()));
                 }
             }
         }

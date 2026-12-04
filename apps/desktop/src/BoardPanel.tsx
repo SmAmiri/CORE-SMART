@@ -1,6 +1,7 @@
 import { boardCardLabel, boardCount, boardDiagnostics, boardStateKey } from "./board";
 import type { BoardView } from "./generated/BoardView";
 import { translate, type Locale } from "./i18n";
+import { columnLabel } from "./folderBoard";
 
 export function BoardPanel({
   view,
@@ -24,7 +25,7 @@ export function BoardPanel({
             <div className="board-columns">
               {view.columns.map((column) => (
                 <section className="board-column" key={column.status} aria-label={column.status}>
-                  <h4>{column.status}</h4>
+                  <h4>{columnLabel(locale, column)}</h4>
                   <ul>
                     {column.cards.map((card) => (
                       <li key={card.id}>

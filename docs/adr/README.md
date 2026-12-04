@@ -22,11 +22,11 @@
 | [0018](0018-m6-release-and-privacy-decisions.md) | M6 release: identity rewrite, packaging, gates | Accepted |
 | [0019](0019-m7-strategic-cockpit-and-companion-decisions.md) | M7 cockpit, guided sessions, decision memory, companion, trial | Accepted |
 | [0020](0020-project-advancement-system-and-v02-ordering.md) | Project Advancement System direction; v0.2 before M7 | Accepted |
-| [0021](0021-folder-backed-status-and-board-columns.md) | Folder-backed status and pack-declared board columns | Proposed |
+| [0021](0021-folder-backed-status-and-board-columns.md) | Folder-backed status and pack-declared board columns | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
 
 ADR-0020 supersedes only the ordering statement of ADR-0019; all four decisions above are accepted.
 
-ADR-0021 is proposed and awaits the maintainer decision before V0.2.2 starts.
+ADR-0021 was accepted on 2026-12-04; V0.2.2 implementation is authorised.

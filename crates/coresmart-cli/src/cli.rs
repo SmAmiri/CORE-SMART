@@ -42,6 +42,15 @@ pub enum Command {
         #[arg(default_value = ".")]
         root: PathBuf,
     },
+    /// Build a read-only board from a folder binding and pack views.
+    FolderBoard {
+        /// Project folder to inspect read-only.
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Folder holding method packs; defaults to the repository packs folder.
+        #[arg(long)]
+        packs_dir: Option<PathBuf>,
+    },
     /// Create a proposal against the exact bytes of a binding file.
     Propose {
         #[arg(default_value = ".")]
@@ -155,6 +164,51 @@ pub fn onboard_report(root: &Path) -> coresmart_core::Result<String> {
     Ok(out)
 }
 
+/// Build a read-only folder-board summary with no cell content.
+pub fn folder_board_report(root: &Path, packs_dir: &Path) -> coresmart_core::Result<String> {
+    let Some(manifest) = coresmart_core::Manifest::try_load(root)? else {
+        let mut out = String::from("folder-board: state=missing-binding");
+        out.push(char::from(10u8));
+        return Ok(out);
+    };
+    let mut packs = Vec::new();
+    if packs_dir.join("pack.toml").is_file() {
+        if let Ok(report) = coresmart_core::pack::load(packs_dir) {
+            packs.push(report.pack);
+        }
+    }
+    if let Ok(entries) = fs::read_dir(packs_dir) {
+        for entry in entries.flatten() {
+            if entry.path().join("pack.toml").is_file() {
+                if let Ok(report) = coresmart_core::pack::load(&entry.path()) {
+                    packs.push(report.pack);
+                }
+            }
+        }
+    }
+    let view = coresmart_core::build_folder_board(root, &manifest, &packs)?;
+    let mut out = format!(
+        "folder-board: state={} binding={} total={}",
+        view.state.as_str(),
+        view.binding,
+        view.total
+    );
+    out.push(char::from(10u8));
+    for column in &view.columns {
+        out.push_str(&format!(
+            "column: {} cards={}",
+            column.status,
+            column.cards.len()
+        ));
+        out.push(char::from(10u8));
+    }
+    for diagnostic in &view.diagnostics {
+        out.push_str(&format!("diagnostic: {}", diagnostic));
+        out.push(char::from(10u8));
+    }
+    Ok(out)
+}
+
 /// Run a parsed command; returns the process exit code.
 ///
 /// Exit codes: `0` ok (or no manifest), `1` error, `2` missing targets.
@@ -172,6 +226,11 @@ pub fn run(cli: Cli) -> i32 {
             }
         },
         Command::Onboard { root } => report(onboard_report(&root), |text| text),
+        Command::FolderBoard { root, packs_dir } => {
+            let dir = packs_dir
+                .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs"));
+            report(folder_board_report(&root, &dir), |text| text)
+        }
         Command::Propose {
             root,
             binding,

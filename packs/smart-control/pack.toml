@@ -50,6 +50,25 @@ path = "templates/decision-row.md"
 id = "control-hub"
 kind = "dashboard"
 
+[[views]]
+id = "board-status"
+kind = "board"
+
+[[views.columns]]
+id = "todo"
+folder = "todo"
+name_key = "pack-col-todo"
+
+[[views.columns]]
+id = "doing"
+folder = "doing"
+name_key = "pack-col-doing"
+
+[[views.columns]]
+id = "done"
+folder = "done"
+name_key = "pack-col-done"
+
 [[gates]]
 id = "current-plan-is-set"
 entity = "current-plan"

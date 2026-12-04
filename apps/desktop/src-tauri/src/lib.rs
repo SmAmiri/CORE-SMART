@@ -16,6 +16,7 @@ pub fn run() {
             commands::list_recent_workspaces,
             commands::cockpit_view,
             commands::board_view,
+            commands::folder_board_view,
             commands::onboard_scan,
             commands::onboard_distinct,
             commands::onboard_preview,

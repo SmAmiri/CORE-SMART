@@ -12,11 +12,12 @@ const view: BoardView = {
   columns: [
     {
       status: "doing",
+      name_key: null,
       cards: [
         { id: "tasks:1", title: "Alpha", status: "doing", relative: "control/tasks.md", row: 1 },
       ],
     },
-    { status: "todo", cards: [] },
+    { status: "todo", name_key: null, cards: [] },
   ],
   diagnostics: ["empty status value", "empty status value"],
   total: 1,
