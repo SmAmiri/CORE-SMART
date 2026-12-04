@@ -1,8 +1,8 @@
-# Project Advancement System - proposed design
+# Project Advancement System - design
 
-- Status: Proposed (not accepted; no implementation authority)
+- Status: Accepted (2026-12-04, maintainer) - direction only; each milestone still needs an approved card
 - Date: 2026-12-04
-- Decisions basis: [ADR-0020](adr/0020-project-advancement-system-and-v02-ordering.md) (Proposed)
+- Decisions basis: [ADR-0020](adr/0020-project-advancement-system-and-v02-ordering.md) (Accepted)
 
 This document records direction only. It does not authorise Mission Engine,
 Project Graph storage, AI Council, engineering integrations or collaboration

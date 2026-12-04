@@ -50,11 +50,11 @@ a local clone; no local path is recorded here.
 |---|---|
 | M0 | Gate accepted by the maintainer (2026-12-02) |
 | M1–M6 | Implementation and automated evidence complete |
-| Gates M4 / M5 / M6 | Decision fields still pending; no sign-off is recorded |
+| Gates M4 / M5 / M6 | Accepted by the maintainer (2026-12-04); fields filled |
 | v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
-| Identity | Published history uses the SmAmiri noreply identity (ADR-0018, Proposed) |
-| M7 | Approved with five cards (ADR-0019, Proposed); M7.1 complete, M7.2–M7.5 pending |
-| Verification | Five standard checks green; 171 Rust tests and 24 UI tests green at 890338a |
+| Identity | Published history uses the SmAmiri noreply identity (ADR-0018, Accepted) |
+| M7 | ADR-0019 Accepted; ordering superseded by ADR-0020; M7.1 complete, M7.2–M7.5 follow v0.2 |
+| Verification | Five standard checks green; 184 Rust tests and 29 UI tests green at 4df4e41 |
 
 Only the maintainer may accept a gate or move an ADR to Accepted. AI must
 never make the repository public, publish releases, force-push or fill a
@@ -245,12 +245,12 @@ Rules for session hosts: one task card per session (ADR-0012); the model must
 paste verification output; a human (the maintainer) reviews and merges. AI
 must not repeat the completed public flip or release, must not force-push,
 and must not decide foundational matters without an ADR. The M4/M5/M6 gate
-fields stay pending until the maintainer fills them.
+fields were filled by the maintainer on 2026-12-04.
 
 ## 8. M7 — Strategic cockpit and thinking companion
 
 Decisions: [ADR-0019](adr/0019-m7-strategic-cockpit-and-companion-decisions.md)
-(Proposed). Card order: cockpit (M7.1), guided sessions (M7.2), decision
+(Accepted). Card order: cockpit (M7.1), guided sessions (M7.2), decision
 memory (M7.3), in-interface companion (M7.4), real trial and gate (M7.5).
 M7.1 adds a read-only seven-slot cockpit projection in coresmart-core, a
 cockpit_view command and a localized cockpit screen; it writes nothing into
@@ -259,7 +259,7 @@ apps/desktop/src-tauri/src/cockpit.rs and apps/desktop/src/cockpit.test.ts.
 DoD for the milestone: five checks, an acceptance script, a real demo and a
 clean build; the gate decision belongs to the maintainer.
 The maintainer ordered v0.2 before M7.2–M7.5 on 2026-12-04 (ADR-0020,
-Proposed); M7.2–M7.5 are not started.
+Accepted); M7.2–M7.5 are not started.
 
 ## 9. Post-v0.1 plan - v0.2 Project Visibility
 
@@ -269,8 +269,8 @@ indexing, then a timeline or progress-history view. Each is a separate small
 card. See [ROADMAP.md](ROADMAP.md) for the card list and
 [V02-CARD-1.md](V02-CARD-1.md) for the detailed first card.
 
-v0.2 was approved on 2026-12-04 as the next milestone (ADR-0020, Proposed);
-it is not started. The first
-card is read-only and needs no new binding contract: a table binding with a
+v0.2 was approved on 2026-12-04 as the next milestone (ADR-0020, Accepted).
+V0.2.1 is complete (commit 4df4e41); the remaining cards are not started.
+The first card is read-only and needs no new binding contract: a table binding with a
 columns map already expresses task rows and a status column. Folder-backed
 status and any persistent index need their own proposed ADR before work begins.

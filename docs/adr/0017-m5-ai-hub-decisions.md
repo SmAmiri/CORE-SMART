@@ -1,6 +1,6 @@
 # ADR-0017: M5 AI-hub decisions
 
-- Status: Proposed
+- Status: Accepted (2026-12-04, maintainer)
 - Date: 2026-12-03
 
 ## Context

@@ -54,9 +54,9 @@ public and both Linux artifacts were attached to the GitHub release. The local
 
 ## Gate decision (maintainer)
 
-- Result: pass / needs-work / blocked — **pending**
-- Notes: _to be filled by the maintainer_
-- Date: _to be filled by the maintainer_
+- Result: **pass**
+- Notes: Accepted by the maintainer on 2026-12-04. Release was executed on explicit instruction; tag, public visibility and both Linux artifacts were verified.
+- Date: 2026-12-04
 
 The v0.1.0 tag, public flip and release artifacts are complete; see the
 release completion section above. Retiring the legacy dashboard remains a

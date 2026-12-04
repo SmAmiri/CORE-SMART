@@ -25,3 +25,5 @@
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
+
+ADR-0020 supersedes only the ordering statement of ADR-0019; all four decisions above are accepted.

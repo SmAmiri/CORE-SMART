@@ -1,6 +1,6 @@
 # ADR-0018: M6 release and privacy decisions
 
-- Status: Proposed
+- Status: Accepted (2026-12-04, maintainer)
 - Date: 2026-12-03
 
 ## Context

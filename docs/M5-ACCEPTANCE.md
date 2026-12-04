@@ -43,9 +43,9 @@ generated per process, held in memory and printed once.
 
 ## Gate decision (maintainer)
 
-- Result: pass / needs-work / blocked — **pending**
-- Notes: _to be filled by the maintainer_
-- Date: _to be filled by the maintainer_
+- Result: **pass**
+- Notes: Accepted by the maintainer on 2026-12-04 from the recorded automated evidence, MCP read-only and proposal tests, privacy checks and acceptance script.
+- Date: 2026-12-04
 
 The "repository stays private until M6" statement was the pre-release plan
 (ADR-0011); v0.1.0 was tagged and the repository became public on explicit

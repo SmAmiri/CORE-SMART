@@ -4,8 +4,8 @@
 strategic thinking — and with every AI model and tool you need, under your
 control.**
 
-> Status: **v0.1.0 tagged and released — M0–M6 implemented.** Only the M0
-> gate is recorded as accepted; the M4/M5/M6 gate forms still read pending.
+> Status: **v0.1.0 tagged and released — M0–M6 implemented.** All milestone
+> gates are accepted by the maintainer (2026-12-04); V0.2.1 is complete.
 > Next milestone: v0.2 Project Visibility (approved 2026-12-04); M7.2-M7.5 follow.
 > Repository: `SmAmiri/CORE-SMART` (public since v0.1, ADR-0011).
 > Continue development here: [docs/HANDOFF.md](docs/HANDOFF.md).

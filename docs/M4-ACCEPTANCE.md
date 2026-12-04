@@ -40,9 +40,9 @@ Its raw output belongs in the session report; this file is the index.
 
 ## Gate decision (maintainer)
 
-- Result: pass / needs-work / blocked — **pending**
-- Notes: _to be filled by the maintainer_
-- Date: _to be filled by the maintainer_
+- Result: **pass**
+- Notes: Accepted by the maintainer on 2026-12-04 from the recorded automated evidence, acceptance script, zero-footprint check and RTL checks.
+- Date: 2026-12-04
 
 After M4 the maintainer disables the legacy dashboard service and archives
 its files (ADR-0012). This is not an AI action. The "repository stays private

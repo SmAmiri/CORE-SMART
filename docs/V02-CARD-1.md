@@ -1,11 +1,9 @@
 # V0.2.1 - Read-only task board vertical slice
 
-- Status: Planned, not started
-- Status: Approved by the maintainer (2026-12-04), not started
+- Status: Complete (commit 4df4e41); approved by the maintainer 2026-12-04
 - Date: 2026-12-04
-- Depends on: [ADR-0019](adr/0019-m7-strategic-cockpit-and-companion-decisions.md) (Proposed), M7.1 cockpit
-- Sequencing: M7.2-M7.5 come first unless the maintainer explicitly reorders the milestones
-- Sequencing: first card of v0.2; v0.2 precedes M7.2-M7.5 per ADR-0020 (Proposed)
+- Depends on: [ADR-0019](adr/0019-m7-strategic-cockpit-and-companion-decisions.md) (Accepted), M7.1 cockpit
+- Sequencing: first card of v0.2; v0.2 precedes M7.2-M7.5 per ADR-0020 (Accepted)
 
 ## Problem
 

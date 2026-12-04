@@ -1,6 +1,6 @@
 # ADR-0019: M7 strategic cockpit and thinking companion decisions
 
-- Status: Proposed
+- Status: Accepted (2026-12-04, maintainer)
 - Date: 2026-12-03
 
 ## Context

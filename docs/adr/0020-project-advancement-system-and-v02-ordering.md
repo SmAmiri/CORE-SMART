@@ -1,6 +1,6 @@
 # ADR-0020: Project Advancement System direction and v0.2 ordering
 
-- Status: Proposed
+- Status: Accepted (2026-12-04, maintainer)
 - Date: 2026-12-04
 
 ## Context
