@@ -1,9 +1,11 @@
 # V0.2.1 - Read-only task board vertical slice
 
 - Status: Planned, not started
+- Status: Approved by the maintainer (2026-12-04), not started
 - Date: 2026-12-04
 - Depends on: [ADR-0019](adr/0019-m7-strategic-cockpit-and-companion-decisions.md) (Proposed), M7.1 cockpit
 - Sequencing: M7.2-M7.5 come first unless the maintainer explicitly reorders the milestones
+- Sequencing: first card of v0.2; v0.2 precedes M7.2-M7.5 per ADR-0020 (Proposed)
 
 ## Problem
 
@@ -86,3 +88,14 @@ Opening a workspace whose manifest binds a task table shows one column per disti
 - All five standard checks, npm typecheck, npm test, npm build and check-shell pass with raw output in the session report.
 - Manual verification steps recorded; project folder hash unchanged.
 - One conventional commit with the verified noreply identity; no push, tag, release or gate-field edit.
+
+## Reference acceptance observation (2026-12-04)
+
+GG-SMART was used only as a read-only external workspace. It exposes Markdown
+tables but no workspace manifest, so it has no board-compatible table binding
+with a status column at this time. The exact gap is the missing binding map,
+not the table syntax; no prose was reinterpreted as task data and no reference
+file was rewritten. A whole-folder hash before and after a read-only inspect
+was identical, confirming zero footprint. A separate read-only onboarding and
+binding-diagnostics card is the recommended next step; it must not be part of
+this card.

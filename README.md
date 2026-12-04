@@ -6,7 +6,7 @@ control.**
 
 > Status: **v0.1.0 tagged and released — M0–M6 implemented.** Only the M0
 > gate is recorded as accepted; the M4/M5/M6 gate forms still read pending.
-> Development continues at M7 (M7.1 cockpit complete).
+> Next milestone: v0.2 Project Visibility (approved 2026-12-04); M7.2-M7.5 follow.
 > Repository: `SmAmiri/CORE-SMART` (public since v0.1, ADR-0011).
 > Continue development here: [docs/HANDOFF.md](docs/HANDOFF.md).
 > Release evidence: [docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md). The

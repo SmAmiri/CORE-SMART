@@ -258,17 +258,19 @@ the opened project. Its tests are in crates/coresmart-core/tests/cockpit.rs,
 apps/desktop/src-tauri/src/cockpit.rs and apps/desktop/src/cockpit.test.ts.
 DoD for the milestone: five checks, an acceptance script, a real demo and a
 clean build; the gate decision belongs to the maintainer.
-At the verification date M7.2–M7.5 are not started.
+The maintainer ordered v0.2 before M7.2–M7.5 on 2026-12-04 (ADR-0020,
+Proposed); M7.2–M7.5 are not started.
 
 ## 9. Post-v0.1 plan - v0.2 Project Visibility
 
-The planned milestone after M7 is v0.2 Project Visibility. Its priority order
+The approved next milestone is v0.2 Project Visibility. Its priority order
 is a binding-driven task board vertical slice, then search with disposable
 indexing, then a timeline or progress-history view. Each is a separate small
 card. See [ROADMAP.md](ROADMAP.md) for the card list and
 [V02-CARD-1.md](V02-CARD-1.md) for the detailed first card.
 
-v0.2 is planned, not started, and M7.2-M7.5 remain the active queue. The first
+v0.2 was approved on 2026-12-04 as the next milestone (ADR-0020, Proposed);
+it is not started. The first
 card is read-only and needs no new binding contract: a table binding with a
 columns map already expresses task rows and a status column. Folder-backed
 status and any persistent index need their own proposed ADR before work begins.

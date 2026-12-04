@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::board::{self, BoardView};
 use crate::cockpit::{self, CockpitView};
 use crate::decision::{self, DecisionTarget, ProposalView};
 use crate::review::{self, ReviewQueue};
@@ -60,10 +61,16 @@ pub fn list_recent_workspaces() -> std::result::Result<Vec<RecentWorkspace>, Str
     Ok(workspace::read_recent(&workspace::data_dir()))
 }
 
-/// Seven-slot strategic cockpit projection; reads only.
+/// Seven-slot cockpit projection; reads only.
 #[tauri::command]
 pub fn cockpit_view(path: String) -> std::result::Result<CockpitView, String> {
     cockpit::view(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Read-only task board projection; reads only.
+#[tauri::command]
+pub fn board_view(path: String) -> std::result::Result<BoardView, String> {
+    board::view(&PathBuf::from(path)).map_err(|error| error.to_string())
 }
 
 /// Read the editable region of a writable binding without touching the file.

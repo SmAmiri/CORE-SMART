@@ -21,6 +21,7 @@
 | [0017](0017-m5-ai-hub-decisions.md) | M5 AI hub: provider, keychain, skills, MCP, acceptance | Proposed |
 | [0018](0018-m6-release-and-privacy-decisions.md) | M6 release: identity rewrite, packaging, gates | Proposed |
 | [0019](0019-m7-strategic-cockpit-and-companion-decisions.md) | M7 cockpit, guided sessions, decision memory, companion, trial | Proposed |
+| [0020](0020-project-advancement-system-and-v02-ordering.md) | Project Advancement System direction; v0.2 before M7 | Proposed |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).

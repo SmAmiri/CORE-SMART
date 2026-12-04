@@ -73,6 +73,7 @@ screen and synthetic-fixture tests. Card M7.2 pending. Decisions:
 - The `GG-SMART` folder stays where it is; no reorganization is required.
 
 ## v0.2 - Project Visibility (planned, not started)
+## v0.2 - Project Visibility (approved 2026-12-04, not started)
 
 Goal: let a manager understand project status visually without reading raw
 Markdown. Priority order: a binding-driven task board vertical slice, then
@@ -81,6 +82,8 @@ These are separate small cards, never one implementation task.
 
 M7.2-M7.5 remain the active milestone. v0.2 starts only after M7 is complete
 or the maintainer explicitly reorders the milestones.
+The maintainer ordered v0.2 before M7.2-M7.5 on 2026-12-04 (ADR-0020,
+Proposed). V0.2.1 is the first card; M7 follows v0.2.
 
 | Card | Scope | Depends on |
 |---|---|---|

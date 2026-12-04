@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { BoardView } from "./generated/BoardView";
 import type { CockpitView } from "./generated/CockpitView";
 import type { AppInfo } from "./generated/AppInfo";
 import type { DecisionTarget } from "./generated/DecisionTarget";
@@ -9,6 +10,7 @@ import type { ReviewQueue } from "./generated/ReviewQueue";
 import type { BindingInput } from "./generated/BindingInput";
 import type { ManifestDraft } from "./generated/ManifestDraft";
 import type { PackChoice } from "./generated/PackChoice";
+import { boardCardLabel, boardCount, boardDiagnostics, boardStateKey, getBoard } from "./board";
 import { bindingCounts, shortHash } from "./hub";
 import { anomalyKey, cockpitCounts, freshnessKey, getCockpit, slotKey } from "./cockpit";
 import { bindingsForPacks, buildWizardManifest, exportWizardManifest, listWizardPacks, saveWizardManifest } from "./wizard";
@@ -43,7 +45,9 @@ export function App() {
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"hub" | "cockpit">("hub");
+  const [screen, setScreen] = useState<"hub" | "cockpit" | "board">("hub");
+  const [board, setBoard] = useState<BoardView | null>(null);
+  const [boardError, setBoardError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -199,6 +203,8 @@ export function App() {
       setView(opened);
       setCockpit(null);
       setCockpitError(null);
+      setBoard(null);
+      setBoardError(null);
       setScreen("hub");
       const writable = opened.bindings.find(
         (binding) => binding.kind === "field" || binding.kind === "table"
@@ -220,6 +226,18 @@ export function App() {
     } catch {
       setCockpitError("failed");
       setScreen("cockpit");
+    }
+  }
+
+  async function handleBoard(): Promise<void> {
+    if (!rootPath) return;
+    setBoard(null);
+    setBoardError(null);
+    setScreen("board");
+    try {
+      setBoard(await getBoard(rootPath));
+    } catch {
+      setBoardError("failed");
     }
   }
 
@@ -267,6 +285,11 @@ export function App() {
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleCockpit()}>
               {translate(locale, "action-cockpit")}
+            </button>
+          ) : null}
+          {view.has_manifest ? (
+            <button type="button" onClick={() => void handleBoard()}>
+              {translate(locale, "action-board")}
             </button>
           ) : null}
           <button type="button" onClick={() => void handleOpenWizard()}>
@@ -438,6 +461,51 @@ export function App() {
                   </div>
                 ) : null}
                 {wizardError ? <p role="alert">{translate(locale, "error-wizard")}</p> : null}
+              </section>
+            ) : null}
+            {screen === "board" ? (
+              <section className="board">
+                <h3>{translate(locale, "board-title")}</h3>
+                <button type="button" onClick={() => setScreen("hub")}>
+                  {translate(locale, "hub-back")}
+                </button>
+                {board === null ? (
+                  <p role="status">{translate(locale, "board-loading")}</p>
+                ) : boardError ? (
+                  <p role="alert">{translate(locale, "error-board")}</p>
+                ) : board && board.has_manifest && board.state === "valid" ? (
+                  <div>
+                    <p>{translate(locale, "board-card-count", { count: boardCount(board) })}</p>
+                    <div className="board-columns">
+                      {board.columns.map((column) => (
+                        <section className="board-column" key={column.status} aria-label={column.status}>
+                          <h4>{column.status}</h4>
+                          <ul>
+                            {column.cards.map((card) => (
+                              <li key={card.id}>
+                                <article tabIndex={0} aria-label={boardCardLabel(card.title, card.status)}>
+                                  <b>{card.title}</b> · {card.status}
+                                </article>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p role="status">{translate(locale, boardStateKey(board ? board.state : "missing-binding"))}</p>
+                )}
+                {board && board.diagnostics.length > 0 ? (
+                  <div>
+                    <h4>{translate(locale, "hub-diagnostics")}</h4>
+                    <ul>
+                      {boardDiagnostics(board).map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </section>
             ) : null}
             {screen === "cockpit" ? (
