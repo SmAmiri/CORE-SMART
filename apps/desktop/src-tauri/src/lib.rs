@@ -5,6 +5,7 @@ mod decision;
 mod m7;
 mod onboard;
 mod review;
+mod search;
 mod wizard;
 mod workspace;
 
@@ -17,6 +18,9 @@ pub fn run() {
             commands::list_recent_workspaces,
             commands::cockpit_view,
             commands::board_view,
+            commands::search_view,
+            commands::search_rebuild,
+            commands::search_open,
             commands::folder_board_view,
             commands::session_view,
             commands::decision_memory_view,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BoardView } from "./generated/BoardView";
 import type { CockpitView } from "./generated/CockpitView";
 import type { AppInfo } from "./generated/AppInfo";
@@ -41,6 +41,10 @@ import { auditKindKey, reviewQueue, statusKey } from "./review";
 import { DEFAULT_LOCALE, textDirection, translate, type Locale } from "./i18n";
 import { getAppInfo } from "./ipc";
 import { listRecentWorkspaces, openWorkspace, pickDirectory } from "./workspace";
+import { searchOpen, searchRebuild, searchView } from "./search";
+import { SearchPanel } from "./SearchPanel";
+import type { SearchView } from "./generated/SearchView";
+import type { SearchHitView } from "./generated/SearchHitView";
 
 export function App() {
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
@@ -65,7 +69,7 @@ export function App() {
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking">("hub");
+  const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("hub");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [folderBoard, setFolderBoard] = useState<BoardView | null>(null);
@@ -83,6 +87,14 @@ export function App() {
   const [distinct, setDistinct] = useState<StatusPreview | null>(null);
   const [onboardView, setOnboardView] = useState<BoardView | null>(null);
   const [onboardViewError, setOnboardViewError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchData, setSearchData] = useState<SearchView | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const [searchMessage, setSearchMessage] = useState("");
+  const [searchActive, setSearchActive] = useState(-1);
+  const [searchFile, setSearchFile] = useState<{ relative: string; text: string; line: number } | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -99,6 +111,18 @@ export function App() {
     return () => {
       mounted = false;
     };
+  }, []);
+
+  useEffect(() => {
+    function onShortcut(event: KeyboardEvent): void {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setScreen("search");
+        searchInput.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", onShortcut);
+    return () => document.removeEventListener("keydown", onShortcut);
   }, []);
 
   useEffect(() => {
@@ -321,6 +345,64 @@ export function App() {
     }
   }
 
+  async function handleSearch(): Promise<void> {
+    if (!rootPath || !searchQuery.trim()) return;
+    setSearchLoading(true);
+    setSearchError(false);
+    setSearchMessage("");
+    try {
+      setSearchData(await searchView(rootPath, searchQuery.trim()));
+      setSearchActive(-1);
+    } catch {
+      setSearchError(true);
+      setSearchData(null);
+    } finally {
+      setSearchLoading(false);
+    }
+  }
+
+  async function handleSearchScreen(): Promise<void> {
+    if (!rootPath) return;
+    setScreen("search");
+    setSearchFile(null);
+    setSearchError(false);
+    setSearchData(null);
+    try {
+      setSearchData(await searchView(rootPath, searchQuery.trim()));
+    } catch {
+      setSearchError(true);
+    }
+  }
+
+  async function handleSearchRebuild(): Promise<void> {
+    if (!rootPath) return;
+    setSearchLoading(true);
+    setSearchMessage("");
+    try {
+      setSearchMessage(await searchRebuild(rootPath));
+      await handleSearch();
+    } catch {
+      setSearchError(true);
+    } finally {
+      setSearchLoading(false);
+    }
+  }
+
+  async function handleOpenHit(hit: SearchHitView): Promise<void> {
+    if (!rootPath) return;
+    try {
+      const text = await searchOpen(rootPath, hit.location.relative_path);
+      setSearchFile({ relative: hit.location.relative_path, text, line: hit.location.line });
+    } catch {
+      setSearchMessage(translate(locale, "search-open-error"));
+    }
+  }
+
+  function handleSearchBack(): void {
+    setSearchFile(null);
+    setScreen("hub");
+  }
+
   async function handleAsk(): Promise<void> {
     if (!rootPath || !question.trim()) return;
     setAnswer(null);
@@ -441,6 +523,9 @@ export function App() {
           ) : null}
           <button type="button" onClick={() => void handleOpenWizard()}>
             {translate(locale, "action-new-manifest")}
+          </button>
+          <button type="button" onClick={() => void handleSearchScreen()}>
+            {translate(locale, "action-search")}
           </button>
           <button type="button" onClick={() => void handleOnboard()}>
             {translate(locale, "action-onboard")}
@@ -790,6 +875,43 @@ export function App() {
                     <p>{translate(locale, "thinking-no-apply")}</p>
                   </div>
                 ) : null}
+              </section>
+            ) : null}
+            {screen === "search" ? (
+              <section className="board">
+                {searchFile ? (
+                  <div>
+                    <h4>{searchFile.relative}</h4>
+                    <button type="button" onClick={() => setSearchFile(null)}>
+                      {translate(locale, "search-back-results")}
+                    </button>
+                    <CodeEditor
+                      value={searchFile.text}
+                      dir={textDirection(locale)}
+                      line={searchFile.line}
+                      readOnly
+                      onChange={() => undefined}
+                    />
+                  </div>
+                ) : (
+                  <SearchPanel
+                    locale={locale}
+                    root={rootPath ?? ""}
+                    query={searchQuery}
+                    onQuery={setSearchQuery}
+                    view={searchData}
+                    loading={searchLoading}
+                    error={searchError}
+                    message={searchMessage}
+                    active={searchActive}
+                    onActive={setSearchActive}
+                    onSearch={() => void handleSearch()}
+                    onRebuild={() => void handleSearchRebuild()}
+                    onOpen={(hit) => void handleOpenHit(hit)}
+                    onBack={handleSearchBack}
+                    inputRef={searchInput}
+                  />
+                )}
               </section>
             ) : null}
             {screen === "cockpit" ? (

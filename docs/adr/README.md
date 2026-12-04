@@ -33,3 +33,6 @@ ADR-0020 supersedes only the ordering statement of ADR-0019; all four decisions 
 ADR-0021 was accepted on 2026-12-04; V0.2.2 implementation is authorised.
 
 ADR-0022 was accepted on 2026-12-04; M8.2 local index implementation is authorised.
+
+ADR-0023 was proposed on 2026-12-05 for the full M8 engine, scope and query
+language. It is not accepted; the maintainer decides separately.

@@ -227,6 +227,12 @@ pub enum Error {
 
     #[error("search index error: {0}")]
     Index(String),
+
+    #[error("invalid search query: {0}")]
+    InvalidSearchQuery(String),
+
+    #[error("project folder not found")]
+    ProjectNotFound,
 }
 
 /// Convenience alias used throughout the kernel.

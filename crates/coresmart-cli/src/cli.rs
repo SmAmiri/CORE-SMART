@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 
+use coresmart_core::SearchIndex;
 use coresmart_core::{
     resolve_bindings, Error, FolderEntry, IndexState, Manifest, Origin, APP_NAME,
 };
@@ -62,6 +63,22 @@ pub enum Command {
     Index {
         #[command(subcommand)]
         command: IndexCommand,
+    },
+    /// Search project files locally; no network and no workspace writes.
+    Search {
+        /// Query string, for example: task:open path:docs authentication
+        query: String,
+        /// Project folder to search.
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Emit the same result as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Explicitly build or refresh the local full-text index.
+    SearchBuild {
+        #[arg(default_value = ".")]
+        root: PathBuf,
     },
     /// Create a proposal against the exact bytes of a binding file.
     Propose {
@@ -134,6 +151,81 @@ fn state_name(state: IndexState) -> &'static str {
         IndexState::Ready => "ready",
         IndexState::Stale => "stale",
     }
+}
+
+/// Run one local search and render relative paths only.
+pub fn search_report(
+    root: &Path,
+    data_dir: &Path,
+    query_text: &str,
+    limit: usize,
+    json: bool,
+) -> coresmart_core::Result<String> {
+    if !root.is_dir() {
+        return Err(Error::ProjectNotFound);
+    }
+    let query = coresmart_core::parse_search(query_text)
+        .map_err(|error| Error::InvalidSearchQuery(error.to_string()))?;
+    let index = coresmart_core::LocalSearchIndex::new(root, data_dir);
+    let state = index.status()?.state;
+    let hits = index.search(&query, limit)?;
+    if json {
+        let values: Vec<serde_json::Value> = hits
+            .iter()
+            .map(|hit| {
+                serde_json::json!({
+                    "relative_path": hit.location.relative_path,
+                    "line": hit.location.line,
+                    "line_end": hit.location.line_end,
+                    "section": hit.location.section,
+                    "file_name": hit.file_name,
+                    "title": hit.title,
+                    "snippet": hit.snippet,
+                    "kind": hit.kind,
+                    "task_open": hit.task_open,
+                    "fuzzy": hit.fuzzy,
+                    "score": hit.score,
+                })
+            })
+            .collect();
+        return Ok(serde_json::to_string(&serde_json::json!({
+            "state": state,
+            "hits": values,
+        }))
+        .unwrap_or_else(|_| serde_json::json!({"hits": []}).to_string()));
+    }
+    let fuzzy = hits.iter().filter(|hit| hit.fuzzy).count();
+    let mut out = format!(
+        "search: hits={} state={} fuzzy={}",
+        hits.len(),
+        state,
+        fuzzy
+    );
+    for hit in hits {
+        out.push(char::from(10u8));
+        out.push_str(&format!(
+            "hit: {} line={} section={} kind={} fuzzy={} text={}",
+            hit.location.relative_path,
+            hit.location.line,
+            hit.location.section,
+            hit.kind,
+            hit.fuzzy,
+            hit.snippet
+        ));
+    }
+    Ok(out)
+}
+
+/// Build the disposable full-text index; never writes into the project.
+pub fn search_build_report(root: &Path, data_dir: &Path) -> coresmart_core::Result<String> {
+    if !root.is_dir() {
+        return Err(Error::ProjectNotFound);
+    }
+    let summary = coresmart_core::LocalSearchIndex::new(root, data_dir).rebuild()?;
+    Ok(format!(
+        "index: state={} indexed={} skipped={} errors={}",
+        summary.state, summary.indexed, summary.skipped, summary.errors
+    ))
 }
 
 /// Rebuild the disposable index and return a compact read-only report.
@@ -356,6 +448,12 @@ pub fn run(cli: Cli) -> i32 {
             report(folder_board_report(&root, &dir), |text| text)
         }
         Command::Thinking { root } => report(thinking_report(&root), |text| text),
+        Command::Search { query, root, json } => {
+            report(search_report(&root, &data_dir, &query, 20, json), |text| {
+                text
+            })
+        }
+        Command::SearchBuild { root } => report(search_build_report(&root, &data_dir), |text| text),
         Command::Index { command } => match command {
             IndexCommand::Rebuild { root } => {
                 report(index_rebuild_report(&root, &data_dir), |text| text)

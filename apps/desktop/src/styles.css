@@ -70,3 +70,58 @@ body {
   padding-inline: 0.5rem;
   padding-block: 0.35rem;
 }
+
+.search-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.75rem;
+}
+
+.search-controls input {
+  flex: 1 1 16rem;
+  min-width: 12rem;
+}
+
+.search-status {
+  font-size: 0.9em;
+  opacity: 0.85;
+}
+
+.search-results {
+  list-style: none;
+  padding-inline-start: 0;
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+}
+
+.search-hit {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: start;
+  border-inline-start: 3px solid transparent;
+  padding: 0.5rem 0.75rem;
+}
+
+.search-hit.active,
+.search-hit:focus-visible {
+  border-inline-start-color: currentColor;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.search-hit-path {
+  direction: ltr;
+  text-align: start;
+  unicode-bidi: isolate;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.search-hit-meta,
+.search-hit-snippet {
+  font-size: 0.85em;
+  opacity: 0.85;
+}

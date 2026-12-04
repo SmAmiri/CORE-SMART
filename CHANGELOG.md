@@ -2,6 +2,27 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## M8 (implementation complete, gate pending) - 2026-12-05
+
+### Added
+
+- M8.1 search contract: SearchDocument, SearchQuery, SearchHit, SearchLocation
+  and SearchIndex, with section-scoped Markdown extraction and one-based lines.
+- M8.2 local BM25 index: FTS5 field weights, incremental updates, deletion of
+  removed files, corruption rebuild, status counters and a cancellation flag.
+- M8.3 query language: quoted phrases, path:, section:, task:any|open|done,
+  negation, default AND, explicit OR, bounded fuzzy fallback and clear errors.
+- CLI commands: coresmart search <query> [path] [--json] and coresmart
+  search-build [path], with relative-only output and explicit exit codes.
+- M8.4 read-only desktop search view with loading, empty, no-result, result
+  and error states, keyboard navigation, visible focus and RTL-safe paths.
+- docs/SEARCH.md and scripts/acceptance-m8.sh for offline end-to-end evidence.
+- ADR-0023 (Proposed) records the engine, scope and query-language decisions.
+
+### Notes
+
+- No push, tag, release or gate edit. The M8 gate belongs to the maintainer.
+
 ## M8 (in progress) - 2026-12-05
 
 ### Added

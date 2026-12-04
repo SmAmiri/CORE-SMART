@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use coresmart_core::{build_folder_board, Manifest};
+use coresmart_core::{LocalSearchIndex, SearchIndex};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -10,6 +11,7 @@ use crate::decision::{self, DecisionTarget, ProposalView};
 use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{self, OnboardReport, StatusPreview, TableSelection};
 use crate::review::{self, ReviewQueue};
+use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
 use crate::workspace::{self, HubView, RecentWorkspace};
 
@@ -74,6 +76,44 @@ pub fn cockpit_view(path: String) -> std::result::Result<CockpitView, String> {
 #[tauri::command]
 pub fn board_view(path: String) -> std::result::Result<BoardView, String> {
     board::view(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Read-only local search over the disposable index.
+#[tauri::command]
+pub fn search_view(path: String, query: String) -> std::result::Result<SearchView, String> {
+    search::view(&PathBuf::from(path), &query).map_err(|error| error.to_string())
+}
+
+/// Explicitly rebuild the disposable index in application data.
+#[tauri::command]
+pub fn search_rebuild(path: String) -> std::result::Result<String, String> {
+    let root = PathBuf::from(path);
+    let index = LocalSearchIndex::new(&root, &crate::workspace::data_dir());
+    let summary = index.rebuild().map_err(|error| error.to_string())?;
+    Ok(format!(
+        "state={} indexed={} skipped={} errors={}",
+        summary.state, summary.indexed, summary.skipped, summary.errors
+    ))
+}
+
+/// Read one hit target from inside the project; only relative paths accepted.
+#[tauri::command]
+pub fn search_open(path: String, relative: String) -> std::result::Result<String, String> {
+    let root = PathBuf::from(path);
+    if relative.is_empty()
+        || relative.starts_with('/')
+        || relative.contains('\\')
+        || relative
+            .split('/')
+            .any(|part| part == ".." || part.is_empty())
+    {
+        return Err("unsafe relative path".to_string());
+    }
+    let target = root.join(&relative);
+    if !target.is_file() {
+        return Err("result file not found".to_string());
+    }
+    std::fs::read_to_string(&target).map_err(|_| "result file unreadable".to_string())
 }
 
 /// Read-only board over a folder binding with a pack-declared view.

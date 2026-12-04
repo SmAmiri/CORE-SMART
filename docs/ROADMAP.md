@@ -129,10 +129,25 @@ Status 2026-12-04 (M8.1): **complete** - ADR-0022 accepted by the maintainer
 with all nine decisions. M8.2 builds the disposable, binding-driven FTS5 index
 in CORE-SMART data; no workspace file is written.
 
-Status 2026-12-05 (M8.2): **complete** - binding-scoped line-level FTS5 index in
-the application data directory, explicit rebuild, read-only status and search,
-stable missing-index and index-stale codes, CLI commands and synthetic-fixture
-acceptance. Next card: M8.3 read-only desktop search UI.
+Status 2026-12-05 (ADR-0023): **proposed** - engine choice, wider safe scope,
+query grammar and fuzzy policy await the maintainer; no gate field is changed.
+
+Status 2026-12-05 (M8.1): **complete** - search contract, query parser and
+Markdown extractor with section documents, one-based lines, tasks and
+deterministic en/fa tokenisation.
+
+Status 2026-12-05 (M8.2): **complete** - disposable FTS5 index with BM25 field
+weights, incremental update, deletion, corruption rebuild, status counters,
+cancellation flag and safe workspace discovery.
+
+Status 2026-12-05 (M8.3): **complete** - query grammar with path:, section:,
+task:any|open|done, negation, default AND, explicit OR, bounded fuzzy fallback,
+CLI search and search-build commands with clear exit codes.
+
+Status 2026-12-05 (M8.4): **complete** - read-only desktop search view with
+all states, keyboard navigation, visible focus, RTL-safe paths, line-focused
+result opening, docs and scripts/acceptance-m8.sh. The M8 gate remains
+maintainer-only.
 
 Still unscheduled after v0.2: more method packs (OKR, RICE/ICE, pre-mortem,
 systems maps, spec-driven), WebAssembly code extensions, MCP client for the
