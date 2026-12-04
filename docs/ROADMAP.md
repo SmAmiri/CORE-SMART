@@ -105,6 +105,9 @@ The remaining v0.2 ideas are carried into M8. M7.2-M7.5 are complete, so M7 is
 done and the next milestone is M8 - local search and indexing (ADR-0019,
 decision 11). V0.2.3-V0.2.6 rows below are historical and superseded.
 
+Status 2026-12-04 (ADR-0022): **accepted** - binding-driven scope, SQLite FTS5
+and explicit rebuild only. M8.1 is complete; M8.2 local index is the next card.
+
 | Card | Scope | Depends on |
 |---|---|---|
 | V0.2.1 | Read-only task board vertical slice over one table binding with a status column. Detailed scope: [V02-CARD-1.md](V02-CARD-1.md). | M7.1 cockpit |
@@ -115,12 +118,21 @@ decision 11). V0.2.3-V0.2.6 rows below are historical and superseded.
 | V0.2.5 | Superseded: timeline view remains unscheduled. | Historical |
 | V0.2.6 | Superseded: gate evidence moves to M8.4. | Historical |
 
-## M8 - Local search and indexing (next)
+## M8 - Local search and indexing (in progress)
 
 Goal: find information across a workspace without making the index a source
 of truth. Based on ADR-0019 decision 11, cards are M8.1 search scope and
 disposable-index ADR, M8.2 local index, M8.3 read-only search UI, and M8.4
 acceptance and gate evidence. No work starts before its card is approved.
+
+Status 2026-12-04 (M8.1): **complete** - ADR-0022 accepted by the maintainer
+with all nine decisions. M8.2 builds the disposable, binding-driven FTS5 index
+in CORE-SMART data; no workspace file is written.
+
+Status 2026-12-05 (M8.2): **complete** - binding-scoped line-level FTS5 index in
+the application data directory, explicit rebuild, read-only status and search,
+stable missing-index and index-stale codes, CLI commands and synthetic-fixture
+acceptance. Next card: M8.3 read-only desktop search UI.
 
 Still unscheduled after v0.2: more method packs (OKR, RICE/ICE, pre-mortem,
 systems maps, spec-driven), WebAssembly code extensions, MCP client for the

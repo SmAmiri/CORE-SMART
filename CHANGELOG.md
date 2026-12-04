@@ -2,6 +2,29 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## M8 (in progress) - 2026-12-05
+
+### Added
+
+- ADR-0022: binding-driven search scope, SQLite FTS5 and explicit rebuild,
+  accepted by the maintainer with all nine decisions on 2026-12-04.
+- M8.2 disposable search index: one hashed FTS5 database per workspace in the
+  application data directory, one row per text line with relative path and line
+  number, and fingerprints that expose missing-index and index-stale.
+- CLI commands index rebuild, index status and index search with compact
+  read-only reports, plus a synthetic-workspace acceptance script.
+- Card document M8-CARD-2. The desktop search UI belongs to M8.3.
+
+### Fixed
+
+- Unbound workspace files are never indexed, and user query operators are
+  escaped into literal FTS5 terms.
+
+### Notes
+
+- No push, tag, release or gate-field edit was made. The M8 gate belongs to the
+  maintainer and is decided after M8.4.
+
 ## v0.2.2 - 2026-12-04
 
 ### Added
