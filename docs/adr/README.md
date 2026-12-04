@@ -18,12 +18,15 @@
 | [0014](0014-m2-write-path-decisions.md) | M2 write path: proposals, ULID, hash checks, atomic writes, audit, CLI | Accepted |
 | [0015](0015-m3-method-pack-decisions.md) | M3 method packs (supersedes ADR-0013 wizard timing only) | Accepted |
 | [0016](0016-m4-desktop-shell-decisions.md) | M4 desktop shell: scope, order, privacy, UX, acceptance | Accepted |
-| [0017](0017-m5-ai-hub-decisions.md) | M5 AI hub: provider, keychain, skills, MCP, acceptance | Proposed |
-| [0018](0018-m6-release-and-privacy-decisions.md) | M6 release: identity rewrite, packaging, gates | Proposed |
-| [0019](0019-m7-strategic-cockpit-and-companion-decisions.md) | M7 cockpit, guided sessions, decision memory, companion, trial | Proposed |
-| [0020](0020-project-advancement-system-and-v02-ordering.md) | Project Advancement System direction; v0.2 before M7 | Proposed |
+| [0017](0017-m5-ai-hub-decisions.md) | M5 AI hub: provider, keychain, skills, MCP, acceptance | Accepted |
+| [0018](0018-m6-release-and-privacy-decisions.md) | M6 release: identity rewrite, packaging, gates | Accepted |
+| [0019](0019-m7-strategic-cockpit-and-companion-decisions.md) | M7 cockpit, guided sessions, decision memory, companion, trial | Accepted |
+| [0020](0020-project-advancement-system-and-v02-ordering.md) | Project Advancement System direction; v0.2 before M7 | Accepted |
+| [0021](0021-folder-backed-status-and-board-columns.md) | Folder-backed status and pack-declared board columns | Proposed |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
 
 ADR-0020 supersedes only the ordering statement of ADR-0019; all four decisions above are accepted.
+
+ADR-0021 is proposed and awaits the maintainer decision before V0.2.2 starts.

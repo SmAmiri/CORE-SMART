@@ -97,7 +97,7 @@ remains blocked until a new ADR is accepted.
 |---|---|---|
 | V0.2.1 | Read-only task board vertical slice over one table binding with a status column. Detailed scope: [V02-CARD-1.md](V02-CARD-1.md). | M7.1 cockpit |
 | Onboarding | Read-only table discovery, stable diagnostics and a human-chosen temporary board. No number; see [V02-CARD-ONBOARDING.md](V02-CARD-ONBOARDING.md). | V0.2.1 |
-| V0.2.2 | Folder-backed task status and pack-declared board columns; blocked until a new ADR is proposed and accepted. | V0.2.1, maintainer decision |
+| V0.2.2 | Folder-backed task status and pack-declared board columns; detailed scope: [V02-CARD-2.md](V02-CARD-2.md). Blocked until [ADR-0021](adr/0021-folder-backed-status-and-board-columns.md) is accepted. | V0.2.1, maintainer decision |
 | V0.2.3 | Search scope decision: draft one proposed ADR for a disposable index; no code. | V0.2.1 |
 | V0.2.4 | Read-only search over in-memory projection data; no persistence. | V0.2.3 accepted |
 | V0.2.5 | Read-only timeline / progress-history projection. | V0.2.1 |
