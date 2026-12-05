@@ -53,7 +53,7 @@ a local clone; no local path is recorded here.
 | Gates M4 / M5 / M6 | Accepted by the maintainer (2026-12-04); fields filled |
 | v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
 | Identity | Published history uses the SmAmiri noreply identity (ADR-0018, Accepted) |
-| M7 | ADR-0019 Accepted; ordering superseded by ADR-0020; M7.1 complete, M7.2–M7.5 follow v0.2 |
+| M7 | ADR-0019 Accepted; ordering superseded by ADR-0020; M7.1–M7.5 complete; V0.2 numbering stopped and remaining ideas moved to M8 |
 | Verification | Five standard checks green; 184 Rust tests and 29 UI tests green at 4df4e41 |
 
 Only the maintainer may accept a gate or move an ADR to Accepted. AI must
@@ -259,7 +259,7 @@ apps/desktop/src-tauri/src/cockpit.rs and apps/desktop/src/cockpit.test.ts.
 DoD for the milestone: five checks, an acceptance script, a real demo and a
 clean build; the gate decision belongs to the maintainer.
 The maintainer ordered v0.2 before M7.2–M7.5 on 2026-12-04 (ADR-0020,
-Accepted); M7.2–M7.5 are not started.
+Accepted); the V0.2 numbering was then stopped and M7.2–M7.5 were completed.
 
 Status 2026-12-04 (M7 complete): M7.2 guided sessions, M7.3 decision memory,
 M7.4 in-interface companion and M7.5 acceptance evidence are implemented.

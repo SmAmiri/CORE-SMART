@@ -1,8 +1,8 @@
 # M5 gate evidence
 
-Status 2026-12-03: **implementation complete; gate awaits the maintainer**.
+Status 2026-12-05: **implementation complete; gate passed by the maintainer on 2026-12-04**.
 All fixtures are synthetic; no project content or personal data is included.
-Decisions: [ADR-0017](adr/0017-m5-ai-hub-decisions.md) (Proposed).
+Decisions: [ADR-0017](adr/0017-m5-ai-hub-decisions.md) (Accepted).
 
 ## Automated evidence
 

@@ -23,7 +23,8 @@
 | [0019](0019-m7-strategic-cockpit-and-companion-decisions.md) | M7 cockpit, guided sessions, decision memory, companion, trial | Accepted |
 | [0020](0020-project-advancement-system-and-v02-ordering.md) | Project Advancement System direction; v0.2 before M7 | Accepted |
 | [0021](0021-folder-backed-status-and-board-columns.md) | Folder-backed status and pack-declared board columns | Accepted |
-| [0022](0022-m8-local-search-scope-and-disposable-index.md) | M8 search scope: binding-driven SQLite FTS5 disposable index | Accepted |
+| [0022](0022-m8-local-search-scope-and-disposable-index.md) | M8 search scope: binding-driven SQLite FTS5 disposable index (scope superseded) | Accepted |
+| [0024](0024-m8-search-scope-whole-project-with-exclusions.md) | M8 whole-project search scope with exclusions | Accepted |
 | [0023](0023-m8-full-text-search-engine-and-language.md) | M8 full-text engine, scope and query language | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are

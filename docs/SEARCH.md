@@ -1,6 +1,7 @@
 # Local search and indexing (M8)
 
-CORE-SMART search is local, offline and disposable. It never writes into the
+CORE-SMART search is local, offline and disposable. Its scope is the whole
+project folder with exclusions (ADR-0024). It never writes into the
 opened project, never calls a cloud service, model or embedding API, and
 never sends file content or queries anywhere (ADR-0023, Proposed).
 

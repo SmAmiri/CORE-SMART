@@ -1,10 +1,10 @@
 # M6 gate evidence
 
-Status 2026-12-03: **implementation complete; gate awaits the maintainer**.
+Status 2026-12-05: **implementation complete; gate passed by the maintainer on 2026-12-04**.
 All fixtures are synthetic; no project content or personal data is included.
-The release was executed on explicit maintainer instruction; the gate field
-below is still pending because no maintainer sign-off is recorded.
-Decisions: [ADR-0018](adr/0018-m6-release-and-privacy-decisions.md) (Proposed)
+The release was executed on explicit maintainer instruction; the gate was
+accepted by the maintainer on 2026-12-04.
+Decisions: [ADR-0018](adr/0018-m6-release-and-privacy-decisions.md) (Accepted)
 and [ADR-0011](adr/0011-release-policy.md) (Accepted).
 
 ## Automated evidence

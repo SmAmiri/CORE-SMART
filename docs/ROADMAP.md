@@ -153,7 +153,11 @@ Still unscheduled after v0.2: more method packs (OKR, RICE/ICE, pre-mortem,
 systems maps, spec-driven), WebAssembly code extensions, MCP client for the
 built-in assistant, ACP, and Windows/macOS builds.
 
-Next: awaiting the maintainer decision after the no-manifest folder review.
+Status 2026-12-05 (M8.5): **complete** - first search engine removed, ADR-0024 accepted,
+scope confirmed as whole project folder with exclusions, and zero-result messages
+enriched in CLI and desktop.
+
+کارت بعدی: M9، اولین حلقه نوشتن با proposal (دستور نگه دارنده در راه است).
 
 A folder-backed board and a persistent index now have their own accepted
 ADRs: ADR-0021 and ADR-0022, with ADR-0023 completing the full-text search

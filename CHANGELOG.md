@@ -2,6 +2,24 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## M8.5 - 2026-12-05
+
+### Changed
+
+- ADR-0024 accepted by explicit maintainer decision: the search scope is the
+  whole project folder with exclusions; ADR-0022 decision 2 is superseded.
+- The first search engine was removed: its module, tests, CLI subcommands,
+  acceptance script and search-index.sqlite3 file name. One engine remains:
+  search and search-build with fulltext-index.sqlite3.
+- A zero-result CLI line now reports state and indexed file count; the
+  desktop no-results message reports both in en and fa with rebuild guidance.
+
+### Notes
+
+- An old search-index.sqlite3 in a user data directory is unused; deleting it
+  by hand is safe and requires no code change.
+
+
 ## Decision closure - 2026-12-05
 
 ### Changed
@@ -41,13 +59,13 @@ All notable changes to CORE-SMART are recorded here.
 - M8.2 disposable search index: one hashed FTS5 database per workspace in the
   application data directory, one row per text line with relative path and line
   number, and fingerprints that expose missing-index and index-stale.
-- CLI commands index rebuild, index status and index search with compact
-  read-only reports, plus a synthetic-workspace acceptance script.
+- CLI commands search and search-build with compact read-only reports, plus a
+  synthetic-workspace acceptance script.
 - Card document M8-CARD-2. The desktop search UI belongs to M8.3.
 
 ### Fixed
 
-- Unbound workspace files are never indexed, and user query operators are
+- Files outside the safe discovery scope are never indexed, and user query operators are
   escaped into literal FTS5 terms.
 
 ### Notes

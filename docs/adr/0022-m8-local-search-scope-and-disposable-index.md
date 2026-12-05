@@ -6,6 +6,7 @@
 - Maintainer decision 2026-12-04: decisions 1 to 9 accepted. The scope is
   binding-driven, the engine is SQLite FTS5, and rebuild is explicit only.
   M8.2 local index implementation is authorised.
+- Scope decision superseded by ADR-0024 (2026-12-05). Other decisions remain in force.
 
 ## Context
 
