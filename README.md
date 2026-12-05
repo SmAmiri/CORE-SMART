@@ -101,8 +101,8 @@ development packages (CI installs `libwebkit2gtk-4.1-dev` and
 
 Artifacts are build outputs and are not committed. The tag, public flip and
 release artifacts for v0.1.0 are recorded in
-[docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md); the M4/M5/M6 gate decision
-fields remain pending.
+[docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md); the M4/M5/M6 gates were
+accepted by the maintainer on 2026-12-04.
 
 ## Screenshots
 

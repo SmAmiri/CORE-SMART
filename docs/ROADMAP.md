@@ -118,7 +118,7 @@ and explicit rebuild only. M8.1 is complete; M8.2 local index is the next card.
 | V0.2.5 | Superseded: timeline view remains unscheduled. | Historical |
 | V0.2.6 | Superseded: gate evidence moves to M8.4. | Historical |
 
-## M8 - Local search and indexing (in progress)
+## M8 - Local search and indexing (implementation complete, gate pending)
 
 Goal: find information across a workspace without making the index a source
 of truth. Based on ADR-0019 decision 11, cards are M8.1 search scope and
@@ -129,8 +129,7 @@ Status 2026-12-04 (M8.1): **complete** - ADR-0022 accepted by the maintainer
 with all nine decisions. M8.2 builds the disposable, binding-driven FTS5 index
 in CORE-SMART data; no workspace file is written.
 
-Status 2026-12-05 (ADR-0023): **proposed** - engine choice, wider safe scope,
-query grammar and fuzzy policy await the maintainer; no gate field is changed.
+Status 2026-12-05 (ADR-0023): **accepted** - the maintainer accepted all ten decisions; SQLite FTS5 with bm25() is the local engine and ADR-0022 decision 2 is superseded.
 
 Status 2026-12-05 (M8.1): **complete** - search contract, query parser and
 Markdown extractor with section documents, one-based lines, tasks and
@@ -146,11 +145,16 @@ CLI search and search-build commands with clear exit codes.
 
 Status 2026-12-05 (M8.4): **complete** - read-only desktop search view with
 all states, keyboard navigation, visible focus, RTL-safe paths, line-focused
-result opening, docs and scripts/acceptance-m8.sh. The M8 gate remains
-maintainer-only.
+result opening, docs and scripts/acceptance-m8.sh. M7 and M8.1 through M8.4
+are implemented; the V0.2.x series was stopped and its remaining cards moved
+into M8. The M8 gate remains maintainer-only.
 
 Still unscheduled after v0.2: more method packs (OKR, RICE/ICE, pre-mortem,
 systems maps, spec-driven), WebAssembly code extensions, MCP client for the
-built-in assistant, ACP, and Windows/macOS builds. A folder-backed board or a
-persistent index needs its own ADR before implementation; no such ADR is
-drafted in this baseline session.
+built-in assistant, ACP, and Windows/macOS builds.
+
+Next: awaiting the maintainer decision after the no-manifest folder review.
+
+A folder-backed board and a persistent index now have their own accepted
+ADRs: ADR-0021 and ADR-0022, with ADR-0023 completing the full-text search
+contract. Search is a local SQLite FTS5 projection, not a memory-only idea.

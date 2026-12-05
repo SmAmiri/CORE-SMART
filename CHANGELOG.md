@@ -2,6 +2,15 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## Decision closure - 2026-12-05
+
+### Changed
+
+- ADR-0023 accepted by the maintainer on 2026-12-05: SQLite FTS5 with bm25()
+  remains the local engine and ADR-0022 decision 2 is superseded by safe
+  workspace-wide discovery. No product code, test, dependency or gate field
+  changed in this card.
+
 ## M8 (implementation complete, gate pending) - 2026-12-05
 
 ### Added

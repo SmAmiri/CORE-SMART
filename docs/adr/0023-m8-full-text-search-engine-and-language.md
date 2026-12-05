@@ -1,8 +1,9 @@
 # ADR-0023: M8 full-text search engine, scope and query language
 
-- Status: Proposed (2026-12-05) - awaiting maintainer decision
+- Status: Accepted (2026-12-05, maintainer)
 - Date: 2026-12-05
 - Basis: ADR-0005, ADR-0006, ADR-0010, ADR-0019 decision 11, ADR-0020 decision 5, ADR-0022
+- Maintainer decision 2026-12-05: decisions 1 to 10 accepted by SmAmiri; ADR-0022 decision 2 is superseded by the safe workspace-wide scope; SQLite FTS5 is retained as the local BM25 engine.
 
 ## Context
 
@@ -90,14 +91,9 @@ make failures visible instead of leaving a silently outdated index.
 - **Parentheses (deferred):** no unambiguous grammar in the chosen engine
   without a larger parser; a clear error is safer than a silent misread.
 
-## Maintainer decision required
+## Maintainer decision
 
-- Accept or reject decisions 1 to 10; a rejection needs a replacement ADR
-  before the affected behaviour is changed.
-- Confirm superseding ADR-0022 decision 2 (recommended) or retain binding-only
-  scope and narrow the CLI and UI accordingly.
-- Confirm FTS5 as the local BM25 engine (recommended) or require Tantivy and
-  accept its dependency and packaging impact.
-
-This ADR remains Proposed until the maintainer decides. No gate field is
-changed by this document.
+On 2026-12-05 the maintainer accepted decisions 1 to 10 explicitly. The
+binding-driven scope of ADR-0022 decision 2 is superseded by the safe
+workspace-wide discovery of decision 2 here; SQLite FTS5 with bm25() is the
+chosen local engine instead of Tantivy. No gate field was changed by AI.

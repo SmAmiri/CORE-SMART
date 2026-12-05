@@ -80,8 +80,8 @@ intentionally not recorded here (see [M6 privacy review](M6-PRIVACY-REVIEW.md)).
 | *governance* | **M0 gate passed:** ADRs 0001–0010 accepted by the maintainer (2026-12-02); ADRs 0011–0013 record release policy, development governance and v0.1 product decisions from the decision form; ADR-0014 records the 13 M2 write-path decisions |
 | *latest* | M1 implementation complete (34 tests green); gate awaits maintainer review of the evidence |
 | *M2* | M2.1–M2.4 complete (8 + 11 + 8 + 11 new tests); milestone awaits maintainer review |
-| *M3 / M4* | M3 complete (98 tests green overall); M4.1–M4.6 complete per ADR-0016, including RTL/a11y polish and the acceptance script; all milestone gates await maintainer review |
-| *M5* | ADR-0017 proposed from the 2026-12-03 decision form; M5.1–M5.5 complete (10 + 8 + 9 + 7 tests, 160 tests overall); M5 acceptance evidence added; gate awaits maintainer |
+| *M3 / M4* | M3 complete (98 tests green overall); M4.1–M4.6 complete per ADR-0016, including RTL/a11y polish and the acceptance script; the M4/M5/M6 gates were accepted by the maintainer on 2026-12-04 |
+| *M5* | ADR-0017 accepted on 2026-12-04; M5.1–M5.5 complete (10 + 8 + 9 + 7 tests, 160 tests overall); M5 acceptance evidence added; M5 gate accepted 2026-12-04 |
 | *M6* | M6.1 docs pass and full-history privacy review complete; at that time publication was blocked by personal author email in all 30 commits — remediated before the v0.1.0 release |
 
 All verification commands are green on the latest commit (test counts are in
@@ -187,7 +187,7 @@ Provider trait (OpenAI-compatible first), OS keychain secrets, Agent Skills
 (read-only by default; write tools only create proposals).
 DoD: an external agent reads the project through MCP; an AI write lands only
 in the review queue; secrets never touch config files.
-Decisions: [ADR-0017](adr/0017-m5-ai-hub-decisions.md) (Proposed). Card order:
+Decisions: [ADR-0017](adr/0017-m5-ai-hub-decisions.md) (Accepted). Card order:
 provider/keychain (M5.1), skills (M5.2), read-only MCP (M5.3), MCP proposals
 (M5.4), acceptance (M5.5). M5.1 adds secret-free settings, the OS keychain
 store and the OpenAI-compatible provider with an injected HTTP seam; its ten
@@ -215,8 +215,8 @@ README with screenshots, docs pass, privacy review of full history, tags
 `v0.1.0`, then private → public repo flip. DoD: clean-machine build from the
 public repo; `git log` contains no personal data.
 Completed on explicit maintainer instruction; see
-[M6-ACCEPTANCE.md](M6-ACCEPTANCE.md). The M6 gate decision field is still
-pending and belongs to the maintainer. README screenshots remain open.
+[M6-ACCEPTANCE.md](M6-ACCEPTANCE.md). The M6 gate decision was accepted by the maintainer on
+2026-12-04. README screenshots remain open.
 
 ## 6. Verification commands
 
