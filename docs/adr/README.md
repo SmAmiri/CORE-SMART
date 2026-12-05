@@ -23,14 +23,16 @@
 | [0019](0019-m7-strategic-cockpit-and-companion-decisions.md) | M7 cockpit, guided sessions, decision memory, companion, trial | Accepted |
 | [0020](0020-project-advancement-system-and-v02-ordering.md) | Project Advancement System direction; v0.2 before M7 | Accepted |
 | [0021](0021-folder-backed-status-and-board-columns.md) | Folder-backed status and pack-declared board columns | Accepted |
-| [0022](0022-m8-local-search-scope-and-disposable-index.md) | M8 search scope: binding-driven SQLite FTS5 disposable index (scope superseded) | Accepted |
-| [0024](0024-m8-search-scope-whole-project-with-exclusions.md) | M8 whole-project search scope with exclusions | Accepted |
-| [0023](0023-m8-full-text-search-engine-and-language.md) | M8 full-text engine, scope and query language | Accepted |
+| [0022](0022-m8-local-search-scope-and-disposable-index.md) | M8 search scope: binding-driven SQLite FTS5 disposable index (decision 2 superseded) | Accepted |
+| [0023](0023-m8-full-text-search-engine-and-language.md) | M8 full-text engine, query language and workspace discovery (decision 2 supersedes ADR-0022 decision 2) | Accepted |
+| [0024](0024-m8-search-scope-whole-project-with-exclusions.md) | M8 whole-project search scope with exclusions; first engine removed | Accepted |
+| [0025](0025-m9-task-status-change-through-reviewable-proposals.md) | M9 task status change through reviewable proposals | Proposed |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
 
-ADR-0020 supersedes only the ordering statement of ADR-0019; all four decisions above are accepted.
+ADR-0019 has twelve decisions; ADR-0020 supersedes only its ordering statement.
+All other ADR-0019 decisions remain in force.
 
 ADR-0021 was accepted on 2026-12-04; V0.2.2 implementation is authorised.
 

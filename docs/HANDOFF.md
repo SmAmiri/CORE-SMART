@@ -39,22 +39,27 @@ GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
 8. **Decisions are ADRs** (ADR-0001). Foundational choice → new ADR in
    `docs/adr/`. Accepted ADRs are immutable; supersede them.
 
-## 3. Current state (verified 2026-12-04)
+## 3. Current state (verified 2026-12-05)
 
-Repository: SmAmiri/CORE-SMART (public), branch main, remote origin. The
-public tag v0.1.0 points at df2edd5. At verification time local main also
-contained 890338a (M7.1 cockpit), one commit ahead of origin/main. Work from
-a local clone; no local path is recorded here.
+Repository: public CORE-SMART, branch main, remote origin. HEAD and origin/main
+are both 51bcdc1; ahead/behind is 0/0 and the working tree is clean at the
+verification point. Work from a local clone; no local path is recorded here.
+The public tag v0.1.0 remains at the release commit; no new tag or release was
+created.
 
 | Area | Verified current state |
 |---|---|
 | M0 | Gate accepted by the maintainer (2026-12-02) |
-| M1–M6 | Implementation and automated evidence complete |
+| M1-M6 | Implementation and automated evidence complete |
 | Gates M4 / M5 / M6 | Accepted by the maintainer (2026-12-04); fields filled |
+| M7 | ADR-0019 Accepted; ordering superseded by ADR-0020; M7.1-M7.5 complete |
+| V0.2.x | V0.2.1 and V0.2.2 complete; numbering stopped, remaining ideas moved to M8 |
+| M8 | ADR-0022, ADR-0023 and ADR-0024 Accepted; M8.1-M8.5 complete; search is read-only |
+| Gate M8 | Implementation and evidence complete, pending the maintainer; see [M8-ACCEPTANCE.md](M8-ACCEPTANCE.md) |
+| M9 | ADR-0025 Proposed (M9.1 design only); no product code, tests or dependencies changed |
 | v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
-| Identity | Published history uses the SmAmiri noreply identity (ADR-0018, Accepted) |
-| M7 | ADR-0019 Accepted; ordering superseded by ADR-0020; M7.1–M7.5 complete; V0.2 numbering stopped and remaining ideas moved to M8 |
-| Verification | Five standard checks green; 184 Rust tests and 29 UI tests green at 4df4e41 |
+| Identity | Published history uses the noreply identity (ADR-0018, Accepted) |
+| Verification | 242 Rust tests and 50 desktop tests green at 51bcdc1; five standard checks and acceptance-m8.sh exit 0 |
 
 Only the maintainer may accept a gate or move an ADR to Accepted. AI must
 never make the repository public, publish releases, force-push or fill a

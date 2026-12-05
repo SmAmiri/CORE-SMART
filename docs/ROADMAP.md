@@ -126,10 +126,13 @@ disposable-index ADR, M8.2 local index, M8.3 read-only search UI, and M8.4
 acceptance and gate evidence. No work starts before its card is approved.
 
 Status 2026-12-04 (M8.1): **complete** - ADR-0022 accepted by the maintainer
-with all nine decisions. M8.2 builds the disposable, binding-driven FTS5 index
-in CORE-SMART data; no workspace file is written.
+with all nine decisions. M8.2 builds the disposable FTS5 index in CORE-SMART
+data; no workspace file is written.
 
-Status 2026-12-05 (ADR-0023): **accepted** - the maintainer accepted all ten decisions; SQLite FTS5 with bm25() is the local engine and ADR-0022 decision 2 is superseded.
+Status 2026-12-05 (ADR-0023): **accepted** - the maintainer accepted all ten
+decisions; SQLite FTS5 with bm25() is the local engine. ADR-0023 decision 2
+supersedes ADR-0022 decision 2 (binding-driven scope); ADR-0024 decision 1
+later states the final whole-project scope.
 
 Status 2026-12-05 (M8.1): **complete** - search contract, query parser and
 Markdown extractor with section documents, one-based lines, tasks and
@@ -157,8 +160,13 @@ Status 2026-12-05 (M8.5): **complete** - first search engine removed, ADR-0024 a
 scope confirmed as whole project folder with exclusions, and zero-result messages
 enriched in CLI and desktop.
 
-کارت بعدی: M9، اولین حلقه نوشتن با proposal (دستور نگه دارنده در راه است).
+Next card: M9, the first write loop through proposals (awaiting an explicit
+maintainer instruction).
 
-A folder-backed board and a persistent index now have their own accepted
-ADRs: ADR-0021 and ADR-0022, with ADR-0023 completing the full-text search
-contract. Search is a local SQLite FTS5 projection, not a memory-only idea.
+Status 2026-12-05 (M9.1): **design only** - ADR-0025 is Proposed and the M8 gate
+evidence is recorded in M8-ACCEPTANCE.md; no product code, test, dependency or
+gate field changed.
+
+A folder-backed board and a local search index now have their own accepted
+ADRs: ADR-0021, ADR-0022, ADR-0023 and ADR-0024; ADR-0024 holds the current
+search scope. Search is a local SQLite FTS5 projection, not a memory-only idea.
