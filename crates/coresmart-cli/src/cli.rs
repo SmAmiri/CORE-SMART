@@ -87,6 +87,23 @@ pub enum Command {
         #[arg(long, default_value = "ai")]
         origin: String,
     },
+    /// Propose a status-cell change on one existing table row (M9.2).
+    ProposeStatus {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Writable table binding id.
+        #[arg(long)]
+        binding: String,
+        /// One-based data row offset in the bound table.
+        #[arg(long)]
+        row: usize,
+        /// New status value written into the cell.
+        #[arg(long)]
+        value: String,
+        /// Author of the proposal: `human` or `ai`.
+        #[arg(long, default_value = "human")]
+        origin: String,
+    },
     /// Apply an approved proposal by id.
     Apply {
         id: String,
@@ -211,6 +228,28 @@ fn report<T>(result: coresmart_core::Result<T>, render: impl FnOnce(T) -> String
         Err(err) => {
             eprintln!("{APP_NAME}: error: {err}");
             1
+        }
+    }
+}
+
+/// Write-path report with distinct exit codes for the two M9.2 refusals.
+///
+/// `3` is a stale base hash and `4` is an ambiguous row; other failures keep
+/// the existing `1`, and success keeps `0`.
+fn report_write<T>(result: coresmart_core::Result<T>, render: impl FnOnce(T) -> String) -> i32 {
+    match result {
+        Ok(value) => {
+            println!("{}", render(value));
+            0
+        }
+        Err(err) => {
+            let code = match err {
+                Error::StaleHash { .. } => 3,
+                Error::AmbiguousRow { .. } => 4,
+                _ => 1,
+            };
+            eprintln!("{APP_NAME}: error: {err}");
+            code
         }
     }
 }
@@ -344,6 +383,7 @@ pub fn thinking_report(root: &Path) -> coresmart_core::Result<String> {
 /// Run a parsed command; returns the process exit code.
 ///
 /// Exit codes: `0` ok (or no manifest), `1` error, `2` missing targets.
+/// Write commands use `3` for a stale hash and `4` for an ambiguous row.
 pub fn run(cli: Cli) -> i32 {
     let data_dir = cli.data_dir.unwrap_or_else(workflow::default_data_dir);
     match cli.command {
@@ -391,9 +431,27 @@ pub fn run(cli: Cli) -> i32 {
                 }
             }
         }
-        Command::Apply { id, root } => report(workflow::apply(&root, &data_dir, &id), |proposal| {
-            format!("applied {}", proposal.id)
-        }),
+        Command::ProposeStatus {
+            root,
+            binding,
+            row,
+            value,
+            origin,
+        } => match parse_origin(&origin) {
+            Ok(origin) => report_write(
+                workflow::propose_status(&root, &data_dir, &binding, row, &value, origin),
+                |proposal| proposal.id,
+            ),
+            Err(err) => {
+                eprintln!("{APP_NAME}: error: {err}");
+                1
+            }
+        },
+        Command::Apply { id, root } => {
+            report_write(workflow::apply(&root, &data_dir, &id), |proposal| {
+                format!("applied {}", proposal.id)
+            })
+        }
         Command::List { root } => report(workflow::list(&root, &data_dir), |proposals| {
             proposals
                 .iter()

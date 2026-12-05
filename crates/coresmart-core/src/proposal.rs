@@ -62,6 +62,36 @@ pub enum Status {
     Applied,
     Stale,
     Rejected,
+    Ambiguous,
+}
+
+/// The mapped id column and value that identifies one row, when available.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RowId {
+    pub header: String,
+    pub value: String,
+}
+
+/// Stable key of one existing table row (ADR-0025 decision 2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RowKey {
+    /// SHA-256 of the exact source row bytes, excluding its line ending.
+    pub hash: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<RowId>,
+}
+
+/// Structured edit carried by a proposal. Absent in proposals from M2 to M8.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ProposedEdit {
+    SetCell {
+        binding: String,
+        index: usize,
+        header: String,
+        key: RowKey,
+        value: String,
+    },
 }
 
 /// An edit proposed against the bytes of a specific binding file.
@@ -75,12 +105,20 @@ pub struct Proposal {
     /// Creation time as Unix milliseconds; taken from the ULID timestamp.
     pub created_at: u64,
     pub status: Status,
+    /// Additive from M9.2; older JSON without this field still decodes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edit: Option<ProposedEdit>,
 }
 
 impl Proposal {
     /// Record that the target file changed after this proposal was made.
     pub fn mark_stale(&mut self) {
         self.status = Status::Stale;
+    }
+
+    /// Record that the target row could not be identified uniquely.
+    pub fn mark_ambiguous(&mut self) {
+        self.status = Status::Ambiguous;
     }
 
     pub fn new(
@@ -98,7 +136,22 @@ impl Proposal {
             base_hash: base_hash.into(),
             created_at: id.timestamp_ms(),
             status: Status::Pending,
+            edit: None,
         }
+    }
+
+    /// Create a structured status-cell proposal; `content` keeps the new value
+    /// for review and for older renderers.
+    pub fn new_set_cell(
+        origin: Origin,
+        binding: impl Into<String>,
+        value: impl Into<String>,
+        base_hash: impl Into<String>,
+        edit: ProposedEdit,
+    ) -> Self {
+        let mut proposal = Self::new(origin, binding, value, base_hash);
+        proposal.edit = Some(edit);
+        proposal
     }
 }
 

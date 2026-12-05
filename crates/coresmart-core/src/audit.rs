@@ -25,6 +25,7 @@ pub enum EventKind {
     Applied,
     Stale,
     Rejected,
+    Ambiguous,
 }
 
 /// One audit record. `timestamp` is Unix milliseconds.

@@ -95,6 +95,9 @@ pub enum Error {
     #[error("cannot find {0} in the target file")]
     TargetRegionNotFound(String),
 
+    #[error("ambiguous row: {matches} rows match the key, expected exactly 1")]
+    AmbiguousRow { matches: usize },
+
     #[error("table at line {line} not found in {path}")]
     TableNotFound { path: String, line: usize },
 

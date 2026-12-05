@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use clap::Parser;
-use coresmart_cli::workflow::{apply, list, propose};
+use coresmart_cli::workflow::{apply, list, propose, propose_status};
 use coresmart_cli::{Cli, Command as CliCommand};
 use coresmart_core::audit::{AuditLog, EventKind};
-use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, Status, Store};
+use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, ProposedEdit, Status, Store};
 use coresmart_core::{Error, MANIFEST_FILE};
 use tempfile::tempdir;
 
@@ -103,6 +103,40 @@ fn snapshot(root: &Path) -> BTreeSet<String> {
 
 fn store_of(fixture: &Fixture) -> Store {
     Store::new(workspace_dir(&fixture.data, &fixture.root).unwrap())
+}
+
+const STATUS_TABLE: &str =
+    "| Task | Status |\n| --- | --- |\n| Alpha |   open   |\n| Beta | done |\n";
+
+fn status_fixture(text: &str) -> Fixture {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("atlas");
+    fs::create_dir_all(root.join("control")).unwrap();
+    let target = root.join("control/tasks.md");
+    fs::write(&target, text).unwrap();
+    let manifest = r#"
+schema = "coresmart/workspace@1"
+
+[project]
+name = "Atlas"
+
+[bindings.tasks]
+kind = "table"
+file = "control/tasks.md"
+columns = { status = "Status", title = "Task" }
+index = 0
+
+[git]
+commit_on_apply = false
+"#;
+    fs::write(root.join(MANIFEST_FILE), manifest).unwrap();
+    let data = dir.path().join("CORE-SMART Data");
+    Fixture {
+        _dir: dir,
+        root,
+        data,
+        target,
+    }
 }
 
 #[test]
@@ -363,4 +397,167 @@ fn cli_parses_the_three_write_commands() {
 
     let parsed = Cli::try_parse_from(["coresmart", "list"]).unwrap();
     assert!(matches!(parsed.command, CliCommand::List { .. }));
+
+    let parsed = Cli::try_parse_from([
+        "coresmart",
+        "propose-status",
+        "--binding",
+        "tasks",
+        "--row",
+        "1",
+        "--value",
+        "done",
+    ])
+    .unwrap();
+    assert!(matches!(parsed.command, CliCommand::ProposeStatus { .. }));
+}
+
+#[test]
+fn propose_status_writes_only_into_the_data_dir() {
+    let fixture = status_fixture(STATUS_TABLE);
+    let before = snapshot(&fixture.root);
+
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "in progress",
+        Origin::Human,
+    )
+    .unwrap();
+
+    assert!(matches!(proposal.edit, Some(ProposedEdit::SetCell { .. })));
+    assert_eq!(proposal.status, Status::Pending);
+    assert_eq!(snapshot(&fixture.root), before);
+    assert_eq!(fs::read_to_string(&fixture.target).unwrap(), STATUS_TABLE);
+    let events = audit_of(&fixture).read_all().unwrap();
+    assert_eq!(events[0].kind, EventKind::Proposed);
+    let detail = events[0].detail.as_deref().unwrap_or("");
+    assert!(detail.contains("kind=set-cell"));
+    assert!(detail.contains("status=Status"));
+    assert!(!detail.contains('/'));
+}
+
+#[test]
+fn apply_of_a_status_proposal_changes_only_the_target_cell() {
+    let fixture = status_fixture(STATUS_TABLE);
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "in progress",
+        Origin::Human,
+    )
+    .unwrap();
+
+    apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&fixture.target).unwrap(),
+        "| Task | Status |\n| --- | --- |\n| Alpha |   in progress   |\n| Beta | done |\n"
+    );
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Applied
+    );
+    assert_eq!(
+        audit_of(&fixture).read_all().unwrap()[1].kind,
+        EventKind::Applied
+    );
+}
+
+#[test]
+fn apply_of_a_status_proposal_rejects_a_stale_file() {
+    let fixture = status_fixture(STATUS_TABLE);
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "done",
+        Origin::Human,
+    )
+    .unwrap();
+    fs::write(
+        &fixture.target,
+        "| Task | Status |\n| --- | --- |\n| Gamma | open |\n",
+    )
+    .unwrap();
+    let changed = fs::read_to_string(&fixture.target).unwrap();
+
+    let error = apply(&fixture.root, &fixture.data, &proposal.id).unwrap_err();
+
+    assert!(matches!(error, Error::StaleHash { .. }));
+    assert_eq!(fs::read_to_string(&fixture.target).unwrap(), changed);
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Stale
+    );
+    assert_eq!(
+        audit_of(&fixture).read_all().unwrap()[1].kind,
+        EventKind::Stale
+    );
+}
+
+#[test]
+fn apply_of_a_status_proposal_logs_an_ambiguous_row_without_writing() {
+    let text = "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Alpha | open |\n";
+    let fixture = status_fixture(text);
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "done",
+        Origin::Human,
+    )
+    .unwrap();
+
+    let error = apply(&fixture.root, &fixture.data, &proposal.id).unwrap_err();
+
+    assert!(matches!(error, Error::AmbiguousRow { matches: 2 }));
+    assert_eq!(fs::read_to_string(&fixture.target).unwrap(), text);
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Ambiguous
+    );
+    let events = audit_of(&fixture).read_all().unwrap();
+    assert_eq!(events[1].kind, EventKind::Ambiguous);
+    assert_eq!(
+        events[1].detail.as_deref().unwrap_or(""),
+        "kind=set-cell status=Status"
+    );
+}
+
+#[test]
+fn a_legacy_proposal_without_a_structured_edit_still_applies() {
+    let fixture = status_fixture(STATUS_TABLE);
+    let old = propose(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        "| Gamma | open |",
+        Origin::Human,
+    )
+    .unwrap();
+
+    apply(&fixture.root, &fixture.data, &old.id).unwrap();
+
+    assert!(fs::read_to_string(&fixture.target)
+        .unwrap()
+        .contains("| Gamma | open |"));
 }

@@ -5,7 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use coresmart_core::proposal::{
-    new_id, sha256_hex, workspace_dir, Origin, Proposal, Status, Store, PROPOSALS_DIR,
+    new_id, sha256_hex, workspace_dir, Origin, Proposal, ProposedEdit, RowKey, Status, Store,
+    PROPOSALS_DIR,
 };
 use coresmart_core::Error;
 use tempfile::tempdir;
@@ -13,6 +14,34 @@ use tempfile::tempdir;
 const ABC_SHA256: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 const CONTENT: &str = "---\ntitle: Draft\n---\n\nBody\n";
 const BASE_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+
+const LEGACY_JSON: &str = r#"{"id":"01ARZ3NDEKTSV4RRFFQ69G5FAV","origin":"human","binding":"decisions","content":"old value","base_hash":"0000000000000000000000000000000000000000000000000000000000000000","created_at":1,"status":"pending"}"#;
+
+#[test]
+fn legacy_proposal_json_without_edit_still_decodes() {
+    let proposal: Proposal = serde_json::from_str(LEGACY_JSON).unwrap();
+    assert_eq!(proposal.edit, None);
+    assert_eq!(proposal.status, Status::Pending);
+    assert_eq!(proposal.content, "old value");
+}
+
+#[test]
+fn structured_set_cell_edit_roundtrips() {
+    let edit = ProposedEdit::SetCell {
+        binding: "tasks".to_string(),
+        index: 0,
+        header: "Status".to_string(),
+        key: RowKey {
+            hash: "abc".to_string(),
+            id: None,
+        },
+        value: "done".to_string(),
+    };
+    let proposal = Proposal::new_set_cell(Origin::Human, "tasks", "done", BASE_HASH, edit.clone());
+    let json = serde_json::to_string(&proposal).unwrap();
+    let back: Proposal = serde_json::from_str(&json).unwrap();
+    assert_eq!(back.edit, Some(edit));
+}
 
 fn snapshot(root: &Path) -> BTreeSet<String> {
     fn walk(base: &Path, dir: &Path, out: &mut BTreeSet<String>) {

@@ -11,7 +11,7 @@ use std::path::Path;
 use crate::error::{Error, Result};
 use crate::manifest::{Binding, Manifest, Project, SUPPORTED_SCHEMA};
 use crate::paths::{ensure_entity_path, resolve_bindings, ResolvedBinding};
-use crate::table::{parse_all, ParsedTable};
+use crate::table::{parse_all, row_hash, ParsedTable};
 use crate::unicode::find_path;
 
 /// Canonical entity field used for board columns.
@@ -63,6 +63,8 @@ pub struct BoardCard {
     pub status: String,
     pub relative: String,
     pub row: usize,
+    /// SHA-256 of the exact source row, used to key a status-cell proposal.
+    pub row_hash: String,
 }
 
 /// One board column, derived from a distinct status value in the data.
@@ -249,12 +251,19 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
         } else {
             title
         };
+        let source_line = parsed.line + 1 + offset;
+        let hash = text
+            .lines()
+            .nth(source_line - 1)
+            .map(row_hash)
+            .unwrap_or_default();
         cards.push(BoardCard {
             id: format!("{}:{}", binding.id, offset + 1),
             title,
             status,
             relative: binding.relative.clone(),
             row: offset + 1,
+            row_hash: hash,
         });
     }
 

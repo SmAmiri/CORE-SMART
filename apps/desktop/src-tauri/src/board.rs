@@ -17,6 +17,7 @@ pub struct BoardCard {
     pub status: String,
     pub relative: String,
     pub row: usize,
+    pub row_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -75,6 +76,7 @@ pub fn from_kernel(built: coresmart_core::BoardView, has_manifest: bool) -> Boar
                         status: card.status,
                         relative: card.relative,
                         row: card.row,
+                        row_hash: card.row_hash,
                     })
                     .collect(),
             })

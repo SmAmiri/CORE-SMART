@@ -14,7 +14,14 @@ const view: BoardView = {
       status: "doing",
       name_key: null,
       cards: [
-        { id: "tasks:1", title: "Alpha", status: "doing", relative: "control/tasks.md", row: 1 },
+        {
+          id: "tasks:1",
+          title: "Alpha",
+          status: "doing",
+          relative: "control/tasks.md",
+          row: 1,
+          row_hash: "abc123",
+        },
       ],
     },
     { status: "todo", name_key: null, cards: [] },

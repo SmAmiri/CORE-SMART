@@ -96,6 +96,7 @@ pub fn build(root: &Path, manifest: &Manifest, packs: &[Pack]) -> Result<BoardVi
             status,
             relative: entry.file.clone(),
             row: 0,
+            row_hash: String::new(),
         });
     }
     let total = columns.iter().map(|column| column.cards.len()).sum();

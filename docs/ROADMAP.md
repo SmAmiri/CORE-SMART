@@ -172,6 +172,11 @@ Status 2026-12-05 (M9 cards): M9.2 kernel writer and CLI; M9.3 board control,
 reason, diff, Reject and audit kinds in the desktop review queue; M9.4 AI origin
 through MCP; M9.5 acceptance evidence and the M9 gate.
 
+Status 2026-12-05 (M9.2): **complete** - `Edit::SetCell`, structured additive
+proposal edit, row key and ambiguity, `propose-status` CLI, `ambiguous` audit
+kind, and CLI exit codes 3/4 for stale and ambiguous. Board control, review UX
+and MCP remain for M9.3 and M9.4.
+
 A folder-backed board and a local search index now have their own accepted
 ADRs: ADR-0021, ADR-0022, ADR-0023 and ADR-0024; ADR-0024 holds the current
 search scope. Search is a local SQLite FTS5 projection, not a memory-only idea.

@@ -11,7 +11,8 @@ use std::path::Path;
 
 use crate::error::{Error, Result};
 use crate::paths;
-use crate::proposal::{new_id, sha256_hex};
+use crate::proposal::{new_id, sha256_hex, RowKey};
+use crate::table::{parse_all, replace_cell, row_hash};
 
 /// How a `field` binding matches its label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +32,13 @@ pub enum Edit {
     },
     /// Append one Markdown table row after the last row of the first table.
     AppendRow { row: String },
+    /// Replace one cell of one existing row in the table at `index`.
+    SetCell {
+        index: usize,
+        header: String,
+        key: RowKey,
+        value: String,
+    },
 }
 
 /// Apply `edit` to `relative` under `root` after verifying `base_hash`.
@@ -110,7 +118,89 @@ fn render(text: &str, edit: &Edit) -> Result<String> {
             match_mode,
         } => render_field(text, label, value, *match_mode),
         Edit::AppendRow { row } => render_row(text, row),
+        Edit::SetCell {
+            index,
+            header,
+            key,
+            value,
+        } => render_set_cell(text, *index, header, key, value),
     }
+}
+
+/// Replace exactly one status cell of one identified row.
+///
+/// The table, column and row key all have to match; zero or several matches
+/// produce `AmbiguousRow` and never a guess. All bytes outside the cell are
+/// copied unchanged, including CRLF, spacing and trailing content.
+fn render_set_cell(
+    text: &str,
+    index: usize,
+    header: &str,
+    key: &RowKey,
+    value: &str,
+) -> Result<String> {
+    let parsed = parse_all(text);
+    let table = parsed
+        .get(index)
+        .ok_or_else(|| Error::TargetRegionNotFound(format!("table ordinal {index}")))?;
+    let column = table
+        .header
+        .iter()
+        .position(|cell| cell == header)
+        .ok_or_else(|| Error::TargetRegionNotFound(format!("header `{header}`")))?;
+    let id_column = key
+        .id
+        .as_ref()
+        .and_then(|id| table.header.iter().position(|cell| cell == &id.header));
+
+    let segments: Vec<&str> = text.split_inclusive('\n').collect();
+    let first = table.line + 1; // header is 1-based, separator follows it
+    let mut matches = Vec::new();
+    for offset in 0..table.rows.len() {
+        let Some(segment) = segments.get(first + offset) else {
+            continue;
+        };
+        let (bare, _, _) = split_ending(segment);
+        if row_hash(bare) != key.hash {
+            continue;
+        }
+        if let (Some(id), Some(position)) = (key.id.as_ref(), id_column) {
+            if table
+                .rows
+                .get(offset)
+                .and_then(|row| row.get(position))
+                .map(String::as_str)
+                != Some(id.value.as_str())
+            {
+                continue;
+            }
+        } else if key.id.is_some() {
+            continue;
+        }
+        matches.push(first + offset);
+    }
+
+    if matches.len() != 1 {
+        return Err(Error::AmbiguousRow {
+            matches: matches.len(),
+        });
+    }
+    let position = matches[0];
+    let segment = segments[position];
+    let (bare, carriage, ending) = split_ending(segment);
+    let updated = replace_cell(bare, column, value).ok_or(Error::AmbiguousRow { matches: 1 })?;
+
+    let mut out = String::with_capacity(text.len());
+    for (index, item) in segments.iter().enumerate() {
+        if index == position {
+            out.push_str(&updated);
+            out.push_str(carriage);
+            out.push_str(ending);
+        } else {
+            out.push_str(item);
+        }
+    }
+    Ok(out)
 }
 
 fn split_ending(segment: &str) -> (&str, &str, &str) {

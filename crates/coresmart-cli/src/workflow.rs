@@ -8,9 +8,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use coresmart_core::audit::{AuditLog, Event, EventKind};
-use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, Proposal, Status, Store};
+use coresmart_core::proposal::{
+    sha256_hex, workspace_dir, Origin, Proposal, ProposedEdit, RowId, RowKey, Status, Store,
+};
 use coresmart_core::{
-    resolve_bindings, writer, Edit, Error, FieldMatch, Manifest, ResolvedBinding, Result,
+    parse_tables, resolve_bindings, row_hash, writer, Edit, Error, FieldMatch, Manifest,
+    ResolvedBinding, Result, STATUS_FIELD,
 };
 
 use crate::git;
@@ -49,6 +52,14 @@ fn find_binding<'a>(bindings: &'a [ResolvedBinding], id: &str) -> Result<&'a Res
         .iter()
         .find(|binding| binding.id == id)
         .ok_or_else(|| Error::UnknownBinding(id.to_string()))
+}
+
+fn entry_index(manifest: &Manifest, id: &str) -> Result<usize> {
+    manifest
+        .bindings
+        .get(id)
+        .and_then(|entry| entry.index)
+        .ok_or_else(|| Error::TargetRegionNotFound("table index".to_string()))
 }
 
 fn git_bool(manifest: &Manifest, key: &str) -> bool {
@@ -100,12 +111,126 @@ pub fn propose(
     Ok(proposal)
 }
 
+/// Propose a status-cell change on one existing row without writing the project.
+pub fn propose_status(
+    root: &Path,
+    data_dir: &Path,
+    binding_id: &str,
+    row: usize,
+    value: &str,
+    origin: Origin,
+) -> Result<Proposal> {
+    let (manifest, bindings, store, audit) = prepare(root, data_dir)?;
+    let binding = find_binding(&bindings, binding_id)?;
+    if binding.kind != "table" {
+        return Err(Error::UnsupportedWriteKind {
+            id: binding_id.to_string(),
+            kind: binding.kind.clone(),
+        });
+    }
+    let entry = manifest
+        .bindings
+        .get(binding_id)
+        .ok_or_else(|| Error::UnknownBinding(binding_id.to_string()))?;
+    let columns = entry
+        .columns
+        .as_ref()
+        .ok_or_else(|| Error::TargetRegionNotFound("columns map".to_string()))?;
+    let header = columns
+        .get(STATUS_FIELD)
+        .ok_or_else(|| Error::TargetRegionNotFound("status column".to_string()))?;
+    let bytes = fs::read(&binding.target)
+        .map_err(|source| Error::WriteIo(binding.relative.clone(), source))?;
+    let text =
+        std::str::from_utf8(&bytes).map_err(|_| Error::TargetNotUtf8(binding.relative.clone()))?;
+    let tables = parse_tables(text);
+    let index = entry.index.unwrap_or(0);
+    let table = tables
+        .get(index)
+        .ok_or_else(|| Error::TargetRegionNotFound(format!("table ordinal {index}")))?;
+    if row == 0 || row > table.rows.len() {
+        return Err(Error::AmbiguousRow { matches: 0 });
+    }
+    let source_line = table.line + 1 + row;
+    let raw = text.lines().nth(source_line - 1).unwrap_or("");
+    let id = columns
+        .get("id")
+        .and_then(|id_header| {
+            table
+                .header
+                .iter()
+                .position(|cell| cell == id_header)
+                .map(|position| (id_header, position))
+        })
+        .and_then(|(id_header, position)| {
+            table
+                .rows
+                .get(row - 1)
+                .and_then(|cells| cells.get(position))
+                .map(|value| RowId {
+                    header: id_header.clone(),
+                    value: value.clone(),
+                })
+        });
+    let key = RowKey {
+        hash: row_hash(raw),
+        id,
+    };
+    let edit = ProposedEdit::SetCell {
+        binding: binding_id.to_string(),
+        index,
+        header: header.clone(),
+        key,
+        value: value.to_string(),
+    };
+    let proposal = Proposal::new_set_cell(origin, binding_id, value, sha256_hex(&bytes), edit);
+    store.create(&proposal)?;
+    audit.append(&Event::new(
+        EventKind::Proposed,
+        proposal.id.clone(),
+        origin,
+        binding_id,
+        Some(format!("kind=set-cell status={header}")),
+    ))?;
+    Ok(proposal)
+}
+
 fn edit_for(manifest: &Manifest, proposal: &Proposal) -> Result<Edit> {
     let binding = manifest
         .bindings
         .get(&proposal.binding)
         .ok_or_else(|| Error::UnknownBinding(proposal.binding.clone()))?;
     let value = proposal.content.trim_end().to_string();
+    if let Some(ProposedEdit::SetCell {
+        binding: target,
+        index,
+        header,
+        key,
+        value: cell,
+    }) = &proposal.edit
+    {
+        if target != &proposal.binding || binding.kind != "table" {
+            return Err(Error::TargetRegionNotFound("set-cell binding".to_string()));
+        }
+        let columns = binding
+            .columns
+            .as_ref()
+            .ok_or_else(|| Error::TargetRegionNotFound("columns map".to_string()))?;
+        let resolved = columns
+            .get(STATUS_FIELD)
+            .ok_or_else(|| Error::TargetRegionNotFound("status column".to_string()))?;
+        if header != resolved || entry_index(manifest, &proposal.binding)? != *index {
+            return Err(Error::TargetRegionNotFound(
+                "status header or table index".to_string(),
+            ));
+        }
+        return Ok(Edit::SetCell {
+            index: *index,
+            header: header.clone(),
+            key: key.clone(),
+            value: cell.clone(),
+        });
+    }
     match binding.kind.as_str() {
         "table" => Ok(Edit::AppendRow { row: value }),
         "field" => {
@@ -173,6 +298,24 @@ pub fn apply(root: &Path, data_dir: &Path, id: &str) -> Result<Proposal> {
                 proposal.origin,
                 proposal.binding.clone(),
                 None,
+            ))?;
+            Err(error)
+        }
+        Err(error @ Error::AmbiguousRow { .. }) => {
+            proposal.mark_ambiguous();
+            store.save(&proposal)?;
+            let detail = match &proposal.edit {
+                Some(ProposedEdit::SetCell { header, .. }) => {
+                    format!("kind=set-cell status={header}")
+                }
+                None => "kind=set-cell".to_string(),
+            };
+            audit.append(&Event::new(
+                EventKind::Ambiguous,
+                proposal.id.clone(),
+                proposal.origin,
+                proposal.binding.clone(),
+                Some(detail),
             ))?;
             Err(error)
         }

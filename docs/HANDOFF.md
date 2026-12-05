@@ -283,3 +283,30 @@ V0.2.1 is complete (commit 4df4e41); the remaining cards are not started.
 The first card is read-only and needs no new binding contract: a table binding with a
 columns map already expresses task rows and a status column. Folder-backed
 status and any persistent index need their own proposed ADR before work begins.
+
+## 10. M9 - status changes through reviewable proposals
+
+ADR-0025 is Accepted (2026-12-05): clauses 1 to 8 as written, clause 9 amended
+to four cards. M9.2 adds one write type, `SetCell`, inside the existing `table`
+binding kind. It replaces one status cell of one existing row and copies every
+other byte unchanged, including CRLF, table spacing and trailing content. The
+row key is the mapped `id` column when present, otherwise the SHA-256 of the
+exact source row bytes; the binding id, table ordinal and resolved status
+header are also carried in the proposal. Zero or several matching rows produce
+`ambiguous` and never a guess. A stale base hash is still rejected. Audit
+events carry binding ids, edit kind and status labels, never paths.
+
+CLI usage (human proposal; nothing is written until `apply`):
+
+```bash
+coresmart --data-dir <data-dir> propose-status <root> \
+  --binding tasks --row 1 --value "in progress" --origin human
+coresmart --data-dir <data-dir> apply <proposal-id> <root>
+coresmart --data-dir <data-dir> list <root>
+```
+
+`apply` reuses `[git] commit_on_apply` unchanged. Write-command exit codes are
+`0` success, `3` stale hash, `4` ambiguous row and `1` other errors. Older
+proposals without the structured `edit` field still decode and apply as before.
+M9.3 (board and review UX), M9.4 (MCP origin) and M9.5 (evidence and gate) are
+later cards; desktop and MCP are unchanged by M9.2.

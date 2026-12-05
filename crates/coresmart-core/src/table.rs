@@ -1,5 +1,7 @@
 //! Read-only Markdown table parsing shared by the board and onboarding views.
 
+use sha2::{Digest, Sha256};
+
 /// One table found in a Markdown file, with its 1-based header line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedTable {
@@ -63,4 +65,48 @@ pub fn parse_all(text: &str) -> Vec<ParsedTable> {
 /// Parse the first well-formed pipe table in the text.
 pub fn parse_first(text: &str) -> Option<ParsedTable> {
     parse_all(text).into_iter().next()
+}
+
+/// SHA-256 of one raw table row, excluding its line ending.
+///
+/// The hash covers the exact row bytes between pipes, including table spacing
+/// and Unicode, so reordering rows never changes a row's identity.
+pub fn row_hash(line: &str) -> String {
+    let bare = line.strip_suffix('\n').unwrap_or(line);
+    let bare = bare.strip_suffix('\r').unwrap_or(bare);
+    hex::encode(Sha256::digest(bare.as_bytes()))
+}
+
+/// Replace the content of one cell in a raw Markdown row.
+///
+/// Every byte outside the cell, including spacing, pipes and the line ending,
+/// is left untouched. `cell` is zero-based and counts cells, not pipes.
+pub fn replace_cell(line: &str, cell: usize, value: &str) -> Option<String> {
+    let bytes = line.as_bytes();
+    let pipes: Vec<usize> = bytes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, byte)| (*byte == b'|').then_some(index))
+        .collect();
+    if cell + 1 >= pipes.len() {
+        return None;
+    }
+    let start = pipes[cell] + 1;
+    let end = pipes[cell + 1];
+    if start > end {
+        return None;
+    }
+    let mut from = start;
+    while from < end && bytes[from].is_ascii_whitespace() {
+        from += 1;
+    }
+    let mut to = end;
+    while to > from && bytes[to - 1].is_ascii_whitespace() {
+        to -= 1;
+    }
+    let mut out = String::with_capacity(line.len() + value.len());
+    out.push_str(&line[..from]);
+    out.push_str(value);
+    out.push_str(&line[to..]);
+    Some(out)
 }

@@ -3,9 +3,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use coresmart_core::proposal::{sha256_hex, Origin, Proposal, Status, Store};
+use coresmart_core::proposal::{sha256_hex, Origin, Proposal, RowId, RowKey, Status, Store};
 use coresmart_core::writer::{apply, Edit, FieldMatch};
-use coresmart_core::{resolve_bindings, Error, Manifest, MANIFEST_FILE};
+use coresmart_core::{resolve_bindings, row_hash, Error, Manifest, MANIFEST_FILE};
 use tempfile::tempdir;
 
 const TABLE: &str =
@@ -314,4 +314,198 @@ fn appends_a_row_to_a_synthetic_decisions_table_binding() {
     let text = fs::read_to_string(&target).unwrap();
     assert_eq!(text.lines().filter(|line| line.starts_with('|')).count(), 4);
     assert!(text.contains("| 2026-12-02 | Second |"));
+}
+
+const TASKS: &str =
+    "# Tasks\n\n| Task | Status |\n| --- | --- |\n| Alpha |   open   |\n| Beta | done |\n\nTail\n";
+
+fn cell_edit(_text: &str, row: &str, value: &str) -> Edit {
+    Edit::SetCell {
+        index: 0,
+        header: "Status".to_string(),
+        key: RowKey {
+            hash: row_hash(row),
+            id: None,
+        },
+        value: value.to_string(),
+    }
+}
+
+#[test]
+fn set_cell_replaces_only_one_cell_and_preserves_every_other_byte() {
+    let (_dir, root) = workspace();
+    let target = write_target(&root, "tasks.md", TASKS);
+    let hash = hash_of(&target);
+    let row = TASKS.lines().nth(4).unwrap();
+
+    apply(
+        &root,
+        "control/tasks.md",
+        &hash,
+        &cell_edit(TASKS, row, "in progress"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&target).unwrap(),
+        "# Tasks\n\n| Task | Status |\n| --- | --- |\n| Alpha |   in progress   |\n| Beta | done |\n\nTail\n"
+    );
+}
+
+#[test]
+fn set_cell_preserves_crlf_and_table_spacing() {
+    let (_dir, root) = workspace();
+    let text = TASKS.replace('\n', "\r\n");
+    let target = write_target(&root, "tasks.md", &text);
+    let hash = hash_of(&target);
+    let row = text.lines().nth(4).unwrap();
+
+    apply(
+        &root,
+        "control/tasks.md",
+        &hash,
+        &cell_edit(&text, row, "done"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        fs::read(&target).unwrap(),
+        text.replace("   open   ", "   done   ").into_bytes()
+    );
+}
+
+#[test]
+fn set_cell_rejects_a_stale_file_hash_without_writing() {
+    let (_dir, root) = workspace();
+    let target = write_target(&root, "tasks.md", TASKS);
+    let row = TASKS.lines().nth(4).unwrap();
+
+    let result = apply(
+        &root,
+        "control/tasks.md",
+        &sha256_hex(b"older bytes"),
+        &cell_edit(TASKS, row, "done"),
+    );
+
+    assert!(matches!(result, Err(Error::StaleHash { .. })));
+    assert_eq!(fs::read_to_string(&target).unwrap(), TASKS);
+}
+
+#[test]
+fn set_cell_reports_a_missing_row_as_ambiguous() {
+    let (_dir, root) = workspace();
+    let target = write_target(&root, "tasks.md", TASKS);
+    let hash = hash_of(&target);
+
+    let result = apply(
+        &root,
+        "control/tasks.md",
+        &hash,
+        &cell_edit(TASKS, "| Gamma | open |", "done"),
+    );
+
+    assert!(matches!(result, Err(Error::AmbiguousRow { matches: 0 })));
+    assert_eq!(fs::read_to_string(&target).unwrap(), TASKS);
+}
+
+#[test]
+fn set_cell_reports_two_identical_rows_as_ambiguous() {
+    let (_dir, root) = workspace();
+    let text = "# Tasks\n\n| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Alpha | open |\n";
+    let target = write_target(&root, "tasks.md", text);
+    let hash = hash_of(&target);
+    let row = text.lines().nth(4).unwrap();
+
+    let result = apply(
+        &root,
+        "control/tasks.md",
+        &hash,
+        &cell_edit(text, row, "done"),
+    );
+
+    assert!(matches!(result, Err(Error::AmbiguousRow { matches: 2 })));
+    assert_eq!(fs::read_to_string(&target).unwrap(), text);
+}
+
+#[test]
+fn set_cell_does_not_retarget_after_rows_are_reordered() {
+    let (_dir, root) = workspace();
+    let reordered =
+        "# Tasks\n\n| Task | Status |\n| --- | --- |\n| Beta | done |\n| Alpha |   open   |\n";
+    let target = write_target(&root, "tasks.md", reordered);
+    let hash = hash_of(&target);
+    let alpha_row = TASKS.lines().nth(4).unwrap();
+
+    apply(
+        &root,
+        "control/tasks.md",
+        &hash,
+        &cell_edit(reordered, alpha_row, "done"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&target).unwrap(),
+        "# Tasks\n\n| Task | Status |\n| --- | --- |\n| Beta | done |\n| Alpha |   done   |\n"
+    );
+}
+
+#[test]
+fn set_cell_uses_the_mapped_id_column_when_present() {
+    let (_dir, root) = workspace();
+    let text = "| Id | Task | Status |\n| --- | --- | --- |\n| t-1 | Alpha | open |\n| t-1 | Beta | done |\n";
+    let target = write_target(&root, "tasks.md", text);
+    let hash = hash_of(&target);
+    let row = text.lines().nth(2).unwrap();
+
+    let result = apply(
+        &root,
+        "control/tasks.md",
+        &hash,
+        &Edit::SetCell {
+            index: 0,
+            header: "Status".to_string(),
+            key: RowKey {
+                hash: row_hash(row),
+                id: Some(RowId {
+                    header: "Id".to_string(),
+                    value: "t-2".to_string(),
+                }),
+            },
+            value: "done".to_string(),
+        },
+    );
+
+    assert!(matches!(result, Err(Error::AmbiguousRow { matches: 0 })));
+    assert_eq!(fs::read_to_string(&target).unwrap(), text);
+}
+
+#[test]
+fn set_cell_handles_persian_rtl_values_and_a_persian_file_name() {
+    let (_dir, root) = workspace();
+    let text = "| کار | وضعیت |\n| --- | --- |\n| آلفا | پیشرو |\n";
+    let target = write_target(&root, "وظایف.md", text);
+    let hash = hash_of(&target);
+    let row = text.lines().nth(2).unwrap();
+
+    let result = apply(
+        &root,
+        "control/وظایف.md",
+        &hash,
+        &Edit::SetCell {
+            index: 0,
+            header: "وضعیت".to_string(),
+            key: RowKey {
+                hash: row_hash(row),
+                id: None,
+            },
+            value: "تکمیلشده".to_string(),
+        },
+    );
+
+    result.unwrap();
+    assert_eq!(
+        fs::read_to_string(&target).unwrap(),
+        "| کار | وضعیت |\n| --- | --- |\n| آلفا | تکمیلشده |\n"
+    );
 }

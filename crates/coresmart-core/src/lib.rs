@@ -70,7 +70,8 @@ pub use pack::{
 };
 pub use paths::{resolve_bindings, ResolvedBinding};
 pub use proposal::{
-    new_id, sha256_hex, workspace_dir, Origin, Proposal, Status, Store, PROPOSALS_DIR,
+    new_id, sha256_hex, workspace_dir, Origin, Proposal, ProposedEdit, RowId, RowKey, Status,
+    Store, PROPOSALS_DIR,
 };
 pub use search_engine::{
     IndexStatus as FulltextStatus, IndexSummary as FulltextSummary, LocalSearchIndex,
@@ -87,7 +88,9 @@ pub use skills::{
     list as list_skills, load as load_skill, skills_path, Skill, SkillSummary, SKILLS_DIR,
     SKILL_FILE,
 };
-pub use table::{parse_all as parse_tables, parse_first as parse_table, ParsedTable};
+pub use table::{
+    parse_all as parse_tables, parse_first as parse_table, replace_cell, row_hash, ParsedTable,
+};
 pub use unicode::{find_path, nfc};
 pub use writer::{apply, Edit, FieldMatch};
 
