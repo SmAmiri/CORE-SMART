@@ -1,0 +1,71 @@
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BoardPanel } from "./BoardPanel";
+import { cellDiff, CUSTOM_STATUS, formatCount, originKey, statusChoices } from "./status";
+import type { BoardView } from "./generated/BoardView";
+
+const view: BoardView = {
+  has_manifest: true,
+  binding: "tasks",
+  state: "valid",
+  columns: [
+    {
+      status: "done",
+      name_key: null,
+      cards: [
+        { id: "tasks:1", title: "Alpha", status: "done", relative: "control/tasks.md", row: 1, row_hash: "a" },
+      ],
+    },
+    {
+      status: "open",
+      name_key: null,
+      cards: [
+        { id: "tasks:2", title: "Beta", status: "open", relative: "control/tasks.md", row: 2, row_hash: "b" },
+        { id: "tasks:3", title: "Gamma", status: "open", relative: "control/tasks.md", row: 3, row_hash: "c" },
+      ],
+    },
+  ],
+  diagnostics: [],
+  total: 3,
+};
+
+describe("status change helpers", () => {
+  it("offers distinct statuses from the table and a custom option sentinel", () => {
+    expect(statusChoices(view)).toEqual(["done", "open"]);
+    expect(CUSTOM_STATUS).toBe("__custom__");
+  });
+
+  it("renders a single-cell diff in both English and Persian", () => {
+    expect(cellDiff("| Alpha | open |", "| Alpha | done |")).toEqual([
+      { kind: "removed", text: "| Alpha | open |" },
+      { kind: "added", text: "| Alpha | done |" },
+    ]);
+    const persian = cellDiff("| آلفا | پیشرو |", "| آلفا | تکمیلشده |");
+    expect(persian.some((line) => line.kind === "removed")).toBe(true);
+    expect(persian.some((line) => line.kind === "added")).toBe(true);
+  });
+
+  it("uses Persian digits for counts and localises origin", () => {
+    expect(formatCount("fa", 12)).toBe("۱۲");
+    expect(formatCount("en", 12)).toBe("12");
+    expect(originKey("ai")).toBe("origin-ai");
+    expect(originKey("human")).toBe("origin-human");
+  });
+
+  it("keeps board cards keyboard reachable when selection is enabled", () => {
+    const html = renderToStaticMarkup(
+      <BoardPanel
+        view={view}
+        error={null}
+        loading={false}
+        locale="fa"
+        onSelectCard={vi.fn()}
+        selectedId="tasks:1"
+      />
+    );
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('role="button"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("board-card selected");
+  });
+});

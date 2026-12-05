@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use clap::Parser;
-use coresmart_cli::workflow::{apply, list, propose, propose_status};
+use coresmart_cli::workflow::{apply, list, propose, propose_status, reject};
 use coresmart_cli::{Cli, Command as CliCommand};
 use coresmart_core::audit::{AuditLog, EventKind};
 use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, ProposedEdit, Status, Store};
@@ -109,12 +109,17 @@ const STATUS_TABLE: &str =
     "| Task | Status |\n| --- | --- |\n| Alpha |   open   |\n| Beta | done |\n";
 
 fn status_fixture(text: &str) -> Fixture {
+    status_fixture_named(text, "tasks.md")
+}
+
+fn status_fixture_named(text: &str, name: &str) -> Fixture {
     let dir = tempdir().unwrap();
     let root = dir.path().join("atlas");
     fs::create_dir_all(root.join("control")).unwrap();
-    let target = root.join("control/tasks.md");
+    let target = root.join("control").join(name);
     fs::write(&target, text).unwrap();
-    let manifest = r#"
+    let manifest = format!(
+        r#"
 schema = "coresmart/workspace@1"
 
 [project]
@@ -122,13 +127,14 @@ name = "Atlas"
 
 [bindings.tasks]
 kind = "table"
-file = "control/tasks.md"
-columns = { status = "Status", title = "Task" }
+file = "control/{name}"
+columns = {{ status = "Status", title = "Task" }}
 index = 0
 
 [git]
 commit_on_apply = false
-"#;
+"#
+    );
     fs::write(root.join(MANIFEST_FILE), manifest).unwrap();
     let data = dir.path().join("CORE-SMART Data");
     Fixture {
@@ -407,6 +413,8 @@ fn cli_parses_the_three_write_commands() {
         "1",
         "--value",
         "done",
+        "--reason",
+        "board review",
     ])
     .unwrap();
     assert!(matches!(parsed.command, CliCommand::ProposeStatus { .. }));
@@ -423,6 +431,7 @@ fn propose_status_writes_only_into_the_data_dir() {
         "tasks",
         1,
         "in progress",
+        "reviewed in the board",
         Origin::Human,
     )
     .unwrap();
@@ -448,6 +457,7 @@ fn apply_of_a_status_proposal_changes_only_the_target_cell() {
         "tasks",
         1,
         "in progress",
+        "reviewed in the board",
         Origin::Human,
     )
     .unwrap();
@@ -481,6 +491,7 @@ fn apply_of_a_status_proposal_rejects_a_stale_file() {
         "tasks",
         1,
         "done",
+        "approved after review",
         Origin::Human,
     )
     .unwrap();
@@ -519,6 +530,7 @@ fn apply_of_a_status_proposal_logs_an_ambiguous_row_without_writing() {
         "tasks",
         1,
         "done",
+        "approved after review",
         Origin::Human,
     )
     .unwrap();
@@ -560,4 +572,154 @@ fn a_legacy_proposal_without_a_structured_edit_still_applies() {
     assert!(fs::read_to_string(&fixture.target)
         .unwrap()
         .contains("| Gamma | open |"));
+}
+
+#[test]
+fn status_artifacts_and_cli_output_carry_no_absolute_path() {
+    let fixture = status_fixture(STATUS_TABLE);
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "in progress",
+        "board review",
+        Origin::Human,
+    )
+    .unwrap();
+    let data = workspace_dir(&fixture.data, &fixture.root).unwrap();
+    let json =
+        fs::read_to_string(data.join("proposals").join(format!("{}.json", proposal.id))).unwrap();
+    let audit = fs::read_to_string(data.join("audit.jsonl")).unwrap();
+    assert_eq!(proposal.reason, "board review");
+    assert!(json.contains("board review"));
+
+    let output = Command::new(env!("CARGO_BIN_EXE_coresmart"))
+        .args([
+            "--data-dir",
+            fixture.data.to_str().unwrap(),
+            "list",
+            fixture.root.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let cli = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let absolute = fixture.root.to_string_lossy();
+    assert!(!json.contains(absolute.as_ref()));
+    assert!(!audit.contains(absolute.as_ref()));
+    assert!(!cli.contains(absolute.as_ref()));
+}
+
+#[test]
+fn a_status_proposal_supports_a_persian_bound_file_name() {
+    let fixture = status_fixture_named(STATUS_TABLE, "وظایف.md");
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "done",
+        "دلیل بازبینی",
+        Origin::Human,
+    )
+    .unwrap();
+
+    apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&fixture.target).unwrap(),
+        "| Task | Status |\n| --- | --- |\n| Alpha |   done   |\n| Beta | done |\n"
+    );
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .reason,
+        "دلیل بازبینی"
+    );
+}
+
+#[test]
+fn a_disagreeing_content_and_edit_value_is_refused() {
+    let fixture = status_fixture(STATUS_TABLE);
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "in progress",
+        "board review",
+        Origin::Human,
+    )
+    .unwrap();
+    let data = workspace_dir(&fixture.data, &fixture.root).unwrap();
+    let path = data.join("proposals").join(format!("{}.json", proposal.id));
+    let mut json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    json["content"] = serde_json::Value::String("a different value".to_string());
+    fs::write(&path, serde_json::to_string_pretty(&json).unwrap()).unwrap();
+
+    let error = apply(&fixture.root, &fixture.data, &proposal.id).unwrap_err();
+
+    assert!(matches!(error, Error::EditDisagreement));
+    assert_eq!(fs::read_to_string(&fixture.target).unwrap(), STATUS_TABLE);
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Pending
+    );
+}
+
+#[test]
+fn reject_is_explicit_and_never_touches_the_project() {
+    let fixture = status_fixture(STATUS_TABLE);
+    let before = snapshot(&fixture.root);
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "done",
+        "board review",
+        Origin::Human,
+    )
+    .unwrap();
+
+    let rejected = reject(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    assert_eq!(rejected.status, Status::Rejected);
+    assert_eq!(
+        audit_of(&fixture).read_all().unwrap()[1].kind,
+        EventKind::Rejected
+    );
+    assert_eq!(snapshot(&fixture.root), before);
+    assert!(matches!(
+        apply(&fixture.root, &fixture.data, &proposal.id),
+        Err(Error::ProposalNotPending(_))
+    ));
+}
+
+#[test]
+fn a_missing_reason_is_rejected_at_proposal_time() {
+    let fixture = status_fixture(STATUS_TABLE);
+    assert!(matches!(
+        propose_status(
+            &fixture.root,
+            &fixture.data,
+            "tasks",
+            1,
+            "done",
+            "   ",
+            Origin::Human,
+        ),
+        Err(Error::MissingReason)
+    ));
 }

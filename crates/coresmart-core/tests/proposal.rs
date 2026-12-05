@@ -23,6 +23,7 @@ fn legacy_proposal_json_without_edit_still_decodes() {
     assert_eq!(proposal.edit, None);
     assert_eq!(proposal.status, Status::Pending);
     assert_eq!(proposal.content, "old value");
+    assert_eq!(proposal.reason, "");
 }
 
 #[test]
@@ -37,7 +38,14 @@ fn structured_set_cell_edit_roundtrips() {
         },
         value: "done".to_string(),
     };
-    let proposal = Proposal::new_set_cell(Origin::Human, "tasks", "done", BASE_HASH, edit.clone());
+    let proposal = Proposal::new_set_cell(
+        Origin::Human,
+        "tasks",
+        "done",
+        BASE_HASH,
+        edit.clone(),
+        "board review",
+    );
     let json = serde_json::to_string(&proposal).unwrap();
     let back: Proposal = serde_json::from_str(&json).unwrap();
     assert_eq!(back.edit, Some(edit));

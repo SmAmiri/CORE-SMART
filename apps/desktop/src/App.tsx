@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import type { BoardCard } from "./generated/BoardCard";
+import type { CellDiffView } from "./generated/CellDiffView";
 import type { BoardView } from "./generated/BoardView";
 import type { CockpitView } from "./generated/CockpitView";
 import type { AppInfo } from "./generated/AppInfo";
@@ -35,7 +37,15 @@ import { bindingCounts, shortHash } from "./hub";
 import { anomalyKey, cockpitCounts, freshnessKey, getCockpit, slotKey } from "./cockpit";
 import { bindingsForPacks, buildWizardManifest, exportWizardManifest, listWizardPacks, saveWizardManifest } from "./wizard";
 import { CodeEditor } from "./CodeEditor";
-import { approveDecision, decisionTarget, proposeDecision } from "./decision";
+import {
+  approveDecision,
+  decisionTarget,
+  proposeDecision,
+  proposeStatus,
+  rejectDecision,
+  statusPreview,
+} from "./decision";
+import { CUSTOM_STATUS, originKey, statusChoices } from "./status";
 import { diffLines } from "./diff";
 import { auditKindKey, reviewQueue, statusKey } from "./review";
 import { DEFAULT_LOCALE, textDirection, translate, type Locale } from "./i18n";
@@ -93,6 +103,12 @@ export function App() {
   const [searchError, setSearchError] = useState(false);
   const [searchMessage, setSearchMessage] = useState("");
   const [searchActive, setSearchActive] = useState(-1);
+  const [selectedCard, setSelectedCard] = useState<BoardCard | null>(null);
+  const [statusValue, setStatusValue] = useState("");
+  const [customStatus, setCustomStatus] = useState("");
+  const [statusReason, setStatusReason] = useState("");
+  const [cellDiff, setCellDiff] = useState<CellDiffView | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [searchFile, setSearchFile] = useState<{ relative: string; text: string; line: number } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
 
@@ -124,6 +140,29 @@ export function App() {
     document.addEventListener("keydown", onShortcut);
     return () => document.removeEventListener("keydown", onShortcut);
   }, []);
+
+  useEffect(() => {
+    if (!rootPath || !board || !selectedCard) {
+      setCellDiff(null);
+      return;
+    }
+    const value = statusValue === CUSTOM_STATUS ? customStatus.trim() : statusValue;
+    if (!value) {
+      setCellDiff(null);
+      return;
+    }
+    let active = true;
+    void statusPreview(rootPath, board.binding, selectedCard.row, value)
+      .then((preview) => {
+        if (active) setCellDiff(preview);
+      })
+      .catch(() => {
+        if (active) setCellDiff(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [rootPath, board, selectedCard, statusValue, customStatus]);
 
   useEffect(() => {
     if (!rootPath || !bindingId) {
@@ -220,6 +259,51 @@ export function App() {
       await approveDecision(rootPath, id);
       setReview(await reviewQueue(rootPath));
       setView(await openWorkspace(rootPath));
+      setDecisionError(null);
+    } catch (error) {
+      setDecisionError(typeof error === "string" ? error : "failed");
+    }
+  }
+
+  function selectedStatusValue(): string {
+    return statusValue === CUSTOM_STATUS ? customStatus.trim() : statusValue;
+  }
+
+  async function handleSelectCard(card: BoardCard): Promise<void> {
+    setSelectedCard(card);
+    setStatusValue("");
+    setCustomStatus("");
+    setStatusReason("");
+    setCellDiff(null);
+  }
+
+  async function handleProposeStatus(): Promise<void> {
+    if (!rootPath || !board || !selectedCard) return;
+    const value = selectedStatusValue();
+    if (!value || !statusReason.trim()) {
+      setStatusError("missing-reason");
+      return;
+    }
+    try {
+      await proposeStatus(
+        rootPath,
+        board.binding,
+        selectedCard.row,
+        value,
+        statusReason.trim()
+      );
+      setStatusError(null);
+      setReview(await reviewQueue(rootPath));
+    } catch {
+      setStatusError("failed");
+    }
+  }
+
+  async function handleRejectFromReview(id: string): Promise<void> {
+    if (!rootPath) return;
+    try {
+      await rejectDecision(rootPath, id);
+      setReview(await reviewQueue(rootPath));
       setDecisionError(null);
     } catch (error) {
       setDecisionError(typeof error === "string" ? error : "failed");
@@ -608,12 +692,24 @@ export function App() {
                   <ul>
                     {review.items.map((item) => (
                       <li key={item.id}>
-                        {item.id} · {item.binding} · {translate(locale, statusKey(item.status))} · {item.origin}
+                        {item.id} · {item.binding} · {translate(locale, statusKey(item.status))} ·{" "}
+                        {translate(locale, originKey(item.origin))}
                         {item.preview ? <span> · {item.preview}</span> : null}
+                        {item.reason ? (
+                          <span>
+                            {" "}
+                            · {translate(locale, "review-reason")}: {item.reason}
+                          </span>
+                        ) : null}
                         {item.status === "pending" ? (
-                          <button type="button" onClick={() => void handleApproveFromReview(item.id)}>
-                            {translate(locale, "action-approve")}
-                          </button>
+                          <>
+                            <button type="button" onClick={() => void handleApproveFromReview(item.id)}>
+                              {translate(locale, "action-approve")}
+                            </button>
+                            <button type="button" onClick={() => void handleRejectFromReview(item.id)}>
+                              {translate(locale, "action-reject")}
+                            </button>
+                          </>
                         ) : null}
                       </li>
                     ))}
@@ -704,7 +800,81 @@ export function App() {
                 <button type="button" onClick={() => setScreen("hub")}>
                   {translate(locale, "hub-back")}
                 </button>
-                <BoardPanel view={board} error={boardError} loading={board === null} locale={locale} />
+                <BoardPanel
+                  view={board}
+                  error={boardError}
+                  loading={board === null}
+                  locale={locale}
+                  onSelectCard={(card) => void handleSelectCard(card)}
+                  selectedId={selectedCard?.id ?? null}
+                />
+                {board && board.state === "valid" && board.binding ? (
+                  <section className="decision-form status-form">
+                    <h4>{translate(locale, "status-change-title")}</h4>
+                    {selectedCard ? (
+                      <p>
+                        {translate(locale, "status-selected")} {selectedCard.title}
+                      </p>
+                    ) : (
+                      <p>{translate(locale, "status-select-hint")}</p>
+                    )}
+                    <label>
+                      {translate(locale, "status-new-value")}
+                      <select
+                        value={statusValue}
+                        onChange={(event) => setStatusValue(event.target.value)}
+                      >
+                        <option value="">{translate(locale, "status-choose")}</option>
+                        {statusChoices(board).map((choice) => (
+                          <option key={choice} value={choice}>
+                            {choice}
+                          </option>
+                        ))}
+                        <option value={CUSTOM_STATUS}>
+                          {translate(locale, "status-custom")}
+                        </option>
+                      </select>
+                    </label>
+                    {statusValue === CUSTOM_STATUS ? (
+                      <label>
+                        {translate(locale, "status-custom-value")}
+                        <input
+                          type="text"
+                          value={customStatus}
+                          onChange={(event) => setCustomStatus(event.target.value)}
+                        />
+                      </label>
+                    ) : null}
+                    <label>
+                      {translate(locale, "status-reason")}
+                      <textarea
+                        value={statusReason}
+                        onChange={(event) => setStatusReason(event.target.value)}
+                      />
+                    </label>
+                    <h4>{translate(locale, "status-preview")}</h4>
+                    <div className="diff" aria-live="polite">
+                      {cellDiff
+                        ? diffLines(cellDiff.before, cellDiff.after).map((line, index) => (
+                            <p key={index} className={"diff-" + line.kind}>
+                              {line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}
+                              {line.text}
+                            </p>
+                          ))
+                        : null}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!selectedCard || !selectedStatusValue() || !statusReason.trim()}
+                      onClick={() => void handleProposeStatus()}
+                    >
+                      {translate(locale, "status-create-proposal")}
+                    </button>
+                    {statusError ? (
+                      <p role="alert">{translate(locale, "error-status-" + statusError)}</p>
+                    ) : null}
+                  </section>
+                ) : null}
               </section>
             ) : null}
             {screen === "folder-board" ? (

@@ -62,6 +62,13 @@ fn entry_index(manifest: &Manifest, id: &str) -> Result<usize> {
         .ok_or_else(|| Error::TargetRegionNotFound("table index".to_string()))
 }
 
+fn edit_detail(proposal: &Proposal) -> Option<String> {
+    proposal
+        .edit
+        .as_ref()
+        .map(|ProposedEdit::SetCell { header, .. }| format!("kind=set-cell status={header}"))
+}
+
 fn git_bool(manifest: &Manifest, key: &str) -> bool {
     manifest
         .extra
@@ -118,8 +125,12 @@ pub fn propose_status(
     binding_id: &str,
     row: usize,
     value: &str,
+    reason: &str,
     origin: Origin,
 ) -> Result<Proposal> {
+    if reason.trim().is_empty() {
+        return Err(Error::MissingReason);
+    }
     let (manifest, bindings, store, audit) = prepare(root, data_dir)?;
     let binding = find_binding(&bindings, binding_id)?;
     if binding.kind != "table" {
@@ -183,7 +194,8 @@ pub fn propose_status(
         key,
         value: value.to_string(),
     };
-    let proposal = Proposal::new_set_cell(origin, binding_id, value, sha256_hex(&bytes), edit);
+    let proposal =
+        Proposal::new_set_cell(origin, binding_id, value, sha256_hex(&bytes), edit, reason);
     store.create(&proposal)?;
     audit.append(&Event::new(
         EventKind::Proposed,
@@ -223,6 +235,9 @@ fn edit_for(manifest: &Manifest, proposal: &Proposal) -> Result<Edit> {
             return Err(Error::TargetRegionNotFound(
                 "status header or table index".to_string(),
             ));
+        }
+        if value != *cell {
+            return Err(Error::EditDisagreement);
         }
         return Ok(Edit::SetCell {
             index: *index,
@@ -304,12 +319,7 @@ pub fn apply(root: &Path, data_dir: &Path, id: &str) -> Result<Proposal> {
         Err(error @ Error::AmbiguousRow { .. }) => {
             proposal.mark_ambiguous();
             store.save(&proposal)?;
-            let detail = match &proposal.edit {
-                Some(ProposedEdit::SetCell { header, .. }) => {
-                    format!("kind=set-cell status={header}")
-                }
-                None => "kind=set-cell".to_string(),
-            };
+            let detail = edit_detail(&proposal).unwrap_or_else(|| "kind=set-cell".to_string());
             audit.append(&Event::new(
                 EventKind::Ambiguous,
                 proposal.id.clone(),
@@ -321,6 +331,28 @@ pub fn apply(root: &Path, data_dir: &Path, id: &str) -> Result<Proposal> {
         }
         Err(error) => Err(error),
     }
+}
+
+/// Explicit human rejection: change only the proposal artifact and audit log.
+pub fn reject(root: &Path, data_dir: &Path, id: &str) -> Result<Proposal> {
+    let (_manifest, _bindings, store, audit) = prepare(root, data_dir)?;
+    let mut proposal = store
+        .get(id)?
+        .ok_or_else(|| Error::ProposalNotFound(id.to_string()))?;
+    if proposal.status != Status::Pending {
+        return Err(Error::ProposalNotPending(id.to_string()));
+    }
+    proposal.status = Status::Rejected;
+    store.save(&proposal)?;
+    let detail = edit_detail(&proposal);
+    audit.append(&Event::new(
+        EventKind::Rejected,
+        proposal.id.clone(),
+        proposal.origin,
+        proposal.binding.clone(),
+        detail,
+    ))?;
+    Ok(proposal)
 }
 
 /// List stored proposals, oldest first.

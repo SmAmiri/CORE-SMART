@@ -98,6 +98,12 @@ pub enum Error {
     #[error("ambiguous row: {matches} rows match the key, expected exactly 1")]
     AmbiguousRow { matches: usize },
 
+    #[error("proposal content and structured edit value disagree; refusing to choose one")]
+    EditDisagreement,
+
+    #[error("a reason is required for a status change proposal")]
+    MissingReason,
+
     #[error("table at line {line} not found in {path}")]
     TableNotFound { path: String, line: usize },
 

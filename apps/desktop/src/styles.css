@@ -71,6 +71,29 @@ body {
   padding-block: 0.35rem;
 }
 
+.board-column article[role="button"] {
+  cursor: pointer;
+}
+
+.board-column article.selected {
+  border-inline-start: 3px solid currentColor;
+  font-weight: 600;
+}
+
+.status-form {
+  margin-block-start: 1rem;
+}
+
+.status-form label {
+  display: block;
+  margin-block-start: 0.5rem;
+}
+
+.status-form textarea {
+  min-block-size: 4rem;
+  inline-size: 100%;
+}
+
 .search-controls {
   display: flex;
   flex-wrap: wrap;

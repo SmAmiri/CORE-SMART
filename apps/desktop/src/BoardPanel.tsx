@@ -1,18 +1,24 @@
 import { boardCardLabel, boardCount, boardDiagnostics, boardStateKey } from "./board";
+import type { BoardCard } from "./generated/BoardCard";
 import type { BoardView } from "./generated/BoardView";
 import { translate, type Locale } from "./i18n";
 import { columnLabel } from "./folderBoard";
+import { formatCount } from "./status";
 
 export function BoardPanel({
   view,
   error,
   loading,
   locale,
+  onSelectCard,
+  selectedId,
 }: {
   view: BoardView | null;
   error: string | null;
   loading: boolean;
   locale: Locale;
+  onSelectCard?: (card: BoardCard) => void;
+  selectedId?: string | null;
 }) {
   return (
     <>
@@ -21,7 +27,11 @@ export function BoardPanel({
       {view && !error ? (
         view.state === "valid" ? (
           <div>
-            <p>{translate(locale, "board-card-count", { count: boardCount(view) })}</p>
+            <p>
+              {translate(locale, "board-card-count", {
+                count: formatCount(locale, boardCount(view)),
+              })}
+            </p>
             <div className="board-columns">
               {view.columns.map((column) => (
                 <section className="board-column" key={column.status} aria-label={column.status}>
@@ -29,7 +39,24 @@ export function BoardPanel({
                   <ul>
                     {column.cards.map((card) => (
                       <li key={card.id}>
-                        <article tabIndex={0} aria-label={boardCardLabel(card.title, card.status)}>
+                        <article
+                          tabIndex={0}
+                          role={onSelectCard ? "button" : undefined}
+                          aria-pressed={onSelectCard ? selectedId === card.id : undefined}
+                          aria-label={boardCardLabel(card.title, card.status)}
+                          className={selectedId === card.id ? "board-card selected" : undefined}
+                          onClick={onSelectCard ? () => onSelectCard(card) : undefined}
+                          onKeyDown={
+                            onSelectCard
+                              ? (event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    onSelectCard(card);
+                                  }
+                                }
+                              : undefined
+                          }
+                        >
                           <b>{card.title}</b> · {card.status}
                         </article>
                       </li>

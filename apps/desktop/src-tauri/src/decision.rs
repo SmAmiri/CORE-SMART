@@ -9,7 +9,9 @@ use std::path::Path;
 
 use coresmart_cli::workflow;
 use coresmart_core::proposal::{Origin, Proposal};
-use coresmart_core::{resolve_bindings, Error, Manifest, Result};
+use coresmart_core::{
+    parse_tables, replace_cell, resolve_bindings, Error, Manifest, Result, STATUS_FIELD,
+};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -32,6 +34,18 @@ pub struct ProposalView {
     pub status: String,
     pub content: String,
     pub base_hash: String,
+    pub reason: String,
+}
+
+/// Read-only before/after of one status cell, computed with the same helper
+/// the writer uses; selecting a value never writes into the workspace.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct CellDiffView {
+    pub binding: String,
+    pub row: usize,
+    pub before: String,
+    pub after: String,
 }
 
 fn view(proposal: &Proposal) -> ProposalView {
@@ -42,6 +56,7 @@ fn view(proposal: &Proposal) -> ProposalView {
         status: format!("{:?}", proposal.status).to_lowercase(),
         content: proposal.content.clone(),
         base_hash: proposal.base_hash.clone(),
+        reason: proposal.reason.clone(),
     }
 }
 
@@ -136,6 +151,95 @@ pub fn propose(root: &Path, binding: &str, content: &str) -> Result<ProposalView
     propose_in(root, &workspace::data_dir(), binding, content)
 }
 
+/// Create a human status-cell proposal from a board card; no project write.
+pub fn propose_status_in(
+    root: &Path,
+    data_dir: &Path,
+    binding: &str,
+    row: usize,
+    value: &str,
+    reason: &str,
+) -> Result<ProposalView> {
+    let proposal =
+        workflow::propose_status(root, data_dir, binding, row, value, reason, Origin::Human)?;
+    Ok(view(&proposal))
+}
+
+pub fn propose_status(
+    root: &Path,
+    binding: &str,
+    row: usize,
+    value: &str,
+    reason: &str,
+) -> Result<ProposalView> {
+    propose_status_in(root, &workspace::data_dir(), binding, row, value, reason)
+}
+
+/// Read-only single-cell diff for the selected board card.
+pub fn status_preview_in(
+    root: &Path,
+    data_dir: &Path,
+    binding_id: &str,
+    row: usize,
+    value: &str,
+) -> Result<CellDiffView> {
+    let _ = data_dir;
+    let manifest = Manifest::load(root)?;
+    let binding = manifest
+        .bindings
+        .get(binding_id)
+        .ok_or_else(|| Error::UnknownBinding(binding_id.to_string()))?;
+    if binding.kind != "table" {
+        return Err(Error::UnsupportedWriteKind {
+            id: binding_id.to_string(),
+            kind: binding.kind.clone(),
+        });
+    }
+    let columns = binding
+        .columns
+        .as_ref()
+        .ok_or_else(|| Error::TargetRegionNotFound("columns map".to_string()))?;
+    let header = columns
+        .get(STATUS_FIELD)
+        .ok_or_else(|| Error::TargetRegionNotFound("status column".to_string()))?;
+    let resolved = resolve_bindings(root, &manifest)?;
+    let found = resolved
+        .iter()
+        .find(|item| item.id == binding_id)
+        .ok_or_else(|| Error::UnknownBinding(binding_id.to_string()))?;
+    let text = fs::read_to_string(&found.target)
+        .map_err(|source| Error::WriteIo(found.relative.clone(), source))?;
+    let tables = parse_tables(&text);
+    let index = binding.index.unwrap_or(0);
+    let table = tables
+        .get(index)
+        .ok_or_else(|| Error::TargetRegionNotFound(format!("table ordinal {index}")))?;
+    if row == 0 || row > table.rows.len() {
+        return Err(Error::AmbiguousRow { matches: 0 });
+    }
+    let line_index = table.line + 1 + row;
+    let before = text
+        .lines()
+        .nth(line_index - 1)
+        .ok_or(Error::AmbiguousRow { matches: 0 })?;
+    let column = table
+        .header
+        .iter()
+        .position(|cell| cell == header)
+        .ok_or_else(|| Error::TargetRegionNotFound(format!("header `{header}`")))?;
+    let after = replace_cell(before, column, value).ok_or(Error::AmbiguousRow { matches: 1 })?;
+    Ok(CellDiffView {
+        binding: binding_id.to_string(),
+        row,
+        before: before.to_string(),
+        after,
+    })
+}
+
+pub fn status_preview(root: &Path, binding: &str, row: usize, value: &str) -> Result<CellDiffView> {
+    status_preview_in(root, &workspace::data_dir(), binding, row, value)
+}
+
 /// Approve and apply one proposal; errors become stable UI codes.
 pub fn approve_in(
     root: &Path,
@@ -145,6 +249,7 @@ pub fn approve_in(
     match workflow::apply(root, data_dir, id) {
         Ok(proposal) => Ok(view(&proposal)),
         Err(Error::StaleHash { .. }) => Err("stale"),
+        Err(Error::AmbiguousRow { .. }) => Err("ambiguous"),
         Err(Error::ProposalNotFound(_)) => Err("not-found"),
         Err(Error::ProposalNotPending(_)) => Err("not-pending"),
         Err(_) => Err("failed"),
@@ -155,15 +260,36 @@ pub fn approve(root: &Path, id: &str) -> std::result::Result<ProposalView, &'sta
     approve_in(root, &workspace::data_dir(), id)
 }
 
+/// Explicit human rejection: only the proposal artifact and audit log change.
+pub fn reject_in(
+    root: &Path,
+    data_dir: &Path,
+    id: &str,
+) -> std::result::Result<ProposalView, &'static str> {
+    match workflow::reject(root, data_dir, id) {
+        Ok(proposal) => Ok(view(&proposal)),
+        Err(Error::ProposalNotFound(_)) => Err("not-found"),
+        Err(Error::ProposalNotPending(_)) => Err("not-pending"),
+        Err(_) => Err("failed"),
+    }
+}
+
+pub fn reject(root: &Path, id: &str) -> std::result::Result<ProposalView, &'static str> {
+    reject_in(root, &workspace::data_dir(), id)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
     use coresmart_cli::workflow;
-    use coresmart_core::proposal::sha256_hex;
+    use coresmart_core::proposal::{sha256_hex, ProposedEdit};
 
-    use super::{approve_in, propose_in, target, ProposalView};
+    use super::{
+        approve_in, propose_in, propose_status_in, reject_in, status_preview_in, target,
+        ProposalView,
+    };
 
     const MANIFEST: &str = r#"
 schema = "coresmart/workspace@1"
@@ -196,6 +322,29 @@ file = "control/decisions.md"
             "# Decisions\n\n| Date | Decision |\n| --- | --- |\n",
         )
         .expect("decisions file");
+        root
+    }
+
+    const STATUS_TABLE: &str =
+        "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Beta | done |\n";
+
+    fn status_fixture() -> PathBuf {
+        let root = tempfile::tempdir().expect("temp dir").keep();
+        fs::create_dir_all(root.join("control")).expect("control dir");
+        let manifest = r#"
+schema = "coresmart/workspace@1"
+
+[project]
+name = "Synthetic Project"
+
+[bindings.tasks]
+kind = "table"
+file = "control/tasks.md"
+columns = { status = "Status", title = "Task" }
+index = 0
+"#;
+        fs::write(root.join("coresmart.toml"), manifest).expect("manifest");
+        fs::write(root.join("control/tasks.md"), STATUS_TABLE).expect("table");
         root
     }
 
@@ -278,5 +427,65 @@ file = "control/decisions.md"
         );
         let proposals = workflow::list(&root, &data).expect("list");
         assert_eq!(format!("{:?}", proposals[0].status), "Stale");
+    }
+
+    #[test]
+    fn a_status_proposal_from_a_board_card_carries_edit_and_reason() {
+        let root = status_fixture();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let before = snapshot(&root);
+
+        let proposal = propose_status_in(&root, &data, "tasks", 1, "in progress", "board review")
+            .expect("status proposal");
+
+        assert_eq!(proposal.origin, "human");
+        assert_eq!(proposal.status, "pending");
+        assert_eq!(proposal.reason, "board review");
+        let stored = workflow::list(&root, &data).expect("list");
+        assert!(matches!(stored[0].edit, Some(ProposedEdit::SetCell { .. })));
+        assert_eq!(snapshot(&root), before);
+    }
+
+    #[test]
+    fn status_preview_shows_one_row_before_and_after_without_writing() {
+        let root = status_fixture();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let before = snapshot(&root);
+
+        let preview = status_preview_in(&root, &data, "tasks", 1, "done").expect("preview");
+
+        assert_eq!(preview.before, "| Alpha | open |");
+        assert_eq!(preview.after, "| Alpha | done |");
+        assert_eq!(snapshot(&root), before);
+    }
+
+    #[test]
+    fn approving_a_status_proposal_changes_exactly_one_cell() {
+        let root = status_fixture();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let proposal =
+            propose_status_in(&root, &data, "tasks", 1, "in progress", "board review").unwrap();
+
+        let applied = approve_in(&root, &data, &proposal.id).expect("apply");
+
+        assert_eq!(applied.status, "applied");
+        assert_eq!(
+            fs::read_to_string(root.join("control/tasks.md")).unwrap(),
+            "| Task | Status |\n| --- | --- |\n| Alpha | in progress |\n| Beta | done |\n"
+        );
+    }
+
+    #[test]
+    fn rejecting_a_status_proposal_leaves_the_workspace_untouched() {
+        let root = status_fixture();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let before = snapshot(&root);
+        let proposal = propose_status_in(&root, &data, "tasks", 1, "done", "board review").unwrap();
+
+        let rejected = reject_in(&root, &data, &proposal.id).expect("reject");
+
+        assert_eq!(rejected.status, "rejected");
+        assert_eq!(snapshot(&root), before);
+        assert_eq!(approve_in(&root, &data, &proposal.id), Err("not-pending"));
     }
 }

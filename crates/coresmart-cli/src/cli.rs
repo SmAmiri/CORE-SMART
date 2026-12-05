@@ -100,6 +100,9 @@ pub enum Command {
         /// New status value written into the cell.
         #[arg(long)]
         value: String,
+        /// Required human-readable reason for the change.
+        #[arg(long)]
+        reason: String,
         /// Author of the proposal: `human` or `ai`.
         #[arg(long, default_value = "human")]
         origin: String,
@@ -436,10 +439,11 @@ pub fn run(cli: Cli) -> i32 {
             binding,
             row,
             value,
+            reason,
             origin,
         } => match parse_origin(&origin) {
             Ok(origin) => report_write(
-                workflow::propose_status(&root, &data_dir, &binding, row, &value, origin),
+                workflow::propose_status(&root, &data_dir, &binding, row, &value, &reason, origin),
                 |proposal| proposal.id,
             ),
             Err(err) => {

@@ -300,10 +300,26 @@ CLI usage (human proposal; nothing is written until `apply`):
 
 ```bash
 coresmart --data-dir <data-dir> propose-status <root> \
-  --binding tasks --row 1 --value "in progress" --origin human
-coresmart --data-dir <data-dir> apply <proposal-id> <root>
+  --binding tasks --row 1 --value "in progress" \
+  --reason "reviewed with the maintainer" --origin human
 coresmart --data-dir <data-dir> list <root>
+coresmart --data-dir <data-dir> apply <proposal-id> <root>
 ```
+
+`--row` is only a selector when the proposal is created; the stored row key is
+the SHA-256 of the exact source row bytes, plus the mapped `id` value when the
+project declares an `id` column. Reordering rows therefore never retargets an
+approved proposal.
+
+Desktop usage (M9.3): open the table-backed Board, select a card, choose one of
+the status values already present in that column or a custom value, write the
+required reason, inspect the one-row before/after diff, and press **Create
+status proposal**. Selection, preview and creation never write into the project.
+In **Review**, every item shows origin, status, reason and preview; **Approve
+and apply** is the only action that writes, and **Reject** records a human
+rejection without touching files. An applied or rejected proposal cannot be
+approved again. Governance: AI origin through MCP remains M9.4 and the M9 gate
+remains M9.5.
 
 `apply` reuses `[git] commit_on_apply` unchanged. Write-command exit codes are
 `0` success, `3` stale hash, `4` ambiguous row and `1` other errors. Older

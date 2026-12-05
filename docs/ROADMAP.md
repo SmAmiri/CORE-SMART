@@ -174,8 +174,12 @@ through MCP; M9.5 acceptance evidence and the M9 gate.
 
 Status 2026-12-05 (M9.2): **complete** - `Edit::SetCell`, structured additive
 proposal edit, row key and ambiguity, `propose-status` CLI, `ambiguous` audit
-kind, and CLI exit codes 3/4 for stale and ambiguous. Board control, review UX
-and MCP remain for M9.3 and M9.4.
+kind, and CLI exit codes 3/4 for stale and ambiguous.
+
+Status 2026-12-05 (M9.3): **complete** - desktop status control on the
+table-backed board, required reason on proposals and CLI, one-row diff preview,
+explicit Reject action, and reason/origin/status in the review queue. MCP origin
+and the M9 gate remain for M9.4 and M9.5.
 
 A folder-backed board and a local search index now have their own accepted
 ADRs: ADR-0021, ADR-0022, ADR-0023 and ADR-0024; ADR-0024 holds the current

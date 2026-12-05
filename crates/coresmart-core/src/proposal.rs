@@ -108,6 +108,9 @@ pub struct Proposal {
     /// Additive from M9.2; older JSON without this field still decodes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edit: Option<ProposedEdit>,
+    /// Additive from M9.3; older JSON decodes with an empty reason.
+    #[serde(default)]
+    pub reason: String,
 }
 
 impl Proposal {
@@ -137,20 +140,23 @@ impl Proposal {
             created_at: id.timestamp_ms(),
             status: Status::Pending,
             edit: None,
+            reason: String::new(),
         }
     }
 
     /// Create a structured status-cell proposal; `content` keeps the new value
-    /// for review and for older renderers.
+    /// for review and for older renderers. The reason is required by M9.3.
     pub fn new_set_cell(
         origin: Origin,
         binding: impl Into<String>,
         value: impl Into<String>,
         base_hash: impl Into<String>,
         edit: ProposedEdit,
+        reason: impl Into<String>,
     ) -> Self {
         let mut proposal = Self::new(origin, binding, value, base_hash);
         proposal.edit = Some(edit);
+        proposal.reason = reason.into();
         proposal
     }
 }

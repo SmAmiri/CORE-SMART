@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 use crate::board::{self, BoardView};
 use crate::cockpit::{self, CockpitView};
-use crate::decision::{self, DecisionTarget, ProposalView};
+use crate::decision::{self, CellDiffView, DecisionTarget, ProposalView};
 use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{self, OnboardReport, StatusPreview, TableSelection};
 use crate::review::{self, ReviewQueue};
@@ -199,10 +199,41 @@ pub fn propose_decision(
     decision::propose(&PathBuf::from(root), &binding, &content).map_err(|error| error.to_string())
 }
 
+/// Read-only single-cell diff for a board card selection.
+#[tauri::command]
+pub fn status_preview(
+    root: String,
+    binding: String,
+    row: usize,
+    value: String,
+) -> std::result::Result<CellDiffView, String> {
+    decision::status_preview(&PathBuf::from(root), &binding, row, &value)
+        .map_err(|error| error.to_string())
+}
+
+/// Create a human status proposal from the board; never writes the project.
+#[tauri::command]
+pub fn propose_status(
+    root: String,
+    binding: String,
+    row: usize,
+    value: String,
+    reason: String,
+) -> std::result::Result<ProposalView, String> {
+    decision::propose_status(&PathBuf::from(root), &binding, row, &value, &reason)
+        .map_err(|error| error.to_string())
+}
+
 /// Explicit approval: apply one proposal on the M2 path, never auto-apply.
 #[tauri::command]
 pub fn approve_decision(root: String, id: String) -> std::result::Result<ProposalView, String> {
     decision::approve(&PathBuf::from(root), &id).map_err(str::to_string)
+}
+
+/// Explicit human rejection: no project write and no later approval.
+#[tauri::command]
+pub fn reject_decision(root: String, id: String) -> std::result::Result<ProposalView, String> {
+    decision::reject(&PathBuf::from(root), &id).map_err(str::to_string)
 }
 
 /// Pending, applied and stale proposals plus the append-only audit trail.

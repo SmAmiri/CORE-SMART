@@ -22,6 +22,7 @@ pub struct ReviewItem {
     pub status: String,
     pub created_at: u64,
     pub preview: String,
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -64,6 +65,7 @@ pub fn list_in(root: &Path, data_dir: &Path) -> coresmart_core::Result<ReviewQue
                 status: format!("{:?}", proposal.status).to_lowercase(),
                 created_at: proposal.created_at,
                 preview: preview(&proposal.content),
+                reason: proposal.reason.clone(),
             })
             .collect(),
         audit: events
@@ -88,6 +90,9 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
+    use coresmart_cli::workflow;
+    use coresmart_core::proposal::Origin;
+
     use super::list_in;
     use crate::decision::{approve_in, propose_in};
 
@@ -109,6 +114,29 @@ match = "exact"
         fs::create_dir_all(root.join("control")).expect("control dir");
         fs::write(root.join("coresmart.toml"), MANIFEST).expect("manifest");
         fs::write(root.join("control/status.md"), "Status: old\n").expect("status file");
+        root
+    }
+
+    fn status_fixture(text: &str) -> PathBuf {
+        let root = tempfile::tempdir().expect("temp dir").keep();
+        fs::create_dir_all(root.join("control")).expect("control dir");
+        fs::write(
+            root.join("coresmart.toml"),
+            r#"
+schema = "coresmart/workspace@1"
+
+[project]
+name = "Synthetic Project"
+
+[bindings.tasks]
+kind = "table"
+file = "control/tasks.md"
+columns = { status = "Status", title = "Task" }
+index = 0
+"#,
+        )
+        .expect("manifest");
+        fs::write(root.join("control/tasks.md"), text).expect("table");
         root
     }
 
@@ -156,5 +184,51 @@ match = "exact"
         let queue = list_in(&root, &data).expect("queue");
         assert!(queue.items.is_empty());
         assert!(queue.audit.is_empty());
+    }
+
+    #[test]
+    fn queue_shows_reason_ambiguous_and_rejected_without_paths() {
+        let text = "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Alpha | open |\n";
+        let root = status_fixture(text);
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let reason_proposal = workflow::propose_status(
+            &root,
+            &data,
+            "tasks",
+            1,
+            "done",
+            "board review",
+            Origin::Human,
+        )
+        .expect("proposal");
+        let _ = approve_in(&root, &data, &reason_proposal.id);
+        let rejected = workflow::propose_status(
+            &root,
+            &data,
+            "tasks",
+            1,
+            "done",
+            "second review",
+            Origin::Human,
+        )
+        .expect("second proposal");
+        workflow::reject(&root, &data, &rejected.id).expect("reject");
+
+        let queue = list_in(&root, &data).expect("queue");
+        assert!(queue
+            .items
+            .iter()
+            .any(|item| item.reason == "board review" && item.status == "ambiguous"));
+        assert!(queue.items.iter().any(|item| item.status == "rejected"));
+        let kinds: Vec<&str> = queue
+            .audit
+            .iter()
+            .map(|entry| entry.kind.as_str())
+            .collect();
+        assert!(kinds.contains(&"ambiguous"));
+        assert!(kinds.contains(&"rejected"));
+        let raw = serde_json::to_string(&queue).expect("json");
+        assert!(!raw.contains(root.to_string_lossy().as_ref()));
+        assert!(!raw.contains("tasks.md"));
     }
 }

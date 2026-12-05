@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { CellDiffView } from "./generated/CellDiffView";
 import type { DecisionTarget } from "./generated/DecisionTarget";
 import type { ProposalView } from "./generated/ProposalView";
 
@@ -14,6 +15,29 @@ export function proposeDecision(
   return invoke<ProposalView>("propose_decision", { root, binding, content });
 }
 
+export function statusPreview(
+  root: string,
+  binding: string,
+  row: number,
+  value: string
+): Promise<CellDiffView> {
+  return invoke<CellDiffView>("status_preview", { root, binding, row, value });
+}
+
+export function proposeStatus(
+  root: string,
+  binding: string,
+  row: number,
+  value: string,
+  reason: string
+): Promise<ProposalView> {
+  return invoke<ProposalView>("propose_status", { root, binding, row, value, reason });
+}
+
 export function approveDecision(root: string, id: string): Promise<ProposalView> {
   return invoke<ProposalView>("approve_decision", { root, id });
+}
+
+export function rejectDecision(root: string, id: string): Promise<ProposalView> {
+  return invoke<ProposalView>("reject_decision", { root, id });
 }
