@@ -30,7 +30,6 @@ pub mod paths;
 pub mod proposal;
 pub mod search_engine;
 pub mod search_extract;
-pub mod search_index;
 pub mod search_query;
 pub mod search_text;
 pub mod session;
@@ -76,11 +75,6 @@ pub use proposal::{
 pub use search_engine::{
     IndexStatus as FulltextStatus, IndexSummary as FulltextSummary, LocalSearchIndex,
     SearchHit as FulltextHit, SearchIndex, SearchLocation, MAX_INDEX_FILE_BYTES,
-};
-pub use search_index::{
-    index_path, rebuild as rebuild_index, search as search_index, status as index_status,
-    IndexState, IndexStatus, IndexSummary, SearchHit, CODE_INDEX_STALE, CODE_MISSING_INDEX,
-    INDEX_FILE,
 };
 pub use search_query::{parse as parse_search, QueryError, SearchQuery, TaskFilter};
 pub use search_text::{levenshtein, normalize as normalize_search, tokenize};

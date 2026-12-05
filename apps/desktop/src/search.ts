@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { SearchView } from "./generated/SearchView";
+import type { Locale } from "./i18n";
 
 export type SearchPhase = "idle" | "loading" | "empty" | "no-results" | "results" | "error";
 
@@ -57,4 +58,17 @@ export function stateKey(state: string): string {
 
 export function kindKey(kind: string): string {
   return "search-kind-" + kind;
+}
+export function noResultsKey(state: string): string {
+  if (state === "ready") return "search-no-results-ready";
+  if (state === "stale") return "search-no-results-stale";
+  if (state === "failed") return "search-no-results-failed";
+  return "search-no-results-missing";
+}
+
+export function displayCount(count: number, locale: Locale): string {
+  const value = String(count);
+  if (locale !== "fa") return value;
+  const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+  return value.replace(/[0-9]/g, (ch) => digits[Number(ch)]);
 }

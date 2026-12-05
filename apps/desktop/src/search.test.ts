@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { SearchView } from "./generated/SearchView";
+import { translate } from "./i18n";
 import {
+  displayCount,
   escapeSnippet,
   kindKey,
+  noResultsKey,
   moveActive,
   phaseFor,
   relativeLabel,
@@ -79,5 +82,22 @@ describe("localised keys", () => {
     expect(stateKey("stale")).toBe("search-state-stale");
     expect(kindKey("task")).toBe("search-kind-task");
     expect(kindKey("text")).toBe("search-kind-text");
+  });
+});
+describe("zero-result message", () => {
+  it("names index state and file count in both locales", () => {
+    const en = translate("en", noResultsKey("ready"), { count: displayCount(3, "en") });
+    expect(en).toContain("Index is ready");
+    expect(en).toContain("files indexed");
+    expect(displayCount(3, "en")).toBe("3");
+    const fa = translate("fa", noResultsKey("ready"), { count: displayCount(3, "fa") });
+    expect(fa).toContain("ایندکس آماده است");
+    expect(fa).toContain("فایل ایندکس شده");
+    expect(displayCount(3, "fa")).toBe("۳");
+  });
+
+  it("guides the user when the index is missing in both locales", () => {
+    expect(translate("en", noResultsKey("missing"), { count: "0" })).toContain("Build it before searching again");
+    expect(translate("fa", noResultsKey("missing"), { count: "0" })).toContain("قبل از جستجو ایندکس را بسازید");
   });
 });

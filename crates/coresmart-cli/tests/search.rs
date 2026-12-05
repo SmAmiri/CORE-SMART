@@ -103,3 +103,17 @@ fn cli_exit_codes_distinguish_success_invalid_query_and_bad_project() {
     .expect("parse");
     assert_ne!(run(cli), 0);
 }
+#[test]
+fn zero_result_report_states_index_status_and_indexed_count() {
+    let (root, data) = fixture();
+    let missing = search_report(&root, &data, "nonexistenttoken", 10, false).expect("report");
+    assert!(missing.starts_with("search: hits=0 state=missing"));
+    assert!(missing.contains("indexed=0"));
+
+    LocalSearchIndex::new(&root, &data)
+        .rebuild()
+        .expect("rebuild");
+    let ready = search_report(&root, &data, "nonexistenttoken", 10, false).expect("report");
+    assert!(ready.starts_with("search: hits=0 state=ready"));
+    assert!(ready.contains("indexed=1"));
+}

@@ -4,7 +4,9 @@ import type { SearchView } from "./generated/SearchView";
 import { textDirection, translate, type Locale } from "./i18n";
 import {
   escapeSnippet,
+  displayCount,
   kindKey,
+  noResultsKey,
   phaseFor,
   relativeLabel,
   stateKey,
@@ -119,7 +121,13 @@ export function SearchPanel({
       {phase === "loading" ? <p>{translate(locale, "search-loading")}</p> : null}
       {phase === "error" ? <p role="alert">{translate(locale, "search-error")}</p> : null}
       {phase === "empty" ? <p>{translate(locale, "search-hint")}</p> : null}
-      {phase === "no-results" ? <p>{translate(locale, "search-no-results")}</p> : null}
+      {phase === "no-results" && view ? (
+        <p>
+          {translate(locale, noResultsKey(view.state), {
+            count: displayCount(view.indexed, locale),
+          })}
+        </p>
+      ) : null}
       {phase === "results" && view ? (
         <ol className="search-results">
           {view.hits.map((hit, index) => (

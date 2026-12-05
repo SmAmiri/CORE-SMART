@@ -176,3 +176,7 @@ search-state-failed = Index failed
 search-state-building = Index building
 search-back-results = Back to results
 search-open-error = The result file could not be opened.
+search-no-results-ready = No results for this query. Index is ready ({ $count } files indexed).
+search-no-results-missing = No results for this query. The index is not built. Build it before searching again.
+search-no-results-stale = No results for this query. The index may be stale. Rebuild the index and try again.
+search-no-results-failed = No results for this query. The index failed. Rebuild the index and try again.
