@@ -118,7 +118,7 @@ and explicit rebuild only. M8.1 is complete; M8.2 local index is the next card.
 | V0.2.5 | Superseded: timeline view remains unscheduled. | Historical |
 | V0.2.6 | Superseded: gate evidence moves to M8.4. | Historical |
 
-## M8 - Local search and indexing (implementation complete, gate pending)
+## M8 - Local search and indexing (implementation complete, gate accepted 2026-12-05)
 
 Goal: find information across a workspace without making the index a source
 of truth. Based on ADR-0019 decision 11, cards are M8.1 search scope and
@@ -150,7 +150,7 @@ Status 2026-12-05 (M8.4): **complete** - read-only desktop search view with
 all states, keyboard navigation, visible focus, RTL-safe paths, line-focused
 result opening, docs and scripts/acceptance-m8.sh. M7 and M8.1 through M8.4
 are implemented; the V0.2.x series was stopped and its remaining cards moved
-into M8. The M8 gate remains maintainer-only.
+into M8. The M8 gate was accepted by the maintainer on 2026-12-05.
 
 Still unscheduled after v0.2: more method packs (OKR, RICE/ICE, pre-mortem,
 systems maps, spec-driven), WebAssembly code extensions, MCP client for the
@@ -160,12 +160,17 @@ Status 2026-12-05 (M8.5): **complete** - first search engine removed, ADR-0024 a
 scope confirmed as whole project folder with exclusions, and zero-result messages
 enriched in CLI and desktop.
 
-Next card: M9, the first write loop through proposals (awaiting an explicit
-maintainer instruction).
+Next card: M9.2 - kernel writer `SetCell`, row identity and the workflow/CLI
+payload. ADR-0025 is Accepted (clauses 1 to 8 as written, clause 9 amended to
+four cards); no product code has changed yet.
 
-Status 2026-12-05 (M9.1): **design only** - ADR-0025 is Proposed and the M8 gate
-evidence is recorded in M8-ACCEPTANCE.md; no product code, test, dependency or
-gate field changed.
+Status 2026-12-05 (M9.1): **closed** - ADR-0025 Accepted with all nine clauses
+decided, M8 gate accepted, M8-ACCEPTANCE.md filled and the four-card slicing
+recorded; no product code, test or dependency changed.
+
+Status 2026-12-05 (M9 cards): M9.2 kernel writer and CLI; M9.3 board control,
+reason, diff, Reject and audit kinds in the desktop review queue; M9.4 AI origin
+through MCP; M9.5 acceptance evidence and the M9 gate.
 
 A folder-backed board and a local search index now have their own accepted
 ADRs: ADR-0021, ADR-0022, ADR-0023 and ADR-0024; ADR-0024 holds the current

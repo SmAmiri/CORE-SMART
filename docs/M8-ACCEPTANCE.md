@@ -1,7 +1,7 @@
 # M8 gate evidence
 
-Status 2026-12-05: **implementation complete; gate pending the maintainer**.
-All fixtures are synthetic; no project content or personal data is included.
+Status 2026-12-05: **Accepted by the maintainer**. All fixtures are synthetic;
+no project content or personal data is included.
 
 ## Milestone summary
 
@@ -95,6 +95,6 @@ Raw output belongs in the session report; this file is the index.
 
 ## Gate decision (maintainer)
 
-- Result: _(maintainer to fill)_
-- Notes: _(maintainer to fill)_
-- Date: _(maintainer to fill)_
+- Result: Accepted
+- Notes: Evidence at commit 51bcdc1 (242 Rust tests, 50 desktop tests, acceptance-m8.sh PASS with workspace hash unchanged); CI run 47491913357 succeeded.
+- Date: 2026-12-05

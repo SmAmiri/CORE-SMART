@@ -1,8 +1,11 @@
 # ADR-0025: M9 task status change through reviewable proposals
 
-- Status: Proposed
+- Status: Accepted (2026-12-05, maintainer)
 - Date: 2026-12-05
 - Basis: ADR-0005, ADR-0006, ADR-0008, ADR-0014, ADR-0021, ADR-0022, ADR-0023, ADR-0024
+- Maintainer decision 2026-12-05: clauses 1 to 8 accepted as written; clause 9
+  accepted with amendment (four cards instead of six). No Accepted ADR text is
+  changed by this decision.
 
 ## Context
 
@@ -52,6 +55,7 @@ headers `Task` and `Status` and the rows `Alpha` and `Beta`.
    - Cost: one new writer branch, one new workflow encoder, one desktop target
      projection and tests for byte preservation. Option (b) would match the
      wrong region; option (c) would silently reformat the project file.
+   - Maintainer decision 2026-12-05: Accepted as written.
 2. **Row identity and ambiguity.**
    - Options: (a) an entity id column added to the existing `columns` map plus
      a hash of the exact source row; (b) a hash of the full row text plus the
@@ -68,6 +72,7 @@ headers `Task` and `Status` and the rows `Alpha` and `Beta`.
      the proposal must carry a structured edit instead of a bare `content`
      string; older proposals without that field must still decode. Options
      (c) and (d) are cheap but break under reordering or insertion.
+   - Maintainer decision 2026-12-05: Accepted as written.
 3. **M9 scope: table-backed board only.**
    - Options: (a) only the table-backed board; (b) both boards in one
      milestone; (c) only the folder-backed board.
@@ -79,6 +84,7 @@ headers `Task` and `Status` and the rows `Alpha` and `Beta`.
    - Cost: users of the folder-backed board still cannot change status in M9.
      The safer scope keeps each card to one session and avoids an irreversible
      filesystem operation.
+   - Maintainer decision 2026-12-05: Accepted as written.
 4. **Proposal origin: human and AI.**
    - Options: (a) human only, from the board; (b) human from the board and AI
      through the existing MCP proposal tool; (c) AI only.
@@ -88,6 +94,7 @@ headers `Task` and `Status` and the rows `Alpha` and `Beta`.
    - Cost: the MCP proposal payload needs the structured edit from clause 2,
      and the review page must label origin. No new transport or permission is
      introduced.
+   - Maintainer decision 2026-12-05: Accepted as written.
 5. **User experience and explicit approval.**
    - Options: (a) choose a new status on a board card, preview the diff, then
      approve or reject in the existing review page; (b) write immediately and
@@ -101,6 +108,7 @@ headers `Task` and `Status` and the rows `Alpha` and `Beta`.
    - Cost: one board control, a reason field, a diff preview for cell edits,
      a reject action and new en/fa strings with exact parity. No write occurs
      on selection, preview or proposal creation.
+   - Maintainer decision 2026-12-05: Accepted as written.
 6. **Git after apply.**
    - Options: (a) reuse `git.commit_on_apply` unchanged; (b) add a separate
      status-change git setting; (c) never commit status changes.
@@ -110,6 +118,7 @@ headers `Task` and `Status` and the rows `Alpha` and `Beta`.
    - Cost: when the setting is enabled, each accepted status change creates
      one commit of the bound file. Option (b) adds configuration for no
      behavioural gain; option (c) makes git history inconsistent.
+   - Maintainer decision 2026-12-05: Accepted as written.
 7. **Audit events.**
    - Options: (a) add an `ambiguous` event kind and start emitting the
      already-declared `rejected` kind when a human rejects a proposal; (b)
@@ -120,6 +129,7 @@ headers `Task` and `Status` and the rows `Alpha` and `Beta`.
      ids, edit kind and status labels, never local paths or personal data.
    - Cost: one enum addition, one desktop locale key per event kind and tests.
      Option (b) would hide a different failure behind the stale diagnostic.
+   - Maintainer decision 2026-12-05: Accepted as written.
 8. **Relation to ADR-0014.**
    - Options: (a) additive write type, no decision superseded; (b) amend
      decision 3, which names `field` and table row append as writable kinds.
@@ -131,21 +141,26 @@ headers `Task` and `Status` and the rows `Alpha` and `Beta`.
      no Accepted ADR text is edited either way.
    - Cost: none for (a). Option (b) changes the authority for writable kinds
      and needs explicit maintainer confirmation.
+   - Maintainer decision 2026-12-05: Accepted as written.
 9. **Acceptance criteria and card slicing.**
-   - Options: (a) M9.2 kernel writer and row identity, M9.3 workflow and CLI
-     payload, M9.4 board and review UX, M9.5 MCP origin, M9.6 acceptance
-     evidence and gate; (b) one large implementation card; (c) ship M9.4
-     without M9.2 tests.
+   - Options: (a) four cards - M9.2 kernel writer `SetCell`, row identity,
+     structured edit in the proposal and workflow/CLI payload; M9.3 board
+     control, reason field, diff preview, Reject action and audit kinds in the
+     desktop review queue; M9.4 AI origin through MCP `create_proposal`; M9.5
+     acceptance evidence and the M9 gate; (b) one large implementation card;
+     (c) ship the desktop card without kernel tests.
    - Recommendation: (a). Each card is one session with raw output from the
      five standard checks. Mandatory tests cover a stale file hash, a missing
      row, multiple matching rows, byte-for-byte preservation of the rest of
      the file including CRLF and table spacing, Persian and RTL status values
      and file names, no absolute paths in proposal/audit/UI output, and an
-     unchanged workspace hash before approval. The M8 gate stays pending;
-     no gate field is filled here.
-   - Cost: six small cards instead of one large one, with a short checkpoint
-     between each. Option (b) makes the write path hard to review; option (c)
-     removes the safety evidence.
+     unchanged workspace hash before approval. The M9 gate stays pending until
+     M9.5; no gate field is filled before then.
+   - Cost: four small cards instead of six or one large one, with a short
+     checkpoint between each. Option (b) makes the write path hard to review;
+     option (c) removes the safety evidence.
+   - Maintainer decision 2026-12-05: Accepted with amendment; the four-card
+     slicing above replaces the earlier six-card option.
 
 ## Consequences
 
@@ -153,8 +168,8 @@ The board remains a projection until a human approves, so opening or browsing
 a workspace still writes nothing into it (ADR-0006). An approved change goes
 through the existing hash-checked, atomic, audited path (ADR-0014). A stale
 file or an unidentifiable row stops the write instead of guessing. Folder-backed
-status changes remain out of scope until their own decision. This ADR stays
-Proposed until the maintainer accepts or rejects each clause separately.
+status changes remain out of scope until their own decision. This ADR was
+Accepted on 2026-12-05; each clause records its own maintainer decision above.
 
 ## Alternatives considered
 
@@ -166,17 +181,17 @@ Proposed until the maintainer accepts or rejects each clause separately.
 - Folder move or rename in M9 (deferred: needs collision and rollback rules).
 - AI auto-apply (rejected: ADR-0008 and ADR-0019 decision 8).
 
-## Maintainer decision required
+## Maintainer decision
 
-Accept, reject or amend each clause independently. No clause becomes active
-before its decision is recorded here by the maintainer.
+On 2026-12-05 the maintainer accepted clauses 1 to 8 as written and clause 9
+with the four-card amendment. All nine clauses are now active.
 
-- [ ] Clause 1: new `set cell` write type
-- [ ] Clause 2: row identity, stale and ambiguous behaviour
-- [ ] Clause 3: table-backed board scope only
-- [ ] Clause 4: human and AI proposal origins
-- [ ] Clause 5: board selection, reason, diff and explicit approve/reject
-- [ ] Clause 6: reuse `git.commit_on_apply`
-- [ ] Clause 7: audit event kinds
-- [ ] Clause 8: additive relation to ADR-0014
-- [ ] Clause 9: acceptance criteria and card slicing
+- [x] Clause 1: new `set cell` write type
+- [x] Clause 2: row identity, stale and ambiguous behaviour
+- [x] Clause 3: table-backed board scope only
+- [x] Clause 4: human and AI proposal origins
+- [x] Clause 5: board selection, reason, diff and explicit approve/reject
+- [x] Clause 6: reuse `git.commit_on_apply`
+- [x] Clause 7: audit event kinds
+- [x] Clause 8: additive relation to ADR-0014
+- [x] Clause 9: acceptance criteria and card slicing (four cards)

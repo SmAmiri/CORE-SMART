@@ -41,11 +41,10 @@ GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
 
 ## 3. Current state (verified 2026-12-05)
 
-Repository: public CORE-SMART, branch main, remote origin. HEAD and origin/main
-are both 51bcdc1; ahead/behind is 0/0 and the working tree is clean at the
-verification point. Work from a local clone; no local path is recorded here.
-The public tag v0.1.0 remains at the release commit; no new tag or release was
-created.
+Repository: public CORE-SMART, branch main, remote origin. Verified at 51bcdc1
+(0/0, clean working tree) before the M9 decision commit; work from a local
+clone and no local path is recorded here. The public tag v0.1.0 remains at the
+release commit; no new tag or release was created.
 
 | Area | Verified current state |
 |---|---|
@@ -55,11 +54,11 @@ created.
 | M7 | ADR-0019 Accepted; ordering superseded by ADR-0020; M7.1-M7.5 complete |
 | V0.2.x | V0.2.1 and V0.2.2 complete; numbering stopped, remaining ideas moved to M8 |
 | M8 | ADR-0022, ADR-0023 and ADR-0024 Accepted; M8.1-M8.5 complete; search is read-only |
-| Gate M8 | Implementation and evidence complete, pending the maintainer; see [M8-ACCEPTANCE.md](M8-ACCEPTANCE.md) |
-| M9 | ADR-0025 Proposed (M9.1 design only); no product code, tests or dependencies changed |
+| Gate M8 | Accepted by the maintainer (2026-12-05); see [M8-ACCEPTANCE.md](M8-ACCEPTANCE.md) |
+| M9 | ADR-0025 Accepted (2026-12-05): clauses 1-8 as written, clause 9 amended to four cards (M9.2 kernel/CLI, M9.3 desktop, M9.4 MCP, M9.5 gate); M9.1 is closed and M9.2 is next; no product code changed yet |
 | v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
 | Identity | Published history uses the noreply identity (ADR-0018, Accepted) |
-| Verification | 242 Rust tests and 50 desktop tests green at 51bcdc1; five standard checks and acceptance-m8.sh exit 0 |
+| Verification | 242 Rust tests and 50 desktop tests green at 51bcdc1; five standard checks and acceptance-m8.sh exit 0; CI run 47491913357 succeeded |
 
 Only the maintainer may accept a gate or move an ADR to Accepted. AI must
 never make the repository public, publish releases, force-push or fill a

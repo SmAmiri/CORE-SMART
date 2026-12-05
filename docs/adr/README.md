@@ -26,7 +26,7 @@
 | [0022](0022-m8-local-search-scope-and-disposable-index.md) | M8 search scope: binding-driven SQLite FTS5 disposable index (decision 2 superseded) | Accepted |
 | [0023](0023-m8-full-text-search-engine-and-language.md) | M8 full-text engine, query language and workspace discovery (decision 2 supersedes ADR-0022 decision 2) | Accepted |
 | [0024](0024-m8-search-scope-whole-project-with-exclusions.md) | M8 whole-project search scope with exclusions; first engine removed | Accepted |
-| [0025](0025-m9-task-status-change-through-reviewable-proposals.md) | M9 task status change through reviewable proposals | Proposed |
+| [0025](0025-m9-task-status-change-through-reviewable-proposals.md) | M9 task status change through reviewable proposals; four-card slicing | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
@@ -40,3 +40,7 @@ ADR-0022 was accepted on 2026-12-04; M8.2 local index implementation is authoris
 
 ADR-0023 was accepted on 2026-12-05 for the full M8 engine, scope and query
 language by explicit maintainer decision.
+
+ADR-0025 was accepted on 2026-12-05: clauses 1 to 8 as written and clause 9
+with the four-card M9 slicing. It supersedes no numbered decision of an earlier
+Accepted ADR.
