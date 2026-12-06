@@ -103,6 +103,26 @@ describe("board setup view", () => {
     expect(html).not.toContain("<select");
   });
 
+  it("shows short helper text on every setup step", () => {
+    const table = render({ selected, titleHeader: "Task", statusHeader: "Status" });
+    expect(table).toContain("Pick the table that holds your tasks");
+    expect(table).toContain("Choose the column that names each task.");
+    expect(table).toContain("Choose the column that holds the current status.");
+    expect(table).toContain("Optional: choose a column with a stable identifier.");
+    expect(table).toContain("This is how many cards the board will show.");
+    const frontmatter = render({ selectedFrontmatter: report.frontmatter[0] });
+    expect(frontmatter).toContain("Pick the front-matter key that holds the status.");
+    expect(frontmatter).toContain("Use a file pattern such as notes/*.md");
+    expect(frontmatter).toContain("Optional: pick a key used as the card title.");
+    const persian = render({
+      selected,
+      titleHeader: "Task",
+      statusHeader: "Status",
+      locale: "fa",
+    });
+    expect(persian).toContain("جدولی را انتخاب کنید که وظایف شما در آن است.");
+  });
+
   it("shows the mapping selects and disabled confirm for a selection", () => {
     const html = render({ selected, titleHeader: "Task", statusHeader: "Status" });
     expect(html).toContain("<select");

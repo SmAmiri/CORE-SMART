@@ -55,6 +55,7 @@ export function BoardSetupView({
   return (
     <section className="decision-form board-setup" dir={locale === "fa" ? "rtl" : "ltr"}>
       <h4>{translate(locale, "setup-title")}</h4>
+      <p className="help">{translate(locale, "setup-help-table")}</p>
       {report ? (
         <p>
           {translate(locale, "setup-count", {
@@ -117,6 +118,7 @@ export function BoardSetupView({
       ) : null}
       {selected ? (
         <div>
+          <p className="help">{translate(locale, "setup-help-table")}</p>
           <label>
             {translate(locale, "setup-map-title")}
             <select value={titleHeader} onChange={(event) => onTitle?.(event.target.value)}>
@@ -127,6 +129,7 @@ export function BoardSetupView({
               ))}
             </select>
           </label>
+          <p className="help">{translate(locale, "setup-help-title")}</p>
           <label>
             {translate(locale, "setup-map-status")}
             <select value={statusHeader} onChange={(event) => onStatus?.(event.target.value)}>
@@ -137,6 +140,7 @@ export function BoardSetupView({
               ))}
             </select>
           </label>
+          <p className="help">{translate(locale, "setup-help-status")}</p>
           <label>
             {translate(locale, "setup-map-id")}
             <select value={idHeader} onChange={(event) => onId?.(event.target.value)}>
@@ -148,7 +152,9 @@ export function BoardSetupView({
               ))}
             </select>
           </label>
+          <p className="help">{translate(locale, "setup-help-id")}</p>
           <h4>{translate(locale, "setup-preview")}</h4>
+          <p className="help">{translate(locale, "setup-help-preview")}</p>
           <p>
             {translate(locale, "board-card-count", {
               count: formatCount(locale, previewTotal),
@@ -165,6 +171,7 @@ export function BoardSetupView({
       ) : null}
       {selectedFrontmatter ? (
         <div>
+          <p className="help">{translate(locale, "setup-help-key")}</p>
           <p>
             {translate(locale, "setup-map-key")}: <b>{selectedFrontmatter.key}</b>
           </p>
@@ -172,6 +179,7 @@ export function BoardSetupView({
             {translate(locale, "setup-glob")}
             <input type="text" value={glob} onChange={(event) => onGlob?.(event.target.value)} />
           </label>
+          <p className="help">{translate(locale, "setup-help-glob")}</p>
           <label>
             {translate(locale, "setup-title-key")}
             <select value={titleKey} onChange={(event) => onTitleKey?.(event.target.value)}>
@@ -183,6 +191,7 @@ export function BoardSetupView({
               ))}
             </select>
           </label>
+          <p className="help">{translate(locale, "setup-help-title-key")}</p>
           <h4>{translate(locale, "setup-preview")}</h4>
           <p>
             {translate(locale, "setup-preview-files", {

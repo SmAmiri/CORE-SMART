@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use coresmart_cli::workflow;
-use coresmart_core::proposal::{Origin, Proposal};
+use coresmart_core::proposal::{Origin, Proposal, ProposedEdit};
 use coresmart_core::{
     parse_tables, replace_cell, resolve_bindings, Error, Manifest, Result, STATUS_FIELD,
 };
@@ -35,6 +35,10 @@ pub struct ProposalView {
     pub content: String,
     pub base_hash: String,
     pub reason: String,
+    /// Relative file to name in the plain approval confirmation.
+    pub file: String,
+    /// New value to name in the plain approval confirmation.
+    pub value: String,
 }
 
 /// Read-only before/after of one status cell, computed with the same helper
@@ -49,6 +53,11 @@ pub struct CellDiffView {
 }
 
 fn view(proposal: &Proposal) -> ProposalView {
+    let (file, value) = match &proposal.edit {
+        Some(ProposedEdit::SetFrontMatter { file, value, .. }) => (file.clone(), value.clone()),
+        Some(ProposedEdit::SetCell { value, .. }) => (String::new(), value.clone()),
+        None => (String::new(), proposal.content.trim_end().to_string()),
+    };
     ProposalView {
         id: proposal.id.clone(),
         binding: proposal.binding.clone(),
@@ -57,7 +66,26 @@ fn view(proposal: &Proposal) -> ProposalView {
         content: proposal.content.clone(),
         base_hash: proposal.base_hash.clone(),
         reason: proposal.reason.clone(),
+        file,
+        value,
     }
+}
+
+/// Fill in the relative file from the manifest or saved profile in force.
+fn view_for(root: &Path, data_dir: &Path, proposal: &Proposal) -> ProposalView {
+    let mut result = view(proposal);
+    if result.file.is_empty() {
+        if let Ok(resolution) = coresmart_core::profile::resolve(root, data_dir) {
+            if let Some(binding) = resolution.manifest.bindings.get(&proposal.binding) {
+                result.file = binding
+                    .file
+                    .clone()
+                    .or_else(|| binding.path.clone())
+                    .unwrap_or_default();
+            }
+        }
+    }
+    result
 }
 
 fn writable(kind: &str, binding: &str) -> Result<()> {
@@ -175,7 +203,7 @@ pub fn propose_status_in(
             workflow::propose_status(root, data_dir, binding, row, value, reason, Origin::Human)?
         }
     };
-    Ok(view(&proposal))
+    Ok(view_for(root, data_dir, &proposal))
 }
 
 pub fn propose_status(
@@ -312,7 +340,7 @@ pub fn approve_in(
     id: &str,
 ) -> std::result::Result<ProposalView, &'static str> {
     match workflow::apply(root, data_dir, id) {
-        Ok(proposal) => Ok(view(&proposal)),
+        Ok(proposal) => Ok(view_for(root, data_dir, &proposal)),
         Err(Error::StaleHash { .. }) => Err("stale"),
         Err(Error::AmbiguousRow { .. }) => Err("ambiguous"),
         Err(Error::ProposalNotFound(_)) => Err("not-found"),
@@ -577,6 +605,28 @@ columns = { status = "status", title = "title" }
         )
         .expect("task");
         root
+    }
+
+    #[test]
+    fn approval_result_names_the_file_and_the_new_value() {
+        let root = status_fixture();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let proposal = propose_status_in(
+            &root,
+            &data,
+            "tasks",
+            1,
+            "in progress",
+            "board review",
+            None,
+        )
+        .expect("proposal");
+        assert_eq!(proposal.file, "control/tasks.md");
+        assert_eq!(proposal.value, "in progress");
+
+        let applied = approve_in(&root, &data, &proposal.id).expect("apply");
+        assert_eq!(applied.file, "control/tasks.md");
+        assert_eq!(applied.value, "in progress");
     }
 
     #[test]

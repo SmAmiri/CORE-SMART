@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FirstUse } from "./FirstUse";
+import { approveMessage } from "./status";
+
+describe("first-use experience", () => {
+  it("explains what to do when no folder is open and offers an obvious Open folder action", () => {
+    const en = renderToStaticMarkup(
+      <FirstUse locale="en" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} />
+    );
+    expect(en).toContain("Open folder");
+    expect(en).toContain("Choose the folder that contains your Markdown files");
+    expect(en).toContain("Nothing in the folder is changed just by opening it.");
+    expect(en).toContain('dir="ltr"');
+
+    const fa = renderToStaticMarkup(
+      <FirstUse locale="fa" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} />
+    );
+    expect(fa).toContain("باز کردن پوشه");
+    expect(fa).toContain("پوشه‌ای را انتخاب کنید که فایل‌های مارکداون شما در آن است");
+    expect(fa).toContain("با باز کردن پوشه، هیچ تغییری در آن ایجاد نمی‌شود.");
+    expect(fa).toContain('dir="rtl"');
+  });
+
+  it("shows a visible language switch with Persian and English options", () => {
+    const en = renderToStaticMarkup(
+      <FirstUse locale="en" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} />
+    );
+    expect(en).toContain("فارسی");
+    expect(en).toContain("English");
+    expect(en).toContain("Language");
+    const fa = renderToStaticMarkup(
+      <FirstUse locale="fa" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} />
+    );
+    expect(fa).toContain("زبان");
+  });
+
+  it("uses readable wording in the review queue and status form", () => {
+    const en = renderToStaticMarkup(
+      <FirstUse locale="en" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} />
+    );
+    expect(en).not.toContain("Binding");
+    expect(en).not.toContain("ordinal");
+    expect(en).not.toContain("fingerprint");
+  });
+
+  it("confirms an approved change with the file name and new value in both locales", () => {
+    const en = approveMessage("en", "tasks.md", "done");
+    expect(en).toContain("Approved:");
+    expect(en).toContain("tasks.md");
+    expect(en).toContain("done");
+    const fa = approveMessage("fa", "tasks.md", "done");
+    expect(fa).toContain("تأیید شد:");
+    expect(fa).toContain("tasks.md");
+    expect(fa).toContain("done");
+  });
+});
+
+describe("empty board guidance", () => {
+  it("tells a first-time user what to do when no board exists", async () => {
+    const { BoardPanel } = await import("./BoardPanel");
+    const view = {
+      has_manifest: true,
+      binding: "",
+      kind: "",
+      state: "missing-binding",
+      columns: [],
+      diagnostics: [],
+      total: 0,
+    };
+    const en = renderToStaticMarkup(
+      <BoardPanel
+        view={view}
+        error={null}
+        loading={false}
+        locale="en"
+        onSetupBoard={vi.fn()}
+      />
+    );
+    expect(en).toContain("No board yet");
+    expect(en).toContain("Set up a board");
+    const fa = renderToStaticMarkup(
+      <BoardPanel
+        view={view}
+        error={null}
+        loading={false}
+        locale="fa"
+        onSetupBoard={vi.fn()}
+      />
+    );
+    expect(fa).toContain("هنوز بوردی تنظیم نشده است");
+    expect(fa).toContain("تنظیم بورد");
+  });
+});

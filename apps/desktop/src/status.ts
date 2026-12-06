@@ -1,6 +1,7 @@
 import type { BoardView } from "./generated/BoardView";
 import type { Locale } from "./i18n";
 import { diffLines, type DiffLine } from "./diff";
+import { translate } from "./i18n";
 
 export const CUSTOM_STATUS = "__custom__";
 
@@ -27,4 +28,9 @@ export function formatCount(locale: Locale, count: number): string {
 
 export function originKey(origin: string): string {
   return origin === "ai" ? "origin-ai" : "origin-human";
+}
+
+/** Plain confirmation after approval: the file and its new value. */
+export function approveMessage(locale: Locale, file: string, value: string): string {
+  return translate(locale, "approve-confirmation", { file, value });
 }

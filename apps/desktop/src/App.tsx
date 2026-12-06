@@ -15,6 +15,7 @@ import type { PackChoice } from "./generated/PackChoice";
 import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
 import { BoardSetup } from "./BoardSetup";
+import { FirstUse } from "./FirstUse";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -34,7 +35,7 @@ import {
   selectionFor,
   usableCandidates,
 } from "./onboard";
-import { bindingCounts, shortHash } from "./hub";
+import { bindingCounts } from "./hub";
 import { anomalyKey, cockpitCounts, freshnessKey, getCockpit, slotKey } from "./cockpit";
 import { bindingsForPacks, buildWizardManifest, exportWizardManifest, listWizardPacks, saveWizardManifest } from "./wizard";
 import { CodeEditor } from "./CodeEditor";
@@ -46,7 +47,7 @@ import {
   rejectDecision,
   statusPreview,
 } from "./decision";
-import { CUSTOM_STATUS, originKey, statusChoices } from "./status";
+import { approveMessage, CUSTOM_STATUS, originKey, statusChoices } from "./status";
 import { diffLines } from "./diff";
 import { auditKindKey, reviewQueue, statusKey } from "./review";
 import { DEFAULT_LOCALE, textDirection, translate, type Locale } from "./i18n";
@@ -111,6 +112,7 @@ export function App() {
   const [statusReason, setStatusReason] = useState("");
   const [cellDiff, setCellDiff] = useState<CellDiffView | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [approvalMessage, setApprovalMessage] = useState<string | null>(null);
   const [searchFile, setSearchFile] = useState<{ relative: string; text: string; line: number } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
 
@@ -194,8 +196,6 @@ export function App() {
     };
   }, [rootPath, bindingId]);
 
-  const nextLocale: Locale = locale === "fa" ? "en" : "fa";
-
   const writableBindings = view?.bindings.filter(
     (binding) => binding.kind === "field" || binding.kind === "table"
   ) ?? [];
@@ -264,7 +264,8 @@ export function App() {
   async function handleApproveFromReview(id: string): Promise<void> {
     if (!rootPath) return;
     try {
-      await approveDecision(rootPath, id);
+      const approved = await approveDecision(rootPath, id);
+      setApprovalMessage(approveMessage(locale, approved.file, approved.value));
       setReview(await reviewQueue(rootPath));
       setView(await openWorkspace(rootPath));
       setDecisionError(null);
@@ -302,6 +303,7 @@ export function App() {
         board.kind === "frontmatter" ? selectedCard.relative : null
       );
       setStatusError(null);
+      setApprovalMessage(null);
       setReview(await reviewQueue(rootPath));
     } catch {
       setStatusError("failed");
@@ -333,7 +335,8 @@ export function App() {
     if (!rootPath || !proposal) return;
     const binding = proposal.binding;
     try {
-      await approveDecision(rootPath, proposal.id);
+      const approved = await approveDecision(rootPath, proposal.id);
+      setApprovalMessage(approveMessage(locale, approved.file, approved.value));
       setProposal(null);
       setDecisionError(null);
       setView(await openWorkspace(rootPath));
@@ -347,6 +350,7 @@ export function App() {
 
   async function handleOpen(): Promise<void> {
     setFailed(false);
+    setApprovalMessage(null);
     const path = await pickDirectory();
     if (!path) return;
     try {
@@ -568,31 +572,25 @@ export function App() {
       <header className="shell-header">
         <h1>{translate(locale, "app-name")}</h1>
         <p>{translate(locale, "app-tagline")}</p>
-        <button type="button" onClick={() => setLocale(nextLocale)}>
-          {translate(locale, "action-switch-locale")}
-        </button>
+        <label className="language-switch">
+          {translate(locale, "language-label")}
+          <select value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>
+            <option value="fa">{translate(locale, "language-fa")}</option>
+            <option value="en">{translate(locale, "language-en")}</option>
+          </select>
+        </label>
       </header>
       {failed ? <p role="alert">{translate(locale, "error-open-workspace")}</p> : null}
       {view === null ? (
-        <section className="shell-status">
-          <h2>{translate(locale, "hub-recent")}</h2>
-          <button type="button" onClick={() => void handleOpen()}>
-            {translate(locale, "action-open-workspace")}
-          </button>
-          {recent.length === 0 ? (
-            <p>{translate(locale, "hub-recent-empty")}</p>
-          ) : (
-            <ul>
-              {recent.map((item) => (
-                <li key={item.hash}>
-                  {item.name} · {shortHash(item.hash)}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p>{translate(locale, "hub-recent-hint")}</p>
+        <div>
+          <FirstUse
+            locale={locale}
+            recent={recent}
+            onOpen={() => void handleOpen()}
+            onLocale={setLocale}
+          />
           {info ? <p>{info.version}</p> : null}
-        </section>
+        </div>
       ) : (
         <section className="shell-status">
           <h2>{view.has_manifest ? view.name : translate(locale, "error-manifest-not-found")}</h2>
@@ -704,6 +702,9 @@ export function App() {
             {review ? (
               <section className="review-queue">
                 <h3>{translate(locale, "review-title")}</h3>
+                {approvalMessage ? (
+                  <p role="status" className="approval-confirmation">{approvalMessage}</p>
+                ) : null}
                 <h4>{translate(locale, "review-proposals")}</h4>
                 {review.items.length === 0 ? (
                   <p>{translate(locale, "review-empty")}</p>
@@ -834,6 +835,7 @@ export function App() {
                 {board && board.state === "valid" && board.binding ? (
                   <section className="decision-form status-form">
                     <h4>{translate(locale, "status-change-title")}</h4>
+                    <p className="help">{translate(locale, "status-help-select")}</p>
                     {selectedCard ? (
                       <p>
                         {translate(locale, "status-selected")} {selectedCard.title}
@@ -868,6 +870,7 @@ export function App() {
                         />
                       </label>
                     ) : null}
+                    <p className="help">{translate(locale, "status-help-value")}</p>
                     <label>
                       {translate(locale, "status-reason")}
                       <textarea
@@ -875,6 +878,7 @@ export function App() {
                         onChange={(event) => setStatusReason(event.target.value)}
                       />
                     </label>
+                    <p className="help">{translate(locale, "status-help-reason")}</p>
                     <h4>{translate(locale, "status-preview")}</h4>
                     <div className="diff" aria-live="polite">
                       {cellDiff
@@ -886,6 +890,7 @@ export function App() {
                           ))
                         : null}
                     </div>
+                    <p className="help">{translate(locale, "status-help-preview")}</p>
                     <button
                       type="button"
                       disabled={!selectedCard || !selectedStatusValue() || !statusReason.trim()}
