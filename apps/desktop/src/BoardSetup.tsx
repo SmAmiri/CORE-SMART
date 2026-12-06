@@ -8,6 +8,114 @@ import type { TableCandidate } from "./generated/TableCandidate";
 import { translate, type Locale } from "./i18n";
 import { formatCount } from "./status";
 
+export function BoardSetupView({
+  locale,
+  report,
+  selected,
+  titleHeader,
+  statusHeader,
+  idHeader,
+  previewTotal,
+  saved,
+  error,
+  onChoose,
+  onTitle,
+  onStatus,
+  onId,
+  onConfirm,
+}: {
+  locale: Locale;
+  report: OnboardReport | null;
+  selected: TableCandidate | null;
+  titleHeader: string;
+  statusHeader: string;
+  idHeader: string;
+  previewTotal: number;
+  saved: ProfileSetupView | null;
+  error: boolean;
+  onChoose?: (candidate: TableCandidate) => void;
+  onTitle?: (value: string) => void;
+  onStatus?: (value: string) => void;
+  onId?: (value: string) => void;
+  onConfirm?: () => void;
+}) {
+  return (
+    <section className="decision-form board-setup" dir={locale === "fa" ? "rtl" : "ltr"}>
+      <h4>{translate(locale, "setup-title")}</h4>
+      {report ? (
+        <p>
+          {translate(locale, "setup-count", {
+            count: formatCount(locale, report.candidates.length),
+          })}
+        </p>
+      ) : null}
+      <ul>
+        {(report?.candidates ?? []).map((candidate) => (
+          <li key={candidateSetupKey(candidate.relative, candidate.ordinal)}>
+            <button type="button" onClick={() => onChoose?.(candidate)}>
+              {candidate.relative} · {translate(locale, "setup-table-number")}{" "}
+              {formatCount(locale, candidate.ordinal + 1)} · {candidate.headers.join(" | ")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {report?.candidates.length === 0 ? (
+        <p>{translate(locale, "setup-no-candidates")}</p>
+      ) : null}
+      {selected ? (
+        <div>
+          <label>
+            {translate(locale, "setup-map-title")}
+            <select value={titleHeader} onChange={(event) => onTitle?.(event.target.value)}>
+              {selected.headers.map((header) => (
+                <option key={header} value={header}>
+                  {header}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {translate(locale, "setup-map-status")}
+            <select value={statusHeader} onChange={(event) => onStatus?.(event.target.value)}>
+              {selected.headers.map((header) => (
+                <option key={header} value={header}>
+                  {header}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {translate(locale, "setup-map-id")}
+            <select value={idHeader} onChange={(event) => onId?.(event.target.value)}>
+              <option value="">{translate(locale, "setup-id-none")}</option>
+              {selected.headers.map((header) => (
+                <option key={header} value={header}>
+                  {header}
+                </option>
+              ))}
+            </select>
+          </label>
+          <h4>{translate(locale, "setup-preview")}</h4>
+          <p>
+            {translate(locale, "board-card-count", {
+              count: formatCount(locale, previewTotal),
+            })}
+          </p>
+          <button
+            type="button"
+            disabled={!statusHeader || !titleHeader}
+            onClick={() => onConfirm?.()}
+          >
+            {translate(locale, "setup-confirm")}
+          </button>
+        </div>
+      ) : null}
+      {saved ? <p>{translate(locale, "setup-saved")}</p> : null}
+      {error ? <p role="alert">{translate(locale, "setup-error")}</p> : null}
+    </section>
+  );
+}
+
 export function BoardSetup({
   root,
   locale,
@@ -88,74 +196,21 @@ export function BoardSetup({
   }
 
   return (
-    <section className="decision-form board-setup">
-      <h4>{translate(locale, "setup-title")}</h4>
-      {report ? (
-        <p>
-          {translate(locale, "setup-count", {
-            count: formatCount(locale, report.candidates.length),
-          })}
-        </p>
-      ) : null}
-      <ul>
-        {(report?.candidates ?? []).map((candidate) => (
-          <li key={candidateSetupKey(candidate.relative, candidate.ordinal)}>
-            <button type="button" onClick={() => choose(candidate)}>
-              {candidate.relative} · {translate(locale, "setup-table-number")}{" "}
-              {formatCount(locale, candidate.ordinal + 1)} · {candidate.headers.join(" | ")}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {report?.candidates.length === 0 ? (
-        <p>{translate(locale, "setup-no-candidates")}</p>
-      ) : null}
-      {selected ? (
-        <div>
-          <label>
-            {translate(locale, "setup-map-title")}
-            <select value={titleHeader} onChange={(event) => setTitleHeader(event.target.value)}>
-              {selected.headers.map((header) => (
-                <option key={header} value={header}>
-                  {header}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {translate(locale, "setup-map-status")}
-            <select value={statusHeader} onChange={(event) => setStatusHeader(event.target.value)}>
-              {selected.headers.map((header) => (
-                <option key={header} value={header}>
-                  {header}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {translate(locale, "setup-map-id")}
-            <select value={idHeader} onChange={(event) => setIdHeader(event.target.value)}>
-              <option value="">{translate(locale, "setup-id-none")}</option>
-              {selected.headers.map((header) => (
-                <option key={header} value={header}>
-                  {header}
-                </option>
-              ))}
-            </select>
-          </label>
-          <h4>{translate(locale, "setup-preview")}</h4>
-          <p>
-            {translate(locale, "board-card-count", {
-              count: formatCount(locale, preview?.total ?? 0),
-            })}
-          </p>
-          <button type="button" disabled={!statusHeader || !titleHeader} onClick={() => void confirm()}>
-            {translate(locale, "setup-confirm")}
-          </button>
-        </div>
-      ) : null}
-      {saved ? <p>{translate(locale, "setup-saved")}</p> : null}
-      {error ? <p role="alert">{translate(locale, "setup-error")}</p> : null}
-    </section>
+    <BoardSetupView
+      locale={locale}
+      report={report}
+      selected={selected}
+      titleHeader={titleHeader}
+      statusHeader={statusHeader}
+      idHeader={idHeader}
+      previewTotal={preview?.total ?? 0}
+      saved={saved}
+      error={error}
+      onChoose={choose}
+      onTitle={setTitleHeader}
+      onStatus={setStatusHeader}
+      onId={setIdHeader}
+      onConfirm={() => void confirm()}
+    />
   );
 }

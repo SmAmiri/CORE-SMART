@@ -71,4 +71,33 @@ describe("status change helpers", () => {
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain("board-card selected");
   });
+
+  it("renders stale and ambiguous profile states in both locales", () => {
+    const stale = renderToStaticMarkup(
+      <BoardPanel view={{ ...view, state: "stale-profile" }} error={null} loading={false} locale="en" />
+    );
+    expect(stale).toContain("Board profile is stale");
+    const ambiguous = renderToStaticMarkup(
+      <BoardPanel
+        view={{ ...view, state: "ambiguous-profile" }}
+        error={null}
+        loading={false}
+        locale="fa"
+      />
+    );
+    expect(ambiguous).toContain("پروفایل بورد مبهم است");
+  });
+
+  it("shows a shadowed profile as a diagnostic without hiding the board", () => {
+    const html = renderToStaticMarkup(
+      <BoardPanel
+        view={{ ...view, diagnostics: ["saved profile is shadowed by the in-project manifest"] }}
+        error={null}
+        loading={false}
+        locale="en"
+      />
+    );
+    expect(html).toContain("shadowed");
+    expect(html).toContain("Alpha");
+  });
 });

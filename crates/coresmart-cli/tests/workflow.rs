@@ -521,7 +521,7 @@ fn apply_of_a_status_proposal_rejects_a_stale_file() {
 }
 
 #[test]
-fn apply_of_a_status_proposal_logs_an_ambiguous_row_without_writing() {
+fn propose_refuses_an_ambiguous_row_and_writes_nothing() {
     let text = "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Alpha | open |\n";
     let fixture = status_fixture(text);
     let error = propose_status(
@@ -538,6 +538,52 @@ fn apply_of_a_status_proposal_logs_an_ambiguous_row_without_writing() {
     assert!(matches!(error, Error::AmbiguousRow { matches: 2 }));
     assert_eq!(fs::read_to_string(&fixture.target).unwrap(), text);
     assert!(store_of(&fixture).list().unwrap().is_empty());
+}
+
+#[test]
+fn apply_of_a_hand_made_ambiguous_proposal_logs_and_marks_it() {
+    use coresmart_core::proposal::{workspace_dir, Proposal, ProposedEdit, RowKey};
+    use coresmart_core::row_hash;
+
+    let text = "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Alpha | open |\n";
+    let fixture = status_fixture(text);
+    let bytes = fs::read(&fixture.target).unwrap();
+    let proposal = Proposal::new_set_cell(
+        Origin::Human,
+        "tasks",
+        "done",
+        sha256_hex(&bytes),
+        ProposedEdit::SetCell {
+            binding: "tasks".to_string(),
+            index: 0,
+            header: "Status".to_string(),
+            key: RowKey {
+                hash: row_hash("| Alpha | open |"),
+                id: None,
+            },
+            value: "done".to_string(),
+        },
+        "hand made",
+    );
+    Store::new(workspace_dir(&fixture.data, &fixture.root).unwrap())
+        .create(&proposal)
+        .unwrap();
+
+    let error = apply(&fixture.root, &fixture.data, &proposal.id).unwrap_err();
+
+    assert!(matches!(error, Error::AmbiguousRow { matches: 2 }));
+    assert_eq!(fs::read_to_string(&fixture.target).unwrap(), text);
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Ambiguous
+    );
+    let events = audit_of(&fixture).read_all().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].kind, EventKind::Ambiguous);
 }
 
 #[test]

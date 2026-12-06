@@ -251,6 +251,28 @@ fn profile_and_artifact_identity_use_one_hash() {
 }
 
 #[test]
+fn a_fingerprint_round_trips_through_save_and_load() {
+    let f = fixture(
+        "| Task | Status |\n| --- | --- |\n| Alpha | open |\n",
+        "tasks.md",
+    );
+    let manifest = manifest_from_selection(&f.root, &selection("tasks.md", 1)).unwrap();
+    let written = to_text(&manifest).unwrap();
+    save(&f.root, &f.data, &written).unwrap();
+
+    let loaded = load_saved(&f.root, &f.data).unwrap().unwrap();
+    let fingerprint = TableFingerprint::from_binding(&loaded.bindings["board"]).unwrap();
+
+    assert_eq!(fingerprint.relative, "tasks.md");
+    assert_eq!(fingerprint.ordinal, 0);
+    assert_eq!(
+        fingerprint.headers,
+        vec!["Task".to_string(), "Status".to_string()]
+    );
+    assert_eq!(fingerprint.check(&f.root).unwrap(), FingerprintState::Valid);
+}
+
+#[test]
 fn a_zero_or_multiple_table_match_is_never_guessed() {
     let f = fixture(TABLE, "tasks.md");
     let fingerprint = TableFingerprint {
