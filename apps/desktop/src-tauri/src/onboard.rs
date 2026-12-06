@@ -32,6 +32,10 @@ pub struct TableCandidate {
     pub status_hint: Option<String>,
     pub usable: bool,
     pub reasons: Vec<String>,
+    /// Advisory hints only; they never preselect.
+    pub hint_status: Option<String>,
+    pub hint_title: Option<String>,
+    pub hint_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -109,6 +113,9 @@ pub fn scan(root: &Path) -> Result<OnboardReport> {
                 status_hint: candidate.status_hint,
                 usable: candidate.usable,
                 reasons: candidate.reasons.into_iter().map(str::to_string).collect(),
+                hint_status: candidate.hints.status,
+                hint_title: candidate.hints.title,
+                hint_id: candidate.hints.id,
             })
             .collect(),
         diagnostics: report
@@ -155,6 +162,9 @@ fn from_kernel(report: coresmart_core::OnboardReport) -> OnboardReport {
                 status_hint: candidate.status_hint,
                 usable: candidate.usable,
                 reasons: candidate.reasons.into_iter().map(str::to_string).collect(),
+                hint_status: candidate.hints.status,
+                hint_title: candidate.hints.title,
+                hint_id: candidate.hints.id,
             })
             .collect(),
         diagnostics: report

@@ -55,6 +55,24 @@ export function BoardSetupView({
             <button type="button" onClick={() => onChoose?.(candidate)}>
               {candidate.relative} · {translate(locale, "setup-table-number")}{" "}
               {formatCount(locale, candidate.ordinal + 1)} · {candidate.headers.join(" | ")}
+              {candidate.hint_status ? (
+                <span className="hint">
+                  {" "}
+                  · {translate(locale, "onboard-hint-status")}: {candidate.hint_status}
+                </span>
+              ) : null}
+              {candidate.hint_title ? (
+                <span className="hint">
+                  {" "}
+                  · {translate(locale, "onboard-hint-title")}: {candidate.hint_title}
+                </span>
+              ) : null}
+              {candidate.hint_id ? (
+                <span className="hint">
+                  {" "}
+                  · {translate(locale, "onboard-hint-id")}: {candidate.hint_id}
+                </span>
+              ) : null}
             </button>
           </li>
         ))}

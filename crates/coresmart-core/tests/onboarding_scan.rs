@@ -280,6 +280,88 @@ fn table_without_a_canonical_key_stays_human_selectable() {
 }
 
 #[test]
+fn hinted_table_sorts_first_but_every_candidate_stays_visible() {
+    let dir = root();
+    write(
+        &dir,
+        "a-plain.md",
+        "| Qty | Note |\n| --- | --- |\n| 1 | one |\n",
+    );
+    write(
+        &dir,
+        "z-tasks.md",
+        "| Task | Status |\n| --- | --- |\n| Alpha | open |\n",
+    );
+    let before = snapshot(&dir);
+
+    let report = onboard_scan(&dir).expect("scan");
+
+    assert_eq!(report.candidates.len(), 2);
+    assert_eq!(report.candidates[0].relative, "z-tasks.md");
+    assert_eq!(report.candidates[0].hints.status.as_deref(), Some("Status"));
+    assert_eq!(report.candidates[0].hints.title.as_deref(), Some("Task"));
+    assert_eq!(report.candidates[1].relative, "a-plain.md");
+    assert_eq!(report.candidates[1].hints.rank(), 0);
+    assert_eq!(snapshot(&dir), before);
+    assert!(!dir.join("coresmart.toml").exists());
+}
+
+#[test]
+fn persian_status_and_title_headers_are_detected() {
+    let dir = root();
+    write(
+        &dir,
+        "tasks.md",
+        "| کار | وضعیت | شناسه |\n| --- | --- | --- |\n| الف | doing | 1 |\n",
+    );
+
+    let report = onboard_scan(&dir).expect("scan");
+
+    let hints = &report.candidates[0].hints;
+    assert_eq!(hints.status.as_deref(), Some("وضعیت"));
+    assert_eq!(hints.title.as_deref(), Some("کار"));
+    assert_eq!(hints.id.as_deref(), Some("شناسه"));
+    // The exact `status` canonical key is still absent: the hint is advisory.
+    assert_eq!(report.candidates[0].status_hint, None);
+    assert!(report.candidates[0].reasons.contains(&"status-absent"));
+}
+
+#[test]
+fn hints_never_select_and_never_carry_a_path() {
+    let dir = root();
+    write(
+        &dir,
+        "tasks.md",
+        "| Task | Status |\n| --- | --- |\n| Alpha | open |\n",
+    );
+    let before = snapshot(&dir);
+
+    let report = onboard_scan(&dir).expect("scan");
+
+    assert!(report.candidates[0].hints.status.is_some());
+    assert!(!dir.join("coresmart.toml").exists());
+    assert_eq!(snapshot(&dir), before);
+    let rendered = format!("{:?}", report.candidates[0].hints);
+    assert!(!rendered.contains(dir.to_string_lossy().as_ref()));
+    assert!(!rendered.contains("open"));
+}
+
+#[test]
+fn duplicate_status_like_headers_get_no_hint() {
+    let dir = root();
+    write(
+        &dir,
+        "tasks.md",
+        "| Status | Status |\n| --- | --- |\n| open | done |\n",
+    );
+
+    let report = onboard_scan(&dir).expect("scan");
+
+    assert_eq!(report.candidates[0].hints.status, None);
+    assert!(!report.candidates[0].usable);
+}
+
+#[test]
 fn human_selection_uses_the_same_projection_as_a_bound_manifest() {
     let dir = root();
     write(

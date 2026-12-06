@@ -64,6 +64,8 @@ pub struct TableCandidate {
     pub status_hint: Option<String>,
     pub usable: bool,
     pub reasons: Vec<&'static str>,
+    /// Advisory only; never preselects a table or a column.
+    pub hints: CandidateHints,
 }
 
 /// The complete read-only discovery report.
@@ -138,6 +140,83 @@ fn collect_files(
         out.push((relative, path));
     }
     Ok(())
+}
+
+/// Advisory header vocabularies. English first, with common Persian words.
+/// They only hint; they never select a table or a column (ADR-0026 clause 5).
+pub const STATUS_WORDS: [&str; 11] = [
+    "status",
+    "state",
+    "stage",
+    "phase",
+    "progress",
+    "done",
+    "وضعیت",
+    "حالت",
+    "مرحله",
+    "پیشرفت",
+    "وضع",
+];
+pub const TITLE_WORDS: [&str; 10] = [
+    "title",
+    "task",
+    "name",
+    "subject",
+    "item",
+    "عنوان",
+    "کار",
+    "وظیفه",
+    "نام",
+    "موضوع",
+];
+pub const ID_WORDS: [&str; 7] = ["id", "key", "code", "identifier", "شناسه", "کد", "شماره"];
+
+fn normalized_word(header: &str) -> String {
+    nfc(header).trim().to_lowercase()
+}
+
+fn unique_match(headers: &[String], words: &[&str]) -> Option<String> {
+    let matches: Vec<&String> = headers
+        .iter()
+        .filter(|header| {
+            let value = normalized_word(header);
+            words.iter().any(|word| value == *word)
+        })
+        .collect();
+    (matches.len() == 1).then(|| matches[0].clone())
+}
+
+/// Advisory hints for one table; empty fields mean "no suggestion".
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CandidateHints {
+    pub status: Option<String>,
+    pub title: Option<String>,
+    pub id: Option<String>,
+}
+
+impl CandidateHints {
+    fn from_headers(headers: &[String]) -> Self {
+        Self {
+            status: unique_match(headers, &STATUS_WORDS),
+            title: unique_match(headers, &TITLE_WORDS),
+            id: unique_match(headers, &ID_WORDS),
+        }
+    }
+
+    /// Higher ranks sort first; zero means no hint at all.
+    pub fn rank(&self) -> u8 {
+        let mut rank = 0;
+        if self.status.is_some() {
+            rank += 4;
+        }
+        if self.title.is_some() {
+            rank += 2;
+        }
+        if self.id.is_some() {
+            rank += 1;
+        }
+        rank
+    }
 }
 
 fn canonical_status(header: &str) -> bool {
@@ -295,6 +374,11 @@ pub fn scan_with_manifest(
             }
             reasons.push(if bound { "bound" } else { "unbound" });
             let usable = !ambiguous && !table.rows.is_empty();
+            let hints = if ambiguous {
+                CandidateHints::default()
+            } else {
+                CandidateHints::from_headers(&table.header)
+            };
             candidates.push(TableCandidate {
                 relative: relative.clone(),
                 line: table.line,
@@ -305,6 +389,7 @@ pub fn scan_with_manifest(
                 status_hint,
                 usable,
                 reasons,
+                hints,
             });
         }
     }
@@ -317,8 +402,11 @@ pub fn scan_with_manifest(
             right.detail,
         ))
     });
+    // Hinted candidates first; every candidate stays visible and none is selected.
     candidates.sort_by(|left, right| {
-        (left.relative.as_str(), left.line).cmp(&(right.relative.as_str(), right.line))
+        right.hints.rank().cmp(&left.hints.rank()).then_with(|| {
+            (left.relative.as_str(), left.line).cmp(&(right.relative.as_str(), right.line))
+        })
     });
     Ok(OnboardReport {
         has_manifest: manifest.is_some(),

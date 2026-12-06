@@ -354,13 +354,16 @@ pub fn onboard_report_in(
     );
     for candidate in &report.candidates {
         out.push_str(&format!(
-            "table: {} ordinal={} line={} rows={} headers={} status={} bound={}\n",
+            "table: {} ordinal={} line={} rows={} headers={} status={} hint_status={} hint_title={} hint_id={} bound={}\n",
             candidate.relative,
             candidate.ordinal,
             candidate.line,
             candidate.rows,
             candidate.headers.join("|"),
             candidate.status_hint.as_deref().unwrap_or("-"),
+            candidate.hints.status.as_deref().unwrap_or("-"),
+            candidate.hints.title.as_deref().unwrap_or("-"),
+            candidate.hints.id.as_deref().unwrap_or("-"),
             candidate.bound
         ));
     }

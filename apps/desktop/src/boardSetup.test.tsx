@@ -18,6 +18,9 @@ const report: OnboardReport = {
       status_hint: "Status",
       usable: true,
       reasons: ["status-exact", "unbound"],
+      hint_status: "Status",
+      hint_title: "Task",
+      hint_id: null,
     },
     {
       relative: "notes.md",
@@ -29,6 +32,9 @@ const report: OnboardReport = {
       status_hint: null,
       usable: true,
       reasons: ["status-absent", "unbound"],
+      hint_status: null,
+      hint_title: "کار",
+      hint_id: null,
     },
   ],
   diagnostics: [],
@@ -113,6 +119,15 @@ describe("board setup view", () => {
   it("keys candidates by relative file and ordinal", () => {
     expect(candidateSetupKey("tasks.md", 0)).toBe("tasks.md:0");
     expect(candidateSetupKey("tasks.md", 1)).not.toBe(candidateSetupKey("tasks.md", 0));
+  });
+
+  it("shows advisory hints as labels in both locales", () => {
+    const english = render();
+    expect(english).toContain("status: Status");
+    expect(english).toContain("title: Task");
+    const persian = render({ locale: "fa" });
+    expect(persian).toContain("وضعیت: Status");
+    expect(persian).toContain("عنوان: کار");
   });
 
   it("renders the empty discovery message", () => {
