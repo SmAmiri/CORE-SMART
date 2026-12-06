@@ -28,6 +28,7 @@
 | [0024](0024-m8-search-scope-whole-project-with-exclusions.md) | M8 whole-project search scope with exclusions; first engine removed | Accepted |
 | [0025](0025-m9-task-status-change-through-reviewable-proposals.md) | M9 task status change through reviewable proposals; four-card slicing | Accepted |
 | [0026](0026-external-local-project-profiles-for-manifest-free-board-bindings.md) | Saved-manifest external profiles supply manifest-free board bindings; additive fingerprints | Accepted |
+| [0027](0027-front-matter-status-as-a-write-type.md) | Front-matter status as a reviewable write type | Proposed |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).

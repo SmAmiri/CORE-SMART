@@ -55,7 +55,8 @@ tag or release was created.
 | V0.2.x | V0.2.1 and V0.2.2 complete; numbering stopped, remaining ideas moved to M8 |
 | M8 | ADR-0022, ADR-0023 and ADR-0024 Accepted; M8.1-M8.5 complete; search is read-only |
 | Gate M8 | Accepted by the maintainer (2026-12-05); see [M8-ACCEPTANCE.md](M8-ACCEPTANCE.md) |
-| M9 | ADR-0025 and ADR-0026 Accepted. M9.1, M9.2, M9.3, M9.3A, M9.4 and M9.5 are implemented; external saved-manifest profiles supply table bindings for folders without a manifest. The M9 gate is pending; see [M9-ACCEPTANCE.md](M9-ACCEPTANCE.md). Next milestone is open |
+| M9 | ADR-0025 and ADR-0026 Accepted. M9.1-M9.6, M9.3A, M9.4 and M9.5 are implemented; external saved-manifest profiles supply table bindings for folders without a manifest and onboarding ranks advisory hints. The M9 gate is pending; see [M9-ACCEPTANCE.md](M9-ACCEPTANCE.md) |
+| M10 | ADR-0027 Proposed (2026-12-06): front-matter status as a reviewable write type. No code is authorised before clause-by-clause acceptance |
 | v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
 | Identity | Published history uses the noreply identity (ADR-0018, Accepted) |
 | Verification | 296 Rust tests and 54 desktop tests green; five standard checks, acceptance-m8.sh and acceptance-m9.sh exit 0 |

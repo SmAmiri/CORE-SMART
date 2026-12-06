@@ -160,8 +160,11 @@ Status 2026-12-05 (M8.5): **complete** - first search engine removed, ADR-0024 a
 scope confirmed as whole project folder with exclusions, and zero-result messages
 enriched in CLI and desktop.
 
-Next milestone: open. ADR-0025 and ADR-0026 are Accepted; M9.1-M9.5 and M9.3A
-are implemented and the M9 gate is pending the maintainer.
+Next milestone: M10 design proposed. ADR-0025 and ADR-0026 are Accepted;
+M9.1-M9.6 and M9.3A are implemented and the M9 gate is pending the maintainer.
+M9.6 added advisory candidate hints to onboarding. ADR-0027 (front-matter
+status as a reviewable write type) is Proposed and authorises no code until
+the maintainer accepts its clauses.
 
 Status 2026-12-05 (M9.1): **closed** - ADR-0025 Accepted with all nine clauses
 decided, M8 gate accepted, M8-ACCEPTANCE.md filled and the four-card slicing
@@ -179,6 +182,12 @@ Status 2026-12-05 (M9.3): **complete** - desktop status control on the
 table-backed board, required reason on proposals and CLI, one-row diff preview,
 explicit Reject action, and reason/origin/status in the review queue. MCP origin
 and the M9 gate remain for M9.4 and M9.5.
+
+Status 2026-12-06 (M9.6): **complete** - onboarding candidates carry advisory
+hints (status/title/id headers from a small en/fa vocabulary) computed in the
+kernel; hinted tables sort first, every candidate stays visible and nothing is
+preselected. CLI prints plain hint columns and the desktop setup list shows
+localized labels with Persian digits.
 
 Status 2026-12-06 (M9.3A): **complete** - [ADR-0026](adr/0026-external-local-project-profiles-for-manifest-free-board-bindings.md)
 is Accepted with the saved-manifest amendment. M9.3A.1 added kernel profile
