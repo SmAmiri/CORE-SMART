@@ -71,6 +71,41 @@ fn unquote(value: &str) -> &str {
     }
 }
 
+/// List every top-level key of the opening block, NFC-normalised, in order.
+///
+/// Used by read-only discovery; an unclosed block is an error.
+pub fn keys(text: &str) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    let mut lines = text.lines();
+    let Some(first) = lines.next() else {
+        return Ok(out);
+    };
+    if first.trim_end_matches('\r').trim() != "---" {
+        return Ok(out);
+    }
+    for raw in lines {
+        let line = raw.strip_suffix('\r').unwrap_or(raw);
+        let trimmed = line.trim();
+        if trimmed == "---" || trimmed == "..." {
+            return Ok(out);
+        }
+        if trimmed.is_empty()
+            || trimmed.starts_with('#')
+            || line.starts_with(' ')
+            || line.starts_with('\t')
+        {
+            continue;
+        }
+        if let Some(colon) = line.find(':') {
+            let key = line[..colon].trim();
+            if !key.is_empty() {
+                out.push(nfc(key));
+            }
+        }
+    }
+    Err(Error::UnclosedFrontMatter)
+}
+
 /// One top-level `key: value` line inside the opening front-matter block.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyLine {

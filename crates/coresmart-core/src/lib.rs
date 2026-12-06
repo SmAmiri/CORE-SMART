@@ -63,9 +63,9 @@ pub use manifest::{Binding, Manifest, Pack, Project, MANIFEST_FILE, SUPPORTED_SC
 pub use onboard::{
     scan as onboard_scan, scan_with as onboard_scan_with,
     scan_with_manifest as onboard_scan_with_manifest, CandidateHints,
-    Diagnostic as OnboardDiagnostic, OnboardReport, ScanLimits, TableCandidate,
-    CODE_AMBIGUOUS_HEADER, CODE_MISSING_BINDING, CODE_MISSING_FILE, CODE_UNICODE_MISMATCH,
-    CODE_UNREADABLE_TABLE,
+    Diagnostic as OnboardDiagnostic, FrontMatterCandidate, OnboardReport, ScanLimits,
+    TableCandidate, CODE_AMBIGUOUS_HEADER, CODE_MISSING_BINDING, CODE_MISSING_FILE,
+    CODE_UNICODE_MISMATCH, CODE_UNREADABLE_TABLE,
 };
 pub use pack::{
     load as load_pack, parse as parse_pack, PackReport, PACK_FILE,
@@ -73,10 +73,10 @@ pub use pack::{
 };
 pub use paths::{resolve_bindings, ResolvedBinding};
 pub use profile::{
-    manifest as profile_manifest, resolve as resolve_workspace,
+    expand_glob, manifest as profile_manifest, resolve as resolve_workspace,
     try_resolve as try_resolve_workspace, workspace_id, BoardProfileSelection, FingerprintState,
-    ProfileState, ProfileSummary, Resolution, TableFingerprint, WorkspaceSource, BOARD_BINDING,
-    PROFILES_DIR,
+    FrontMatterFingerprint, FrontMatterProfileSelection, ProfileState, ProfileSummary, Resolution,
+    TableFingerprint, WorkspaceSource, BOARD_BINDING, PROFILES_DIR,
 };
 pub use proposal::{
     new_id, sha256_hex, workspace_dir, Origin, Proposal, ProposedEdit, RowId, RowKey, Status,

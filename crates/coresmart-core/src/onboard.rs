@@ -4,6 +4,7 @@
 //! numbers. It never writes into the workspace, never follows symlinks and
 //! never interprets free text as task data (ADR-0005, ADR-0006, ADR-0020).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -68,11 +69,22 @@ pub struct TableCandidate {
     pub hints: CandidateHints,
 }
 
+/// One front-matter key discovered across the scanned Markdown files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrontMatterCandidate {
+    pub key: String,
+    /// Number of files whose opening block carries this top-level key.
+    pub files: usize,
+    /// Advisory only; a status-like key sorts first and is never preselected.
+    pub hinted: bool,
+}
+
 /// The complete read-only discovery report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OnboardReport {
     pub has_manifest: bool,
     pub candidates: Vec<TableCandidate>,
+    pub frontmatter: Vec<FrontMatterCandidate>,
     pub diagnostics: Vec<Diagnostic>,
     pub scanned_files: usize,
     pub truncated: bool,
@@ -348,6 +360,7 @@ pub fn scan_with_manifest(
 
     let mut diagnostics = Vec::new();
     let mut candidates = Vec::new();
+    let mut front_keys: BTreeMap<String, usize> = BTreeMap::new();
     for (relative, path) in &files {
         let text = match fs::read_to_string(path) {
             Ok(text) => text,
@@ -361,6 +374,13 @@ pub fn scan_with_manifest(
                 continue;
             }
         };
+        // Discovery only: an unclosed block is reported by the board, and a
+        // file is counted once per distinct key.
+        if let Ok(keys) = crate::frontmatter::keys(&text) {
+            for key in keys.into_iter().collect::<BTreeSet<_>>() {
+                *front_keys.entry(key).or_insert(0) += 1;
+            }
+        }
         for (ordinal, table) in parse_all(&text).into_iter().enumerate() {
             let ambiguous = duplicate_header(&table.header);
             let status_matches: Vec<&String> = table
@@ -410,6 +430,22 @@ pub fn scan_with_manifest(
             });
         }
     }
+    let mut frontmatter: Vec<FrontMatterCandidate> = front_keys
+        .into_iter()
+        .map(|(key, files)| FrontMatterCandidate {
+            hinted: matches_word(&key, &STATUS_WORDS),
+            key,
+            files,
+        })
+        .collect();
+    // Status-like keys first; every key stays visible and none is selected.
+    frontmatter.sort_by(|left, right| {
+        right
+            .hinted
+            .cmp(&left.hinted)
+            .then_with(|| right.files.cmp(&left.files))
+            .then_with(|| left.key.cmp(&right.key))
+    });
     declared_binding_diagnostics(&manifest, root, &mut diagnostics);
     diagnostics.sort_by(|left, right| {
         (left.code, left.relative.as_str(), left.line, left.detail).cmp(&(
@@ -428,6 +464,7 @@ pub fn scan_with_manifest(
     Ok(OnboardReport {
         has_manifest: manifest.is_some(),
         candidates,
+        frontmatter,
         diagnostics,
         scanned_files: files.len(),
         truncated,

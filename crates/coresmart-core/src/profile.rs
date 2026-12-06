@@ -132,6 +132,141 @@ impl TableFingerprint {
     }
 }
 
+/// NFC-normalised identity of one front-matter key across a file set.
+///
+/// The fingerprint records the mapped key, the human's optional glob and the
+/// sorted relative files that matched it; it never stores file content
+/// (ADR-0027 clause 9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrontMatterFingerprint {
+    pub key: String,
+    pub glob: Option<String>,
+    pub files: Vec<String>,
+}
+
+impl FrontMatterFingerprint {
+    /// Read the additive fingerprint section of a front-matter binding.
+    pub fn from_binding(binding: &Binding) -> Option<Self> {
+        let value = binding.extra.get(FINGERPRINT_KEY)?;
+        let key = nfc(value.get("key")?.as_str()?);
+        if key.is_empty() {
+            return None;
+        }
+        let glob = value
+            .get("glob")
+            .and_then(|item| item.as_str())
+            .map(str::to_string);
+        let files: Vec<String> = value
+            .get("files")?
+            .as_array()?
+            .iter()
+            .filter_map(|item| item.as_str())
+            .map(str::to_string)
+            .collect();
+        if files.is_empty() {
+            return None;
+        }
+        Some(Self { key, glob, files })
+    }
+
+    fn to_toml(&self) -> toml::Value {
+        let mut table = toml::map::Map::new();
+        table.insert("key".to_string(), toml::Value::String(self.key.clone()));
+        if let Some(glob) = &self.glob {
+            table.insert("glob".to_string(), toml::Value::String(glob.clone()));
+        }
+        table.insert(
+            "files".to_string(),
+            toml::Value::Array(
+                self.files
+                    .iter()
+                    .map(|file| toml::Value::String(file.clone()))
+                    .collect(),
+            ),
+        );
+        toml::Value::Table(table)
+    }
+
+    /// Recompute the identity from the opened project. No writes.
+    pub fn check(&self, root: &Path) -> Result<FingerprintState> {
+        let canonical = root
+            .canonicalize()
+            .map_err(|source| Error::WorkspaceCanonicalize(root.display().to_string(), source))?;
+        for relative in &self.files {
+            ensure_entity_path("profile", relative)?;
+            let declared = find_path(root, relative).unwrap_or_else(|| root.join(relative));
+            let target = match declared.canonicalize() {
+                Ok(path) if path.starts_with(&canonical) && path.is_file() => path,
+                _ => return Ok(FingerprintState::Stale),
+            };
+            let text = match fs::read_to_string(&target) {
+                Ok(text) => text,
+                Err(_) => return Ok(FingerprintState::Stale),
+            };
+            match crate::frontmatter::key_lines(&text, &self.key) {
+                Ok(lines) if lines.len() == 1 => {}
+                Ok(lines) if lines.len() > 1 => return Ok(FingerprintState::Ambiguous),
+                _ => return Ok(FingerprintState::Stale),
+            }
+        }
+        if let Some(pattern) = &self.glob {
+            if expand_glob(root, pattern)? != self.files {
+                return Ok(FingerprintState::Stale);
+            }
+        }
+        Ok(FingerprintState::Valid)
+    }
+}
+
+/// Expand a workspace-relative glob to sorted, relative regular files.
+///
+/// Symlinks and paths outside the opened root are skipped; nothing is written.
+pub fn expand_glob(root: &Path, pattern: &str) -> Result<Vec<String>> {
+    ensure_entity_path("profile", pattern)?;
+    let canonical = root
+        .canonicalize()
+        .map_err(|source| Error::WorkspaceCanonicalize(root.display().to_string(), source))?;
+    let full = root.join(pattern).to_string_lossy().into_owned();
+    let options = glob::MatchOptions {
+        case_sensitive: true,
+        require_literal_separator: true,
+        require_literal_leading_dot: false,
+    };
+    let paths = glob::glob_with(&full, options).map_err(|err| Error::InvalidGlob {
+        id: "profile".to_string(),
+        pattern: pattern.to_string(),
+        reason: err.to_string(),
+    })?;
+    let mut out = Vec::new();
+    for item in paths {
+        let path = item.map_err(|err| Error::GlobWalk {
+            id: "profile".to_string(),
+            reason: err.to_string(),
+        })?;
+        let Ok(metadata) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            continue;
+        }
+        let Ok(real) = path.canonicalize() else {
+            continue;
+        };
+        if !real.starts_with(&canonical) {
+            continue;
+        }
+        let relative = real
+            .strip_prefix(&canonical)
+            .unwrap_or(&real)
+            .to_string_lossy()
+            .replace(char::from(92u8), "/");
+        out.push(relative);
+    }
+    out.sort();
+    out.dedup();
+    Ok(out)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FingerprintState {
     Valid,
@@ -271,6 +406,122 @@ pub fn manifest_from_selection(root: &Path, selection: &BoardProfileSelection) -
     Ok(manifest)
 }
 
+/// A human-made front-matter key and file-scope selection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrontMatterProfileSelection {
+    pub key: String,
+    pub glob: Option<String>,
+    pub title_key: Option<String>,
+}
+
+/// Build a saved-manifest text from a front-matter selection; never writes the
+/// project. The default scope is every Markdown file under the root.
+pub fn manifest_from_frontmatter_selection(
+    root: &Path,
+    selection: &FrontMatterProfileSelection,
+) -> Result<Manifest> {
+    let key = nfc(selection.key.trim());
+    if key.is_empty() {
+        return Err(Error::TargetRegionNotFound("front-matter key".to_string()));
+    }
+    let glob = selection
+        .glob
+        .clone()
+        .unwrap_or_else(|| "**/*.md".to_string());
+    let files = expand_glob(root, &glob)?;
+    if files.is_empty() {
+        return Err(Error::TargetRegionNotFound(format!(
+            "files for glob `{glob}`"
+        )));
+    }
+    let mut carriers = 0;
+    for relative in &files {
+        ensure_entity_path("profile", relative)?;
+        let declared = find_path(root, relative).unwrap_or_else(|| root.join(relative));
+        let text = fs::read_to_string(&declared).map_err(|source| Error::EntryRead {
+            path: relative.clone(),
+            source,
+        })?;
+        if !crate::frontmatter::key_lines(&text, &key)?.is_empty() {
+            carriers += 1;
+        }
+    }
+    if carriers == 0 {
+        return Err(Error::TargetRegionNotFound(format!(
+            "front-matter key `{key}`"
+        )));
+    }
+    let mut columns = BTreeMap::new();
+    columns.insert("status".to_string(), key.clone());
+    if let Some(title) = &selection.title_key {
+        columns.insert("title".to_string(), title.clone());
+    }
+    let fingerprint = FrontMatterFingerprint {
+        key,
+        glob: Some(glob.clone()),
+        files,
+    };
+    let mut extra = BTreeMap::new();
+    extra.insert(FINGERPRINT_KEY.to_string(), fingerprint.to_toml());
+    let binding = Binding {
+        kind: "frontmatter".to_string(),
+        file: None,
+        path: Some(".".to_string()),
+        glob: Some(glob),
+        label: None,
+        match_: None,
+        heading: None,
+        level: None,
+        columns: Some(columns),
+        append: None,
+        index: None,
+        view: None,
+        keys: None,
+        extra,
+    };
+    let manifest = Manifest {
+        schema: SUPPORTED_SCHEMA.to_string(),
+        project: Project {
+            id: None,
+            name: "Profile".to_string(),
+            lang: "en".to_string(),
+            root: ".".to_string(),
+        },
+        packs: Vec::new(),
+        bindings: BTreeMap::from([("board-frontmatter".to_string(), binding)]),
+        extra: BTreeMap::new(),
+    };
+    manifest.validate()?;
+    Ok(manifest)
+}
+
+/// Merge one selected binding into the saved profile instead of replacing it.
+///
+/// Table and front-matter selections therefore coexist in one saved manifest;
+/// each selection replaces only its own binding id.
+pub fn merge_saved(root: &Path, data_dir: &Path, addition: Manifest) -> Result<Manifest> {
+    let mut manifest = match load_saved(root, data_dir)? {
+        Some(existing) => existing,
+        None => Manifest {
+            schema: SUPPORTED_SCHEMA.to_string(),
+            project: Project {
+                id: None,
+                name: "Profile".to_string(),
+                lang: "en".to_string(),
+                root: ".".to_string(),
+            },
+            packs: Vec::new(),
+            bindings: BTreeMap::new(),
+            extra: BTreeMap::new(),
+        },
+    };
+    for (id, binding) in addition.bindings {
+        manifest.bindings.insert(id, binding);
+    }
+    manifest.validate()?;
+    Ok(manifest)
+}
+
 /// Serialise a profile manifest; the on-disk format is the manifest schema.
 pub fn to_text(manifest: &Manifest) -> Result<String> {
     toml::to_string_pretty(manifest).map_err(|source| Error::ProfileEncode(source.to_string()))
@@ -342,11 +593,16 @@ pub fn try_resolve(root: &Path, data_dir: &Path) -> Result<Option<Resolution>> {
         Some(manifest) => manifest,
         None => return Ok(None),
     };
-    let mut fingerprints = BTreeMap::new();
     let mut state = ProfileState::Active;
-    for (id, binding) in manifest.bindings.iter_mut() {
-        if let Some(fingerprint) = TableFingerprint::from_binding(binding) {
-            let check = fingerprint.check(root)?;
+    for binding in manifest.bindings.values_mut() {
+        let check = if let Some(fingerprint) = TableFingerprint::from_binding(binding) {
+            Some(fingerprint.check(root)?)
+        } else if let Some(fingerprint) = FrontMatterFingerprint::from_binding(binding) {
+            Some(fingerprint.check(root)?)
+        } else {
+            None
+        };
+        if let Some(check) = check {
             state = match (state, check) {
                 (ProfileState::Ambiguous, _) | (_, FingerprintState::Ambiguous) => {
                     ProfileState::Ambiguous
@@ -354,7 +610,6 @@ pub fn try_resolve(root: &Path, data_dir: &Path) -> Result<Option<Resolution>> {
                 (_, FingerprintState::Stale) => ProfileState::Stale,
                 (current, FingerprintState::Valid) => current,
             };
-            fingerprints.insert(id.clone(), fingerprint);
             // The fingerprint is profile metadata, not an unchecked binding key.
             binding.extra.remove(FINGERPRINT_KEY);
         }

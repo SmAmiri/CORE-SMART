@@ -4,9 +4,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use coresmart_core::profile::{
-    delete, disable, load_saved, manifest_from_selection, profile_path, save, to_text, try_resolve,
-    workspace_id, BoardProfileSelection, FingerprintState, ProfileState, TableFingerprint,
-    WorkspaceSource,
+    delete, disable, load_saved, manifest_from_frontmatter_selection, manifest_from_selection,
+    merge_saved, profile_path, save, to_text, try_resolve, workspace_id, BoardProfileSelection,
+    FingerprintState, FrontMatterFingerprint, FrontMatterProfileSelection, ProfileState,
+    TableFingerprint, WorkspaceSource,
 };
 use coresmart_core::proposal::{workspace_dir, Origin, Proposal, Status, Store};
 use coresmart_core::{AuditLog, Error, Event, EventKind, MANIFEST_FILE};
@@ -46,6 +47,29 @@ fn selection(name: &str, line: usize) -> BoardProfileSelection {
 fn save_selection(f: &Fixture, selection: BoardProfileSelection) {
     let manifest = manifest_from_selection(&f.root, &selection).unwrap();
     save(&f.root, &f.data, &to_text(&manifest).unwrap()).unwrap();
+}
+
+fn frontmatter_files(f: &Fixture) -> Vec<String> {
+    let mut out = Vec::new();
+    for text in [
+        "---\nstatus: open\n---\n",
+        "---\nstatus: doing\n---\n",
+        "---\nstatus: done\n---\n",
+    ] {
+        let name = format!("notes/{}.md", out.len() + 1);
+        fs::create_dir_all(f.root.join("notes")).unwrap();
+        fs::write(f.root.join(&name), text).unwrap();
+        out.push(name);
+    }
+    out
+}
+
+fn frontmatter_selection() -> FrontMatterProfileSelection {
+    FrontMatterProfileSelection {
+        key: "status".to_string(),
+        glob: Some("notes/*.md".to_string()),
+        title_key: None,
+    }
 }
 
 fn before(root: &Path) -> Vec<(String, Vec<u8>)> {
@@ -281,4 +305,98 @@ fn a_zero_or_multiple_table_match_is_never_guessed() {
         headers: vec!["Task".into(), "Status".into()],
     };
     assert_eq!(fingerprint.check(&f.root).unwrap(), FingerprintState::Stale);
+}
+
+#[test]
+fn a_frontmatter_selection_saves_a_valid_fingerprint() {
+    let f = fixture("unused", "readme.md");
+    let files = frontmatter_files(&f);
+    let snapshot = before(&f.root);
+
+    let manifest = manifest_from_frontmatter_selection(&f.root, &frontmatter_selection()).unwrap();
+    save(&f.root, &f.data, &to_text(&manifest).unwrap()).unwrap();
+
+    assert_eq!(before(&f.root), snapshot);
+    let resolution = try_resolve(&f.root, &f.data).unwrap().unwrap();
+    assert_eq!(resolution.state, ProfileState::Active);
+    let binding = &resolution.manifest.bindings["board-frontmatter"];
+    assert_eq!(binding.kind, "frontmatter");
+    assert_eq!(
+        binding.columns.as_ref().unwrap()["status"],
+        "status".to_string()
+    );
+    let saved = load_saved(&f.root, &f.data).unwrap().unwrap();
+    let fingerprint =
+        FrontMatterFingerprint::from_binding(&saved.bindings["board-frontmatter"]).unwrap();
+    assert_eq!(fingerprint.files, files);
+    assert_eq!(fingerprint.check(&f.root).unwrap(), FingerprintState::Valid);
+}
+
+#[test]
+fn a_new_matching_file_makes_the_frontmatter_profile_stale() {
+    let f = fixture("unused", "readme.md");
+    frontmatter_files(&f);
+    let manifest = manifest_from_frontmatter_selection(&f.root, &frontmatter_selection()).unwrap();
+    save(&f.root, &f.data, &to_text(&manifest).unwrap()).unwrap();
+
+    fs::write(f.root.join("notes/4.md"), "---\nstatus: open\n---\n").unwrap();
+
+    let resolution = try_resolve(&f.root, &f.data).unwrap().unwrap();
+    assert_eq!(resolution.state, ProfileState::Stale);
+}
+
+#[test]
+fn a_missing_or_duplicate_frontmatter_key_is_never_guessed() {
+    let f = fixture("unused", "readme.md");
+    frontmatter_files(&f);
+    let manifest = manifest_from_frontmatter_selection(&f.root, &frontmatter_selection()).unwrap();
+    save(&f.root, &f.data, &to_text(&manifest).unwrap()).unwrap();
+    let saved = load_saved(&f.root, &f.data).unwrap().unwrap();
+    let fingerprint =
+        FrontMatterFingerprint::from_binding(&saved.bindings["board-frontmatter"]).unwrap();
+
+    fs::write(f.root.join("notes/2.md"), "---\ntitle: no status\n---\n").unwrap();
+    assert_eq!(fingerprint.check(&f.root).unwrap(), FingerprintState::Stale);
+
+    fs::write(
+        f.root.join("notes/2.md"),
+        "---\nstatus: open\nstatus: done\n---\n",
+    )
+    .unwrap();
+    assert_eq!(
+        fingerprint.check(&f.root).unwrap(),
+        FingerprintState::Ambiguous
+    );
+}
+
+#[test]
+fn table_and_frontmatter_profiles_coexist_in_one_saved_manifest() {
+    let f = fixture(TABLE, "tasks.md");
+    save_selection(&f, selection("tasks.md", 1));
+    frontmatter_files(&f);
+    let addition = manifest_from_frontmatter_selection(&f.root, &frontmatter_selection()).unwrap();
+    let merged = merge_saved(&f.root, &f.data, addition).unwrap();
+    save(&f.root, &f.data, &to_text(&merged).unwrap()).unwrap();
+
+    let saved = load_saved(&f.root, &f.data).unwrap().unwrap();
+    assert!(saved.bindings.contains_key("board"));
+    assert!(saved.bindings.contains_key("board-frontmatter"));
+    assert_eq!(
+        TableFingerprint::from_binding(&saved.bindings["board"])
+            .unwrap()
+            .check(&f.root)
+            .unwrap(),
+        FingerprintState::Valid
+    );
+    assert_eq!(
+        FrontMatterFingerprint::from_binding(&saved.bindings["board-frontmatter"])
+            .unwrap()
+            .check(&f.root)
+            .unwrap(),
+        FingerprintState::Valid
+    );
+    assert_eq!(
+        try_resolve(&f.root, &f.data).unwrap().unwrap().state,
+        ProfileState::Active
+    );
 }

@@ -442,3 +442,32 @@ fn human_selection_uses_the_same_projection_as_a_bound_manifest() {
     assert_eq!(preview.rows, 2);
     assert_eq!(snapshot(&dir), before);
 }
+
+#[test]
+fn frontmatter_keys_are_counted_once_per_file_and_status_like_keys_sort_first() {
+    let dir = root();
+    write(&dir, "a.md", "---\nstatus: open\ntitle: A\n---\n");
+    write(&dir, "b.md", "---\nstatus: done\n---\n");
+    write(&dir, "c.md", "---\ntitle: C\nowner: X\n---\n");
+    write(&dir, "d.md", "---\nstatus: open\nstatus: done\n---\n");
+    write(&dir, "e.md", "---\nstatus: unclosed\n");
+    let snapshot_before = snapshot(&dir);
+
+    let report = onboard_scan(&dir).expect("scan");
+
+    assert_eq!(snapshot(&dir), snapshot_before);
+    assert_eq!(report.frontmatter[0].key, "status");
+    assert!(report.frontmatter[0].hinted);
+    assert_eq!(report.frontmatter[0].files, 3);
+    let title = report
+        .frontmatter
+        .iter()
+        .find(|candidate| candidate.key == "title")
+        .expect("title key");
+    assert_eq!(title.files, 2);
+    assert!(!title.hinted);
+    assert!(report
+        .frontmatter
+        .iter()
+        .any(|candidate| candidate.key == "owner"));
+}

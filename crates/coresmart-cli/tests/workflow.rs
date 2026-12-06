@@ -9,6 +9,10 @@ use clap::Parser;
 use coresmart_cli::workflow::{apply, list, propose, propose_status, reject};
 use coresmart_cli::{Cli, Command as CliCommand};
 use coresmart_core::audit::{AuditLog, EventKind};
+use coresmart_core::profile::{
+    manifest_from_frontmatter_selection, save as save_profile, to_text as profile_text,
+    try_resolve as try_resolve_profile, FrontMatterProfileSelection, ProfileState,
+};
 use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, ProposedEdit, Status, Store};
 use coresmart_core::{Error, MANIFEST_FILE};
 use tempfile::tempdir;
@@ -78,6 +82,14 @@ fn fixture(commit_on_apply: bool) -> Fixture {
         data,
         target,
     }
+}
+
+fn content_snapshot(root: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut out = Vec::new();
+    for path in snapshot(root) {
+        out.push((path.clone(), fs::read(root.join(&path)).unwrap()));
+    }
+    out
 }
 
 fn snapshot(root: &Path) -> BTreeSet<String> {
@@ -586,6 +598,154 @@ fn apply_of_a_hand_made_ambiguous_proposal_logs_and_marks_it() {
     assert_eq!(events[0].kind, EventKind::Ambiguous);
 }
 
+fn frontmatter_fixture() -> Fixture {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("atlas");
+    fs::create_dir_all(root.join("notes")).unwrap();
+    let target = root.join("notes/task.md");
+    fs::write(&target, "---\ntitle: Alpha\nstatus: open\n---\n\nBody\n").unwrap();
+    fs::write(
+        root.join(MANIFEST_FILE),
+        r#"
+schema = "coresmart/workspace@1"
+
+[project]
+name = "Atlas"
+
+[bindings.tasks]
+kind = "frontmatter"
+file = "notes/task.md"
+columns = { status = "status", title = "title" }
+
+[git]
+commit_on_apply = false
+"#,
+    )
+    .unwrap();
+    let data = dir.path().join("CORE-SMART Data");
+    Fixture {
+        _dir: dir,
+        root,
+        data,
+        target,
+    }
+}
+
+#[test]
+fn a_frontmatter_status_change_goes_through_propose_and_apply() {
+    let fixture = frontmatter_fixture();
+    let before = snapshot(&fixture.root);
+
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "done",
+        "front-matter review",
+        Origin::Human,
+    )
+    .unwrap();
+
+    assert_eq!(proposal.reason, "front-matter review");
+    assert!(matches!(
+        proposal.edit,
+        Some(ProposedEdit::SetFrontMatter { .. })
+    ));
+    assert_eq!(snapshot(&fixture.root), before);
+    let events = audit_of(&fixture).read_all().unwrap();
+    assert_eq!(events[0].kind, EventKind::Proposed);
+    let detail = events[0].detail.as_deref().unwrap_or("");
+    assert_eq!(detail, "kind=set-front-matter key=status");
+
+    apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&fixture.target).unwrap(),
+        "---\ntitle: Alpha\nstatus: done\n---\n\nBody\n"
+    );
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Applied
+    );
+    assert_eq!(
+        audit_of(&fixture).read_all().unwrap()[1].kind,
+        EventKind::Applied
+    );
+}
+
+#[test]
+fn a_frontmatter_proposal_for_a_named_file_selects_that_file() {
+    let fixture = frontmatter_fixture();
+    let second = fixture.root.join("notes/second.md");
+    fs::write(&second, "---\nstatus: open\n---\n").unwrap();
+    let manifest_path = fixture.root.join(MANIFEST_FILE);
+    let manifest = fs::read_to_string(&manifest_path).unwrap().replace(
+        "file = \"notes/task.md\"",
+        "path = \"notes\"\nglob = \"*.md\"",
+    );
+    fs::write(&manifest_path, manifest).unwrap();
+
+    let proposal = coresmart_cli::workflow::propose_status_file(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        "notes/second.md",
+        "done",
+        "named file",
+        Origin::Human,
+    )
+    .unwrap();
+    apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&second).unwrap(),
+        "---\nstatus: done\n---\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.target).unwrap(),
+        "---\ntitle: Alpha\nstatus: open\n---\n\nBody\n"
+    );
+}
+
+#[test]
+fn a_frontmatter_proposal_rejects_a_changed_file_as_stale() {
+    let fixture = frontmatter_fixture();
+    let proposal = propose_status(
+        &fixture.root,
+        &fixture.data,
+        "tasks",
+        1,
+        "done",
+        "front-matter review",
+        Origin::Human,
+    )
+    .unwrap();
+    fs::write(
+        &fixture.target,
+        "---\ntitle: Alpha\nstatus: doing\n---\n\nBody\n",
+    )
+    .unwrap();
+    let changed = fs::read_to_string(&fixture.target).unwrap();
+
+    let error = apply(&fixture.root, &fixture.data, &proposal.id).unwrap_err();
+
+    assert!(matches!(error, Error::StaleHash { .. }));
+    assert_eq!(fs::read_to_string(&fixture.target).unwrap(), changed);
+    assert_eq!(
+        store_of(&fixture)
+            .get(&proposal.id)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Stale
+    );
+}
+
 #[test]
 fn a_legacy_proposal_without_a_structured_edit_still_applies() {
     let fixture = status_fixture(STATUS_TABLE);
@@ -753,4 +913,101 @@ fn a_missing_reason_is_rejected_at_proposal_time() {
         ),
         Err(Error::MissingReason)
     ));
+}
+
+#[test]
+fn cli_parses_both_board_profile_selection_kinds() {
+    let parsed = Cli::try_parse_from([
+        "coresmart",
+        "board-profile",
+        "select",
+        ".",
+        "--key",
+        "status",
+        "--glob",
+        "notes/*.md",
+    ])
+    .unwrap();
+    assert!(matches!(parsed.command, CliCommand::BoardProfile { .. }));
+
+    let parsed = Cli::try_parse_from([
+        "coresmart",
+        "board-profile",
+        "select",
+        ".",
+        "--file",
+        "tasks.md",
+        "--line",
+        "1",
+        "--status-header",
+        "Status",
+        "--title-header",
+        "Task",
+    ])
+    .unwrap();
+    assert!(matches!(parsed.command, CliCommand::BoardProfile { .. }));
+}
+
+#[test]
+fn a_frontmatter_profile_runs_end_to_end_and_writes_nothing_until_apply() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("atlas");
+    fs::create_dir_all(root.join("notes")).unwrap();
+    for (name, status) in [("a.md", "open"), ("b.md", "doing"), ("c.md", "done")] {
+        fs::write(
+            root.join("notes").join(name),
+            format!("---\nstatus: {status}\n---\n"),
+        )
+        .unwrap();
+    }
+    let data = dir.path().join("CORE-SMART Data");
+    let selection = FrontMatterProfileSelection {
+        key: "status".to_string(),
+        glob: Some("notes/*.md".to_string()),
+        title_key: None,
+    };
+    let manifest = manifest_from_frontmatter_selection(&root, &selection).unwrap();
+    save_profile(&root, &data, &profile_text(&manifest).unwrap()).unwrap();
+    let resolution = try_resolve_profile(&root, &data).unwrap().unwrap();
+    assert_eq!(resolution.state, ProfileState::Active);
+
+    let before = content_snapshot(&root);
+    let proposal = coresmart_cli::workflow::propose_status_file(
+        &root,
+        &data,
+        "board-frontmatter",
+        "notes/a.md",
+        "closed",
+        "front-matter review",
+        Origin::Human,
+    )
+    .unwrap();
+    assert_eq!(content_snapshot(&root), before);
+    reject(&root, &data, &proposal.id).unwrap();
+    assert_eq!(content_snapshot(&root), before);
+
+    let proposal = coresmart_cli::workflow::propose_status_file(
+        &root,
+        &data,
+        "board-frontmatter",
+        "notes/a.md",
+        "closed",
+        "front-matter review",
+        Origin::Human,
+    )
+    .unwrap();
+    apply(&root, &data, &proposal.id).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(root.join("notes/a.md")).unwrap(),
+        "---\nstatus: closed\n---\n"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("notes/b.md")).unwrap(),
+        "---\nstatus: doing\n---\n"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("notes/c.md")).unwrap(),
+        "---\nstatus: done\n---\n"
+    );
 }

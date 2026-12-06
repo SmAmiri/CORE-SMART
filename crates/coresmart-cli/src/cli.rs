@@ -94,9 +94,12 @@ pub enum Command {
         /// Writable table binding id.
         #[arg(long)]
         binding: String,
-        /// One-based data row offset in the bound table.
+        /// One-based data row offset in a table, or card ordinal in a front-matter board.
+        #[arg(long, conflicts_with = "file")]
+        row: Option<usize>,
+        /// Workspace-relative file for a front-matter board.
         #[arg(long)]
-        row: usize,
+        file: Option<String>,
         /// New status value written into the cell.
         #[arg(long)]
         value: String,
@@ -143,25 +146,34 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum BoardProfileCommand {
-    /// Select a discovered table and save its column mapping outside the project.
+    /// Select a discovered table or front-matter key and save it outside the project.
     Select {
         #[arg(default_value = ".")]
         root: PathBuf,
-        /// Relative Markdown file inside the opened folder.
+        /// Relative Markdown file inside the opened folder (table selection).
         #[arg(long)]
-        file: String,
-        /// One-based header line of the chosen table.
+        file: Option<String>,
+        /// One-based header line of the chosen table (table selection).
         #[arg(long)]
-        line: usize,
-        /// Exact header text for the status column.
+        line: Option<usize>,
+        /// Exact header text for the status column (table selection).
         #[arg(long)]
-        status_header: String,
-        /// Exact header text for the title column.
+        status_header: Option<String>,
+        /// Exact header text for the title column (table selection).
         #[arg(long)]
-        title_header: String,
-        /// Optional exact header text for an id column.
+        title_header: Option<String>,
+        /// Optional exact header text for an id column (table selection).
         #[arg(long)]
         id_header: Option<String>,
+        /// Front-matter status key (front-matter selection).
+        #[arg(long)]
+        key: Option<String>,
+        /// Optional workspace-relative file glob for the front-matter selection.
+        #[arg(long)]
+        glob: Option<String>,
+        /// Optional front-matter title key.
+        #[arg(long)]
+        title_key: Option<String>,
     },
     /// List the saved profile for this folder without showing a path.
     List {
@@ -367,6 +379,12 @@ pub fn onboard_report_in(
             candidate.bound
         ));
     }
+    for candidate in &report.frontmatter {
+        out.push_str(&format!(
+            "frontmatter: key={} files={} hinted={}\n",
+            candidate.key, candidate.files, candidate.hinted
+        ));
+    }
     for diagnostic in &report.diagnostics {
         out.push_str(&format!(
             "diagnostic: {} relative={} line={}\n",
@@ -441,10 +459,23 @@ fn board_profile_select(
     data_dir: &std::path::Path,
     selection: &coresmart_core::BoardProfileSelection,
 ) -> coresmart_core::Result<String> {
-    let manifest = coresmart_core::profile::manifest_from_selection(root, selection)?;
+    let addition = coresmart_core::profile::manifest_from_selection(root, selection)?;
+    let manifest = coresmart_core::profile::merge_saved(root, data_dir, addition)?;
     let text = coresmart_core::profile::to_text(&manifest)?;
     coresmart_core::profile::save(root, data_dir, &text)?;
     Ok("profile: saved binding=board\n".to_string())
+}
+
+fn board_profile_select_frontmatter(
+    root: &Path,
+    data_dir: &std::path::Path,
+    selection: &coresmart_core::FrontMatterProfileSelection,
+) -> coresmart_core::Result<String> {
+    let addition = coresmart_core::profile::manifest_from_frontmatter_selection(root, selection)?;
+    let manifest = coresmart_core::profile::merge_saved(root, data_dir, addition)?;
+    let text = coresmart_core::profile::to_text(&manifest)?;
+    coresmart_core::profile::save(root, data_dir, &text)?;
+    Ok("profile: saved binding=board-frontmatter\n".to_string())
 }
 
 fn board_profile_clear(root: &Path, data_dir: &std::path::Path) -> coresmart_core::Result<String> {
@@ -555,17 +586,51 @@ pub fn run(cli: Cli) -> i32 {
                 status_header,
                 title_header,
                 id_header,
+                key,
+                glob,
+                title_key,
             } => {
-                let selection = coresmart_core::BoardProfileSelection {
-                    relative: file,
-                    line,
-                    status_header,
-                    title_header,
-                    id_header,
-                };
-                report(board_profile_select(&root, &data_dir, &selection), |text| {
-                    text
-                })
+                if let Some(key) = key {
+                    if file.is_some()
+                        || line.is_some()
+                        || status_header.is_some()
+                        || title_header.is_some()
+                        || id_header.is_some()
+                    {
+                        eprintln!(
+                            "{APP_NAME}: error: --key cannot be combined with table selection flags"
+                        );
+                        return 1;
+                    }
+                    let selection = coresmart_core::FrontMatterProfileSelection {
+                        key,
+                        glob,
+                        title_key,
+                    };
+                    report(
+                        board_profile_select_frontmatter(&root, &data_dir, &selection),
+                        |text| text,
+                    )
+                } else {
+                    let (Some(file), Some(line), Some(status_header), Some(title_header)) =
+                        (file, line, status_header, title_header)
+                    else {
+                        eprintln!(
+                            "{APP_NAME}: error: table selection needs --file, --line, --status-header and --title-header"
+                        );
+                        return 1;
+                    };
+                    let selection = coresmart_core::BoardProfileSelection {
+                        relative: file,
+                        line,
+                        status_header,
+                        title_header,
+                        id_header,
+                    };
+                    report(board_profile_select(&root, &data_dir, &selection), |text| {
+                        text
+                    })
+                }
             }
             BoardProfileCommand::List { root } => {
                 report(board_profile_list(&root, &data_dir), |text| text)
@@ -611,16 +676,27 @@ pub fn run(cli: Cli) -> i32 {
             root,
             binding,
             row,
+            file,
             value,
             reason,
             origin,
-        } => match parse_origin(&origin) {
-            Ok(origin) => report_write(
+        } => match (parse_origin(&origin), row, file) {
+            (Ok(origin), Some(row), None) => report_write(
                 workflow::propose_status(&root, &data_dir, &binding, row, &value, &reason, origin),
                 |proposal| proposal.id,
             ),
-            Err(err) => {
+            (Ok(origin), None, Some(file)) => report_write(
+                workflow::propose_status_file(
+                    &root, &data_dir, &binding, &file, &value, &reason, origin,
+                ),
+                |proposal| proposal.id,
+            ),
+            (Err(err), _, _) => {
                 eprintln!("{APP_NAME}: error: {err}");
+                1
+            }
+            _ => {
+                eprintln!("{APP_NAME}: error: one of --row or --file is required");
                 1
             }
         },
