@@ -607,11 +607,10 @@ export function App() {
               {translate(locale, "action-cockpit")}
             </button>
           ) : null}
-          {view.has_manifest ? (
-            <button type="button" onClick={() => void handleBoard()}>
-              {translate(locale, "action-board")}
-            </button>
-          ) : null}
+          {/* Always reachable: a folder without a manifest sets up a board here. */}
+          <button type="button" onClick={() => void handleBoard()}>
+            {translate(locale, "action-board")}
+          </button>
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleFolderBoard()}>
               {translate(locale, "action-folder-board")}
