@@ -509,3 +509,35 @@ fn set_cell_handles_persian_rtl_values_and_a_persian_file_name() {
         "| کار | وضعیت |\n| --- | --- |\n| آلفا | تکمیلشده |\n"
     );
 }
+
+#[test]
+fn set_cell_keeps_symbol_bold_and_persian_text_exactly() {
+    // Reproduces the synthetic pattern of a status cell carrying a symbol and
+    // bold Markdown around Persian text (no project content, ADR-0008).
+    let (_dir, root) = workspace();
+    let text = "| کار | عنوان | وضعیت |\n| --- | --- | --- |\n| کار ۱ | آلفا | ● **جاری** |\n| کار ۲ | بتا | ○ پیشرو |\n";
+    let target = write_target(&root, "وظایف.md", text);
+    let hash = hash_of(&target);
+    let row = text.lines().nth(2).unwrap();
+
+    apply(
+        &root,
+        "control/وظایف.md",
+        &hash,
+        &Edit::SetCell {
+            index: 0,
+            header: "وضعیت".to_string(),
+            key: RowKey {
+                hash: row_hash(row),
+                id: None,
+            },
+            value: "● **تکمیلشده**".to_string(),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&target).unwrap(),
+        "| کار | عنوان | وضعیت |\n| --- | --- | --- |\n| کار ۱ | آلفا | ● **تکمیلشده** |\n| کار ۲ | بتا | ○ پیشرو |\n"
+    );
+}

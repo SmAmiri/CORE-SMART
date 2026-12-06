@@ -400,3 +400,25 @@ fn table_and_frontmatter_profiles_coexist_in_one_saved_manifest() {
         ProfileState::Active
     );
 }
+
+#[test]
+fn a_glob_scope_ignores_files_without_the_key() {
+    let f = fixture("unused", "readme.md");
+    fs::create_dir_all(f.root.join("notes")).unwrap();
+    fs::write(f.root.join("notes/a.md"), "---\nstatus: open\n---\n").unwrap();
+    fs::write(f.root.join("notes/b.md"), "---\ntitle: no status\n---\n").unwrap();
+    let selection = FrontMatterProfileSelection {
+        key: "status".to_string(),
+        glob: Some("notes/*.md".to_string()),
+        title_key: None,
+    };
+    let manifest = manifest_from_frontmatter_selection(&f.root, &selection).unwrap();
+    save(&f.root, &f.data, &to_text(&manifest).unwrap()).unwrap();
+
+    let resolution = try_resolve(&f.root, &f.data).unwrap().unwrap();
+    assert_eq!(resolution.state, ProfileState::Active);
+    let saved = load_saved(&f.root, &f.data).unwrap().unwrap();
+    let fingerprint =
+        FrontMatterFingerprint::from_binding(&saved.bindings["board-frontmatter"]).unwrap();
+    assert_eq!(fingerprint.files, vec!["notes/a.md".to_string()]);
+}

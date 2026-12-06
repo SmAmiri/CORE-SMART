@@ -192,3 +192,29 @@ fn building_a_board_writes_nothing_into_the_workspace() {
     assert_eq!(view.state, BoardState::Valid);
     assert_eq!(snapshot(&root), before);
 }
+
+#[test]
+fn board_cards_keep_symbol_and_bold_status_values_verbatim() {
+    let root = fixture(&board_manifest(
+        "control/tasks.md",
+        "status = \"وضعیت\", title = \"عنوان\"",
+    ));
+    fs::create_dir_all(root.join("control")).unwrap();
+    fs::write(
+        root.join("control/tasks.md"),
+        "| عنوان | وضعیت |\n| --- | --- |\n| آلفا | ● **جاری** |\n| بتا | ○ پیشرو |\n",
+    )
+    .unwrap();
+    let manifest = Manifest::load(&root).unwrap();
+
+    let view = build_board(&root, &manifest).unwrap();
+
+    let statuses: Vec<&str> = view
+        .columns
+        .iter()
+        .map(|column| column.status.as_str())
+        .collect();
+    assert!(statuses.contains(&"● **جاری**"));
+    assert!(statuses.contains(&"○ پیشرو"));
+    assert!(statuses.iter().all(|status| !status.contains('<')));
+}

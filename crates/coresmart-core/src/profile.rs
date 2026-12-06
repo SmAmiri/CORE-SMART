@@ -210,12 +210,32 @@ impl FrontMatterFingerprint {
             }
         }
         if let Some(pattern) = &self.glob {
-            if expand_glob(root, pattern)? != self.files {
+            let matched = expand_glob(root, pattern)?;
+            if carrying_files(root, &matched, &self.key)? != self.files {
                 return Ok(FingerprintState::Stale);
             }
         }
         Ok(FingerprintState::Valid)
     }
+}
+
+/// Keep only files whose opening block has at least one top-level `key`.
+/// Unreadable or unclosed files are excluded and reported by the board.
+fn carrying_files(root: &Path, relatives: &[String], key: &str) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for relative in relatives {
+        ensure_entity_path("profile", relative)?;
+        let declared = find_path(root, relative).unwrap_or_else(|| root.join(relative));
+        let Ok(text) = fs::read_to_string(&declared) else {
+            continue;
+        };
+        if let Ok(lines) = crate::frontmatter::key_lines(&text, key) {
+            if !lines.is_empty() {
+                out.push(relative.clone());
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Expand a workspace-relative glob to sorted, relative regular files.
@@ -428,25 +448,16 @@ pub fn manifest_from_frontmatter_selection(
         .glob
         .clone()
         .unwrap_or_else(|| "**/*.md".to_string());
-    let files = expand_glob(root, &glob)?;
-    if files.is_empty() {
+    let matched = expand_glob(root, &glob)?;
+    if matched.is_empty() {
         return Err(Error::TargetRegionNotFound(format!(
             "files for glob `{glob}`"
         )));
     }
-    let mut carriers = 0;
-    for relative in &files {
-        ensure_entity_path("profile", relative)?;
-        let declared = find_path(root, relative).unwrap_or_else(|| root.join(relative));
-        let text = fs::read_to_string(&declared).map_err(|source| Error::EntryRead {
-            path: relative.clone(),
-            source,
-        })?;
-        if !crate::frontmatter::key_lines(&text, &key)?.is_empty() {
-            carriers += 1;
-        }
-    }
-    if carriers == 0 {
+    // Only files that carry the key belong to the board; files without it are
+    // outside the scope and must not make the saved profile stale later.
+    let files = carrying_files(root, &matched, &key)?;
+    if files.is_empty() {
         return Err(Error::TargetRegionNotFound(format!(
             "front-matter key `{key}`"
         )));

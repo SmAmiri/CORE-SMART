@@ -47,6 +47,47 @@ describe("status change helpers", () => {
     expect(persian.some((line) => line.kind === "added")).toBe(true);
   });
 
+  it("offers symbol-and-bold status values exactly as written", () => {
+    const marked: BoardView = {
+      ...view,
+      columns: [
+        {
+          status: "● **جاری**",
+          name_key: null,
+          cards: [
+            {
+              id: "tasks:1",
+              title: "آلفا",
+              status: "● **جاری**",
+              relative: "control/tasks.md",
+              row: 1,
+              row_hash: "a",
+            },
+          ],
+        },
+        {
+          status: "○ پیشرو",
+          name_key: null,
+          cards: [
+            {
+              id: "tasks:2",
+              title: "بتا",
+              status: "○ پیشرو",
+              relative: "control/tasks.md",
+              row: 2,
+              row_hash: "b",
+            },
+          ],
+        },
+      ],
+    };
+    expect(statusChoices(marked).sort()).toEqual(["○ پیشرو", "● **جاری**"]);
+    expect(cellDiff("| آلفا | ● **جاری** |", "| آلفا | ● **تکمیلشده** |")).toEqual([
+      { kind: "removed", text: "| آلفا | ● **جاری** |" },
+      { kind: "added", text: "| آلفا | ● **تکمیلشده** |" },
+    ]);
+  });
+
   it("renders a front-matter value-line diff in both locales", () => {
     expect(cellDiff("status: open", "status: done")).toEqual([
       { kind: "removed", text: "status: open" },
