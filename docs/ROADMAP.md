@@ -160,11 +160,11 @@ Status 2026-12-05 (M8.5): **complete** - first search engine removed, ADR-0024 a
 scope confirmed as whole project folder with exclusions, and zero-result messages
 enriched in CLI and desktop.
 
-Next milestone: M10 design proposed. ADR-0025 and ADR-0026 are Accepted;
+Next milestone: M10 implemented. ADR-0025, ADR-0026 and ADR-0027 are Accepted;
 M9.1-M9.6 and M9.3A are implemented and the M9 gate is pending the maintainer.
-M9.6 added advisory candidate hints to onboarding. ADR-0027 (front-matter
-status as a reviewable write type) is Proposed and authorises no code until
-the maintainer accepts its clauses.
+M9.6 added advisory candidate hints to onboarding. M10 added front-matter
+status through the same reviewable proposal path; the M10 gate is pending the
+maintainer with evidence in [M10-ACCEPTANCE.md](M10-ACCEPTANCE.md).
 
 Status 2026-12-05 (M9.1): **closed** - ADR-0025 Accepted with all nine clauses
 decided, M8 gate accepted, M8-ACCEPTANCE.md filled and the four-card slicing
@@ -195,6 +195,13 @@ identity, storage, fingerprint validation and staleness; M9.3A.2 added CLI
 `onboard` and `board-profile` commands; M9.3A.3 added the desktop “Set up a
 board” flow. M9.4 (MCP AI origin) and M9.5 (evidence) are complete and the M9
 gate is pending.
+
+Status 2026-12-06 (M10): **complete** - [ADR-0027](adr/0027-front-matter-status-as-a-write-type.md)
+is Accepted. M10.1 added the front-matter board and byte-preserving write type;
+M10.2 added key/glob profiles, onboarding discovery and the CLI `--file`
+selection; M10.3 added desktop setup and the value-line status flow; M10.4
+added the MCP AI-origin target, acceptance evidence and the manual/automated
+scripts. The M10 gate is pending the maintainer.
 
 A folder-backed board and a local search index now have their own accepted
 ADRs: ADR-0021, ADR-0022, ADR-0023 and ADR-0024; ADR-0024 holds the current

@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use coresmart_cli::workflow::{default_data_dir, propose, propose_status};
+use coresmart_cli::workflow::{default_data_dir, propose, propose_status, propose_status_file};
 use coresmart_core::profile;
-use coresmart_core::Origin;
 use coresmart_core::{list_folders, resolve_bindings, Manifest};
+use coresmart_core::{Origin, ProposedEdit};
 use serde_json::{json, Value};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +65,7 @@ pub fn list() -> Vec<Value> {
                     "binding": {"type": "string"},
                     "content": {"type": "string"},
                     "row": {"type": "integer", "minimum": 1},
+                    "file": {"type": "string"},
                     "value": {"type": "string"},
                     "reason": {"type": "string"},
                     "data_dir": {"type": "string"}
@@ -174,8 +175,11 @@ fn create(args: &Value) -> Result<Value, ToolError> {
         .and_then(Value::as_str)
         .ok_or_else(|| ToolError::InvalidArgs("binding is required".to_string()))?;
     let content = args.get("content").and_then(Value::as_str);
-    let structured =
-        args.get("row").is_some() || args.get("value").is_some() || args.get("reason").is_some();
+    let file = args.get("file").and_then(Value::as_str);
+    let structured = file.is_some()
+        || args.get("row").is_some()
+        || args.get("value").is_some()
+        || args.get("reason").is_some();
     let data_dir = data_dir_arg(args);
 
     let root_absolute = std::path::absolute(root)
@@ -189,35 +193,40 @@ fn create(args: &Value) -> Result<Value, ToolError> {
     }
 
     let proposal = if structured {
-        let row = args.get("row").and_then(Value::as_u64).ok_or_else(|| {
-            ToolError::InvalidArgs("row is required for a status change".to_string())
-        })?;
         let value = args.get("value").and_then(Value::as_str).ok_or_else(|| {
             ToolError::InvalidArgs("value is required for a status change".to_string())
         })?;
         let reason = args.get("reason").and_then(Value::as_str).ok_or_else(|| {
             ToolError::InvalidArgs("reason is required for a status change".to_string())
         })?;
-        propose_status(
-            root,
-            &data_dir,
-            binding,
-            row as usize,
-            value,
-            reason,
-            Origin::Ai,
-        )
-        .map_err(|error| ToolError::Write(error.to_string()))?
+        if let Some(file) = file {
+            propose_status_file(root, &data_dir, binding, file, value, reason, Origin::Ai)
+                .map_err(|error| ToolError::Write(error.to_string()))?
+        } else {
+            let row = args.get("row").and_then(Value::as_u64).ok_or_else(|| {
+                ToolError::InvalidArgs("row or file is required for a status change".to_string())
+            })?;
+            propose_status(
+                root,
+                &data_dir,
+                binding,
+                row as usize,
+                value,
+                reason,
+                Origin::Ai,
+            )
+            .map_err(|error| ToolError::Write(error.to_string()))?
+        }
     } else {
         let content =
             content.ok_or_else(|| ToolError::InvalidArgs("content is required".to_string()))?;
         propose(root, &data_dir, binding, content, Origin::Ai)
             .map_err(|error| ToolError::Write(error.to_string()))?
     };
-    let edit_kind = if proposal.edit.is_some() {
-        "set_cell"
-    } else {
-        "content"
+    let edit_kind = match proposal.edit {
+        Some(ProposedEdit::SetCell { .. }) => "set_cell",
+        Some(ProposedEdit::SetFrontMatter { .. }) => "set_front_matter",
+        None => "content",
     };
     Ok(json!({
         "id": proposal.id,

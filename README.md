@@ -4,11 +4,14 @@
 strategic thinking — and with every AI model and tool you need, under your
 control.**
 
-> Status: **v0.1.0 tagged and released — M0–M9 implemented.** The M4, M5, M6
+> Status: **v0.1.0 tagged and released — M0–M10 implemented.** The M4, M5, M6
 > and M8 gates are accepted; M8 evidence is in
-> [docs/M8-ACCEPTANCE.md](docs/M8-ACCEPTANCE.md). ADR-0025 and ADR-0026 are
-> Accepted. M9.1–M9.5 and M9.3A are implemented; the M9 gate is pending the
-> maintainer with evidence in [docs/M9-ACCEPTANCE.md](docs/M9-ACCEPTANCE.md).
+> [docs/M8-ACCEPTANCE.md](docs/M8-ACCEPTANCE.md). ADR-0025, ADR-0026 and
+> ADR-0027 are Accepted. M9.1–M9.6 and M9.3A are implemented; the M9 gate is
+> pending the maintainer with evidence in
+> [docs/M9-ACCEPTANCE.md](docs/M9-ACCEPTANCE.md). M10 is implemented; the M10
+> gate is pending the maintainer with evidence in
+> [docs/M10-ACCEPTANCE.md](docs/M10-ACCEPTANCE.md).
 > V0.2.1 and V0.2.2 are complete and the V0.2.x numbering is closed. Next
 > milestone: open.
 > Repository: `SmAmiri/CORE-SMART` (public since v0.1, ADR-0011).

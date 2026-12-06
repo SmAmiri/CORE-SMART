@@ -56,10 +56,10 @@ tag or release was created.
 | M8 | ADR-0022, ADR-0023 and ADR-0024 Accepted; M8.1-M8.5 complete; search is read-only |
 | Gate M8 | Accepted by the maintainer (2026-12-05); see [M8-ACCEPTANCE.md](M8-ACCEPTANCE.md) |
 | M9 | ADR-0025 and ADR-0026 Accepted. M9.1-M9.6, M9.3A, M9.4 and M9.5 are implemented; external saved-manifest profiles supply table bindings for folders without a manifest and onboarding ranks advisory hints. The M9 gate is pending; see [M9-ACCEPTANCE.md](M9-ACCEPTANCE.md) |
-| M10 | ADR-0027 Proposed (2026-12-06): front-matter status as a reviewable write type. No code is authorised before clause-by-clause acceptance |
+| M10 | ADR-0027 Accepted (2026-12-06). M10.1-M10.4 implemented: front-matter board and write type, key/glob profiles and onboarding, desktop setup and status flow, MCP AI origin and acceptance evidence. The M10 gate is pending; see [M10-ACCEPTANCE.md](M10-ACCEPTANCE.md) |
 | v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
 | Identity | Published history uses the noreply identity (ADR-0018, Accepted) |
-| Verification | 296 Rust tests and 54 desktop tests green; five standard checks, acceptance-m8.sh and acceptance-m9.sh exit 0 |
+| Verification | 329 Rust tests and 68 desktop tests green; five standard checks, acceptance-m8.sh, acceptance-m9.sh and acceptance-m10.sh exit 0 |
 
 Only the maintainer may accept a gate or move an ADR to Accepted. AI must
 never make the repository public, publish releases, force-push or fill a
@@ -231,6 +231,10 @@ cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 node scripts/i18n-check.mjs
 node scripts/check-links.mjs
+node scripts/check-shell.mjs
+(cd apps/desktop && npm test)
+(cd apps/desktop && npm run build)
+bash scripts/acceptance-m10.sh
 ```
 
 ## 7. How to run a continuation session (free models included)
@@ -337,3 +341,36 @@ manifest wins and shadows the profile. The M9 gate remains pending.
 proposals without the structured `edit` field still decode and apply as before.
 M9.3 (board and review UX), M9.4 (MCP origin) and M9.5 (evidence and gate) are
 later cards; desktop and MCP are unchanged by M9.2.
+
+## 11. M10 - front-matter status
+
+ADR-0027 is Accepted (2026-12-06): clauses 1 to 11 as written and clause 12
+amended so the four M10 cards are sub-cards of one combined card, each with its
+own commit and CI run. A `frontmatter` binding maps `status` (and optional
+`title`) to top-level keys of a closed opening block. Only one scalar on one
+line is replaced; quoting, comments, CRLF and every other byte stay unchanged.
+A duplicate key, a missing key or an unclosed block is an explicit state, never
+a guess. Each file is one board card with `row = 0` and the value-line hash as
+`row_hash`. `SetFrontMatter` proposals carry the relative file, key, line hash
+and value; apply re-checks the file hash and the line hash.
+
+CLI usage (human proposal; nothing is written until `apply`):
+
+```bash
+coresmart --data-dir <data-dir> onboard <root>
+coresmart --data-dir <data-dir> board-profile select <root> --key status --glob 'notes/*.md' --title-key title
+coresmart --data-dir <data-dir> board <root>
+coresmart --data-dir <data-dir> propose-status <root> \
+  --binding board-frontmatter --file notes/task.md --value done \
+  --reason "reviewed with the maintainer" --origin human
+coresmart --data-dir <data-dir> apply <proposal-id> <root>
+```
+
+The saved profile stores the key, the glob and the sorted matched file set; a
+new matching file, a missing key or a changed file set makes it stale. A table
+and a front-matter selection can coexist in one saved manifest; while both map
+a status the board reports the explicit ambiguous-binding state. The desktop
+setup lists both kinds and the status form reuses the M9.3 reason, diff,
+approve and reject flow. MCP `create_proposal` accepts `file` with
+`Origin::Ai` and a required reason and still advertises no apply tool. The M10
+gate is pending the maintainer; see [M10-ACCEPTANCE.md](M10-ACCEPTANCE.md).

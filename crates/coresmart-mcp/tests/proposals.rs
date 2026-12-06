@@ -371,3 +371,68 @@ fn workspace_inspect_uses_the_external_profile() {
         .to_string()
         .contains(f.root.to_string_lossy().as_ref()));
 }
+
+fn frontmatter_profile_fixture() -> Fixture {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("plain-folder");
+    fs::create_dir_all(root.join("notes")).unwrap();
+    let target = root.join("notes/task.md");
+    fs::write(&target, "---\ntitle: Alpha\nstatus: open\n---\n").unwrap();
+    fs::write(root.join("notes/second.md"), "---\nstatus: doing\n---\n").unwrap();
+    let data = dir.path().join("CORE-SMART Data");
+    let selection = coresmart_core::FrontMatterProfileSelection {
+        key: "status".to_string(),
+        glob: Some("notes/*.md".to_string()),
+        title_key: Some("title".to_string()),
+    };
+    let addition =
+        coresmart_core::profile::manifest_from_frontmatter_selection(&root, &selection).unwrap();
+    let manifest = coresmart_core::profile::merge_saved(&root, &data, addition).unwrap();
+    let body = coresmart_core::profile::to_text(&manifest).unwrap();
+    coresmart_core::profile::save(&root, &data, &body).unwrap();
+    Fixture {
+        _dir: dir,
+        root,
+        data,
+        target,
+    }
+}
+
+#[test]
+fn ai_frontmatter_proposal_from_a_profile_carries_edit_and_reason() {
+    let f = frontmatter_profile_fixture();
+    let before = snapshot(&f.root);
+    let args = json!({
+        "root": f.root.to_str().unwrap(),
+        "data_dir": f.data.to_str().unwrap(),
+        "binding": "board-frontmatter",
+        "file": "notes/task.md",
+        "value": "done",
+        "reason": "AI review",
+    });
+
+    let result = call("create_proposal", &args).unwrap();
+
+    assert_eq!(result["origin"], "ai");
+    assert_eq!(result["edit_kind"], "set_front_matter");
+    assert_eq!(result["reason"], "AI review");
+    assert_eq!(result["applied"], false);
+    let raw = result.to_string();
+    assert!(!raw.contains(f.root.to_string_lossy().as_ref()));
+    let id = result["id"].as_str().unwrap();
+    let proposal = Store::new(workspace_dir(&f.data, &f.root).unwrap())
+        .get(id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(proposal.reason, "AI review");
+    assert!(matches!(
+        proposal.edit,
+        Some(ProposedEdit::SetFrontMatter { .. })
+    ));
+    let events = AuditLog::new(workspace_dir(&f.data, &f.root).unwrap())
+        .read_all()
+        .unwrap();
+    assert_eq!(events[0].origin, Origin::Ai);
+    assert_eq!(events[0].kind, EventKind::Proposed);
+    assert_eq!(snapshot(&f.root), before);
+}

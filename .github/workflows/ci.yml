@@ -74,7 +74,8 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev
       - run: npm ci
         working-directory: apps/desktop
-      - name: M8 and M9 acceptance scripts
+      - name: M8, M9 and M10 acceptance scripts
         run: |
           bash scripts/acceptance-m8.sh
           bash scripts/acceptance-m9.sh
+          bash scripts/acceptance-m10.sh
