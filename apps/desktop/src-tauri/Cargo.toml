@@ -14,7 +14,7 @@ coresmart-cli = { path = "../../../crates/coresmart-cli" }
 include_dir = "0.7"
 serde = { workspace = true }
 serde_json = { workspace = true }
-tauri = { version = "2", default-features = false, features = ["wry"] }
+tauri = { version = "2", default-features = false, features = ["wry", "custom-protocol"] }
 tauri-plugin-dialog = "2"
 ts-rs = "12"
 toml = { workspace = true }
