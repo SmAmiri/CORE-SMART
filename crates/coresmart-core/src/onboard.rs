@@ -172,16 +172,33 @@ pub const TITLE_WORDS: [&str; 10] = [
 pub const ID_WORDS: [&str; 7] = ["id", "key", "code", "identifier", "شناسه", "کد", "شماره"];
 
 fn normalized_word(header: &str) -> String {
-    nfc(header).trim().to_lowercase()
+    // NFC first, then drop combining marks so Persian ezafe forms such as
+    // `مرحلهٔ` compare equal to `مرحله`.
+    nfc(header)
+        .trim()
+        .to_lowercase()
+        .chars()
+        .filter(|value| {
+            !matches!(
+                value,
+                '\u{64f}' | '\u{654}' | '\u{64e}' | '\u{651}' | '\u{652}'
+            )
+        })
+        .collect()
+}
+
+fn matches_word(header: &str, words: &[&str]) -> bool {
+    let value = normalized_word(header);
+    let segments = value.split(|char: char| !char.is_alphanumeric());
+    segments
+        .filter(|segment| !segment.is_empty())
+        .any(|segment| words.contains(&segment))
 }
 
 fn unique_match(headers: &[String], words: &[&str]) -> Option<String> {
     let matches: Vec<&String> = headers
         .iter()
-        .filter(|header| {
-            let value = normalized_word(header);
-            words.iter().any(|word| value == *word)
-        })
+        .filter(|header| matches_word(header, words))
         .collect();
     (matches.len() == 1).then(|| matches[0].clone())
 }

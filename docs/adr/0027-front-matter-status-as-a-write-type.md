@@ -1,9 +1,9 @@
 # ADR-0027: Front-matter status as a reviewable write type
 
-- Status: Proposed
+- Status: Accepted (2026-12-06, maintainer)
 - Date: 2026-12-06
 - Basis: ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0014, ADR-0020 decision 5, ADR-0021, ADR-0025, ADR-0026
-- Maintainer decision required: no clause is active until its checkbox below is decided.
+- Maintainer decision: all twelve clauses decided on 2026-12-06; clause 12 amended. See each clause and the checklist below.
 
 ## Context
 
@@ -37,6 +37,7 @@ and reject loop. It is Proposed and authorises no code.
      manifests keep their meaning. (b) duplicates a kind, and (c) would lie
      about the file format.
    - Cost: one board projection branch keyed by binding kind; no schema bump.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 2. **Which files qualify.**
    - Options: (a) only files whose first line is `---` and whose block is
@@ -49,6 +50,7 @@ and reject loop. It is Proposed and authorises no code.
      rewrite.
    - Cost: explicit states `missing-front-matter`, `unclosed-front-matter`,
      `missing-key` and `ambiguous-key`.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 3. **Key identity.**
    - Options: (a) exact key name after NFC normalisation, first matching
@@ -57,6 +59,7 @@ and reject loop. It is Proposed and authorises no code.
      `ambiguous-key`, never a guess; case-insensitive or prefix matching would
      silently hit `Status` or `status-note`.
    - Cost: one duplicate scan and a stable diagnostic.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 4. **Value replacement.**
    - Options: (a) byte-level replacement of the scalar on exactly one line,
@@ -68,6 +71,7 @@ and reject loop. It is Proposed and authorises no code.
      comment) are replaced. (b) and (c) would reformat comments, quoting and
      key order, which ADR-0014 decision 10 forbids for the target region.
    - Cost: one scalar-span scanner plus byte-preservation tests with CRLF.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 5. **Board projection.**
    - Options: (a) one card per file, status = mapped key value, title = mapped
@@ -78,6 +82,7 @@ and reject loop. It is Proposed and authorises no code.
      status form then work unchanged, and the empty row key mirrors the
      folder-backed board's `row = 0`. (b) duplicates model and IPC types.
    - Cost: a projection branch and one generated type update, if any.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 6. **Row identity, stale and ambiguous.**
    - Options: (a) relative file path plus key plus hash of the exact value
@@ -88,6 +93,7 @@ and reject loop. It is Proposed and authorises no code.
      longer matches is `ambiguous` or `stale` respectively, never a guess.
      Reordering keys in the front matter must not retarget the proposal.
    - Cost: reuse the existing `StaleHash` and `AmbiguousRow` handling.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 7. **Proposal JSON.**
    - Options: (a) an additive variant `ProposedEdit::SetFrontMatter { binding,
@@ -97,6 +103,7 @@ and reject loop. It is Proposed and authorises no code.
      `content` keeps the new value for the review preview. (b) would fork the
      store, and (c) would hide the file format from the writer.
    - Cost: one enum variant and decode tests for old JSON.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 8. **CLI, desktop and MCP surfaces.**
    - Options: (a) reuse `propose-status`, the review queue, approve and reject
@@ -107,6 +114,7 @@ and reject loop. It is Proposed and authorises no code.
      Desktop and MCP reuse the same kernel call, so no new transport or apply
      tool appears.
    - Cost: argument semantics documented once; no new command family.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 9. **Onboarding through profiles.**
    - Options: (a) the same saved-manifest mechanism as ADR-0026, with a
@@ -119,6 +127,7 @@ and reject loop. It is Proposed and authorises no code.
      board stale. (b) violates the one-format decision, and (c) would leave
      the feature unreachable on manifest-free projects.
    - Cost: one fingerprint shape in the existing `binding.extra` section.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 10. **Relation to accepted ADRs.**
     - Options: (a) additive; (b) supersede an exact clause.
@@ -130,6 +139,7 @@ and reject loop. It is Proposed and authorises no code.
       instead of extending it, the exact clause to supersede is ADR-0014
       decision 3, decided in a new ADR. Accepted ADR text is never edited.
     - Cost: none for (a).
+   - Maintainer decision (2026-12-06): accepted as written.
 
 11. **Folder-backed status (deferred alternative).**
     - Options: (a) front matter first; (b) folder move/rename first.
@@ -139,10 +149,13 @@ and reject loop. It is Proposed and authorises no code.
       also needs its own ADR. Front matter is a single-line byte edit on the
       already audited write path, so it is first.
     - Cost: folder-backed users wait one card.
+   - Maintainer decision (2026-12-06): accepted as written.
 
 12. **Card slicing and acceptance.**
     - Options: (a) four cards; (b) one large card; (c) desktop only.
-    - Recommendation: (a). M10.1 kernel: front-matter board projection,
+    - Recommendation: (a), amended by the maintainer on 2026-12-06: the four
+      cards are implemented as sub-cards of one combined card, each with its
+      own commit and CI run. M10.1 kernel: front-matter board projection,
       `SetFrontMatter` writer variant, proposal variant and stale/ambiguous
       tests. M10.2 CLI: `propose-status`/`apply`/`reject` on a front-matter
       binding plus profile onboarding. M10.3 desktop: status control and
@@ -153,6 +166,9 @@ and reject loop. It is Proposed and authorises no code.
       workspace hash unchanged before approval, and exactly one scalar
       changed after approval.
     - Cost: four sessions; the CLI path is usable after M10.2.
+    - Maintainer decision (2026-12-06): accepted with amendment - the four
+      cards are sub-cards of one combined card, each with its own commit and
+      CI run.
 
 ## Consequences
 
@@ -170,20 +186,21 @@ decision.
 - Folder move in the same milestone (deferred: irreversible filesystem rules).
 - A separate front-matter proposal store (rejected: forks the M2 path).
 
-## Maintainer decision required
+## Maintainer decision
 
-Accept, reject or amend each clause independently. No clause becomes active
-before its decision is recorded by the maintainer.
+All twelve clauses were decided by the maintainer on 2026-12-06: clauses 1 to
+11 accepted as written and clause 12 accepted with the sub-card amendment
+recorded above.
 
-- [ ] Clause 1: extend the existing `frontmatter` binding kind
-- [ ] Clause 2: strict opening block only, explicit states
-- [ ] Clause 3: exact NFC key, duplicate is ambiguous
-- [ ] Clause 4: byte-level scalar replacement only
-- [ ] Clause 5: one file per card, reuse `BoardCard`
-- [ ] Clause 6: path + key + value-line hash identity
-- [ ] Clause 7: additive `SetFrontMatter` proposal variant
-- [ ] Clause 8: reuse `propose-status`, review, approve and reject
-- [ ] Clause 9: onboarding through the ADR-0026 profile mechanism
-- [ ] Clause 10: additive, no accepted decision superseded
-- [ ] Clause 11: front matter before folder-backed status
-- [ ] Clause 12: four cards with the listed mandatory tests
+- [x] Clause 1: extend the existing `frontmatter` binding kind
+- [x] Clause 2: strict opening block only, explicit states
+- [x] Clause 3: exact NFC key, duplicate is ambiguous
+- [x] Clause 4: byte-level scalar replacement only
+- [x] Clause 5: one file per card, reuse `BoardCard`
+- [x] Clause 6: path + key + value-line hash identity
+- [x] Clause 7: additive `SetFrontMatter` proposal variant
+- [x] Clause 8: reuse `propose-status`, review, approve and reject
+- [x] Clause 9: onboarding through the ADR-0026 profile mechanism
+- [x] Clause 10: additive, no accepted decision superseded
+- [x] Clause 11: front matter before folder-backed status
+- [x] Clause 12: four cards with the listed mandatory tests

@@ -347,6 +347,34 @@ fn hints_never_select_and_never_carry_a_path() {
 }
 
 #[test]
+fn compound_headers_match_on_word_boundaries() {
+    let dir = root();
+    write(
+        &dir,
+        "a.md",
+        "| مجوز/وضعیت | مرحلهٔ چرخه |\n| --- | --- |\n| MIT | one |\n",
+    );
+
+    let report = onboard_scan(&dir).expect("scan");
+
+    // Both headers are status-like, so the table is ambiguous and gets no hint.
+    assert_eq!(report.candidates[0].hints.status, None);
+
+    let dir2 = root();
+    write(
+        &dir2,
+        "b.md",
+        "| Status 2026 | Owner |\n| --- | --- |\n| open | A |\n",
+    );
+    let report = onboard_scan(&dir2).expect("scan");
+    assert_eq!(
+        report.candidates[0].hints.status.as_deref(),
+        Some("Status 2026")
+    );
+    assert_eq!(report.candidates[0].hints.title, None);
+}
+
+#[test]
 fn duplicate_status_like_headers_get_no_hint() {
     let dir = root();
     write(

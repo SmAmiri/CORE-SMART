@@ -28,7 +28,7 @@
 | [0024](0024-m8-search-scope-whole-project-with-exclusions.md) | M8 whole-project search scope with exclusions; first engine removed | Accepted |
 | [0025](0025-m9-task-status-change-through-reviewable-proposals.md) | M9 task status change through reviewable proposals; four-card slicing | Accepted |
 | [0026](0026-external-local-project-profiles-for-manifest-free-board-bindings.md) | Saved-manifest external profiles supply manifest-free board bindings; additive fingerprints | Accepted |
-| [0027](0027-front-matter-status-as-a-write-type.md) | Front-matter status as a reviewable write type | Proposed |
+| [0027](0027-front-matter-status-as-a-write-type.md) | Front-matter status as a reviewable write type | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
@@ -50,3 +50,8 @@ Accepted ADR.
 ADR-0026 was accepted on 2026-12-06: clauses 2 to 12 as written and clause 1
 with the saved-manifest amendment. It adds a way to supply the table binding
 ADR-0025 already consumes and supersedes no accepted decision.
+
+ADR-0027 was accepted on 2026-12-06: clauses 1 to 11 as written and clause 12
+with the amendment that its four cards are sub-cards of one combined card,
+each with its own commit and CI run. It adds one front-matter write type and
+supersedes no accepted decision.
