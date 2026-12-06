@@ -91,7 +91,9 @@ mod tests {
     use std::path::PathBuf;
 
     use coresmart_cli::workflow;
-    use coresmart_core::proposal::Origin;
+    use coresmart_core::proposal::{
+        sha256_hex, workspace_dir, Origin, Proposal, ProposedEdit, RowKey, Store,
+    };
 
     use super::list_in;
     use crate::decision::{approve_in, propose_in};
@@ -191,27 +193,50 @@ index = 0
         let text = "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Alpha | open |\n";
         let root = status_fixture(text);
         let data = tempfile::tempdir().expect("temp dir").keep();
-        let reason_proposal = workflow::propose_status(
-            &root,
-            &data,
+        // Two identical rows cannot be proposed by M9.3; an externally crafted
+        // proposal with that key must still end as ambiguous on apply.
+        let bytes = fs::read(root.join("control/tasks.md")).expect("bytes");
+        let reason_proposal = Proposal::new_set_cell(
+            Origin::Human,
             "tasks",
-            1,
             "done",
+            sha256_hex(&bytes),
+            ProposedEdit::SetCell {
+                binding: "tasks".to_string(),
+                index: 0,
+                header: "Status".to_string(),
+                key: RowKey {
+                    hash: coresmart_core::row_hash("| Alpha | open |"),
+                    id: None,
+                },
+                value: "done".to_string(),
+            },
             "board review",
-            Origin::Human,
-        )
-        .expect("proposal");
+        );
+        Store::new(workspace_dir(&data, &root).expect("workspace"))
+            .create(&reason_proposal)
+            .expect("store");
         let _ = approve_in(&root, &data, &reason_proposal.id);
-        let rejected = workflow::propose_status(
-            &root,
-            &data,
-            "tasks",
-            1,
-            "done",
-            "second review",
+        let rejected = Proposal::new_set_cell(
             Origin::Human,
-        )
-        .expect("second proposal");
+            "tasks",
+            "done",
+            sha256_hex(&bytes),
+            ProposedEdit::SetCell {
+                binding: "tasks".to_string(),
+                index: 0,
+                header: "Status".to_string(),
+                key: RowKey {
+                    hash: coresmart_core::row_hash("| Alpha | open |"),
+                    id: None,
+                },
+                value: "done".to_string(),
+            },
+            "second review",
+        );
+        Store::new(workspace_dir(&data, &root).expect("workspace"))
+            .create(&rejected)
+            .expect("store");
         workflow::reject(&root, &data, &rejected.id).expect("reject");
 
         let queue = list_in(&root, &data).expect("queue");

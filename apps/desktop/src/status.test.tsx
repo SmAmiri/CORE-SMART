@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BoardPanel } from "./BoardPanel";
 import { cellDiff, CUSTOM_STATUS, formatCount, originKey, statusChoices } from "./status";
 import type { BoardView } from "./generated/BoardView";
+import { translate } from "./i18n";
 
 const view: BoardView = {
   has_manifest: true,
@@ -50,6 +51,8 @@ describe("status change helpers", () => {
     expect(formatCount("en", 12)).toBe("12");
     expect(originKey("ai")).toBe("origin-ai");
     expect(originKey("human")).toBe("origin-human");
+    expect(translate("en", "origin-ai")).toBe("AI");
+    expect(translate("fa", "origin-ai")).toBe("هوش مصنوعی");
   });
 
   it("keeps board cards keyboard reachable when selection is enabled", () => {

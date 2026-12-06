@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use coresmart_core::audit::{AuditLog, EventKind};
-use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, Status, Store};
+use coresmart_core::proposal::{sha256_hex, workspace_dir, Origin, ProposedEdit, Status, Store};
 use coresmart_core::MANIFEST_FILE;
+use coresmart_core::{BoardProfileSelection, ProfileState};
 use coresmart_mcp::protocol::handle_line;
 use coresmart_mcp::tools::{call, list, ToolError};
 use coresmart_mcp::Server;
@@ -19,6 +20,7 @@ use tempfile::{tempdir, TempDir};
 const TABLE: &str =
     "# Decisions\n\n| Date | Decision |\n| --- | --- |\n| 2026-01-01 | First |\n\nTail\n";
 const ROW: &str = "| 2026-12-02 | Second |";
+const STATUS_TABLE: &str = "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Beta | done |\n";
 
 struct Fixture {
     _dir: TempDir,
@@ -227,4 +229,145 @@ fn transport_requires_a_token_for_proposal_writes() {
 
     assert!(answer.contains("401"));
     assert!(!fixture.data.exists());
+}
+
+fn profile_fixture() -> Fixture {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("plain-folder");
+    fs::create_dir_all(&root).unwrap();
+    let target = root.join("tasks.md");
+    fs::write(&target, STATUS_TABLE).unwrap();
+    let data = dir.path().join("CORE-SMART Data");
+    let selection = BoardProfileSelection {
+        relative: "tasks.md".to_string(),
+        line: 1,
+        status_header: "Status".to_string(),
+        title_header: "Task".to_string(),
+        id_header: None,
+    };
+    let manifest = coresmart_core::profile::manifest_from_selection(&root, &selection).unwrap();
+    let body = coresmart_core::profile::to_text(&manifest).unwrap();
+    coresmart_core::profile::save(&root, &data, &body).unwrap();
+    Fixture {
+        _dir: dir,
+        root,
+        data,
+        target,
+    }
+}
+
+fn profile_fixture_duplicate() -> Fixture {
+    let f = profile_fixture();
+    fs::write(
+        &f.target,
+        "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Alpha | open |\n",
+    )
+    .unwrap();
+    f
+}
+
+fn structured_args(f: &Fixture, row: usize, value: &str, reason: &str) -> Value {
+    json!({
+        "root": f.root.to_str().unwrap(),
+        "data_dir": f.data.to_str().unwrap(),
+        "binding": "board",
+        "row": row,
+        "value": value,
+        "reason": reason,
+    })
+}
+
+#[test]
+fn ai_status_proposal_from_a_profile_carries_edit_and_reason() {
+    let f = profile_fixture();
+    let before = snapshot(&f.root);
+
+    let result = call(
+        "create_proposal",
+        &structured_args(&f, 1, "done", "AI review"),
+    )
+    .unwrap();
+
+    assert_eq!(result["origin"], "ai");
+    assert_eq!(result["edit_kind"], "set_cell");
+    assert_eq!(result["reason"], "AI review");
+    assert_eq!(result["applied"], false);
+    let raw = result.to_string();
+    assert!(!raw.contains(f.root.to_string_lossy().as_ref()));
+    let id = result["id"].as_str().unwrap();
+    let proposal = Store::new(workspace_dir(&f.data, &f.root).unwrap())
+        .get(id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(proposal.reason, "AI review");
+    assert!(matches!(proposal.edit, Some(ProposedEdit::SetCell { .. })));
+    let events = AuditLog::new(workspace_dir(&f.data, &f.root).unwrap())
+        .read_all()
+        .unwrap();
+    assert_eq!(events[0].origin, Origin::Ai);
+    assert_eq!(events[0].kind, EventKind::Proposed);
+    assert_eq!(snapshot(&f.root), before);
+}
+
+#[test]
+fn a_missing_reason_is_refused_without_a_proposal() {
+    let f = profile_fixture();
+    let mut args = structured_args(&f, 1, "done", "fine");
+    args.as_object_mut().unwrap().remove("reason");
+
+    assert!(call("create_proposal", &args).is_err());
+    assert_eq!(snapshot(&f.root).len(), 1);
+}
+
+#[test]
+fn a_non_table_binding_is_refused() {
+    let fixture = fixture();
+    let mut args = structured_args(&fixture, 1, "done", "fine");
+    args["binding"] = json!("decisions");
+
+    assert!(call("create_proposal", &args).is_err());
+}
+
+#[test]
+fn stale_and_ambiguous_surfaces_fail_without_writing() {
+    let stale = profile_fixture();
+    fs::write(
+        stale.root.join("tasks.md"),
+        TABLE.replace("Status", "State"),
+    )
+    .unwrap();
+    let before = fs::read(stale.root.join("tasks.md")).unwrap();
+    assert!(call(
+        "create_proposal",
+        &structured_args(&stale, 1, "done", "fine")
+    )
+    .is_err());
+    assert_eq!(fs::read(stale.root.join("tasks.md")).unwrap(), before);
+
+    let ambiguous = profile_fixture_duplicate();
+    let before = fs::read(ambiguous.root.join("tasks.md")).unwrap();
+    assert!(call(
+        "create_proposal",
+        &structured_args(&ambiguous, 1, "done", "fine")
+    )
+    .is_err());
+    assert_eq!(fs::read(ambiguous.root.join("tasks.md")).unwrap(), before);
+}
+
+#[test]
+fn workspace_inspect_uses_the_external_profile() {
+    let f = profile_fixture();
+    let resolution = coresmart_core::profile::try_resolve(&f.root, &f.data)
+        .unwrap()
+        .unwrap();
+    assert_eq!(resolution.state, ProfileState::Active);
+    let args = json!({
+        "root": f.root.to_str().unwrap(),
+        "data_dir": f.data.to_str().unwrap(),
+    });
+    let result = call("workspace_inspect", &args).unwrap();
+    assert_eq!(result["bindings"][0]["id"], "board");
+    assert!(!result
+        .to_string()
+        .contains(f.root.to_string_lossy().as_ref()));
 }

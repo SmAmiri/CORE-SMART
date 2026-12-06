@@ -524,7 +524,7 @@ fn apply_of_a_status_proposal_rejects_a_stale_file() {
 fn apply_of_a_status_proposal_logs_an_ambiguous_row_without_writing() {
     let text = "| Task | Status |\n| --- | --- |\n| Alpha | open |\n| Alpha | open |\n";
     let fixture = status_fixture(text);
-    let proposal = propose_status(
+    let error = propose_status(
         &fixture.root,
         &fixture.data,
         "tasks",
@@ -533,26 +533,11 @@ fn apply_of_a_status_proposal_logs_an_ambiguous_row_without_writing() {
         "approved after review",
         Origin::Human,
     )
-    .unwrap();
-
-    let error = apply(&fixture.root, &fixture.data, &proposal.id).unwrap_err();
+    .unwrap_err();
 
     assert!(matches!(error, Error::AmbiguousRow { matches: 2 }));
     assert_eq!(fs::read_to_string(&fixture.target).unwrap(), text);
-    assert_eq!(
-        store_of(&fixture)
-            .get(&proposal.id)
-            .unwrap()
-            .unwrap()
-            .status,
-        Status::Ambiguous
-    );
-    let events = audit_of(&fixture).read_all().unwrap();
-    assert_eq!(events[1].kind, EventKind::Ambiguous);
-    assert_eq!(
-        events[1].detail.as_deref().unwrap_or(""),
-        "kind=set-cell status=Status"
-    );
+    assert!(store_of(&fixture).list().unwrap().is_empty());
 }
 
 #[test]

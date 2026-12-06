@@ -189,6 +189,25 @@ pub fn propose_status(
         hash: row_hash(raw),
         id,
     };
+    let matches = (0..table.rows.len())
+        .filter(|offset| {
+            let line = text.lines().nth(table.line + 1 + *offset).unwrap_or("");
+            if row_hash(line) != key.hash {
+                return false;
+            }
+            key.id.as_ref().is_none_or(|id| {
+                table
+                    .header
+                    .iter()
+                    .position(|cell| cell == &id.header)
+                    .and_then(|position| table.rows[*offset].get(position))
+                    == Some(&id.value)
+            })
+        })
+        .count();
+    if matches != 1 {
+        return Err(Error::AmbiguousRow { matches });
+    }
     let edit = ProposedEdit::SetCell {
         binding: binding_id.to_string(),
         index,

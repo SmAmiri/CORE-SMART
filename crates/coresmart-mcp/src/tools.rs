@@ -6,7 +6,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use coresmart_cli::workflow::{default_data_dir, propose};
+use coresmart_cli::workflow::{default_data_dir, propose, propose_status};
+use coresmart_core::profile;
 use coresmart_core::Origin;
 use coresmart_core::{list_folders, resolve_bindings, Manifest};
 use serde_json::{json, Value};
@@ -58,11 +59,14 @@ pub fn list() -> Vec<Value> {
             "description": "Create an AI proposal in the review queue; never applies it",
             "inputSchema": {
                 "type": "object",
-                "required": ["root", "binding", "content"],
+                "required": ["root", "binding"],
                 "properties": {
                     "root": {"type": "string"},
                     "binding": {"type": "string"},
                     "content": {"type": "string"},
+                    "row": {"type": "integer", "minimum": 1},
+                    "value": {"type": "string"},
+                    "reason": {"type": "string"},
                     "data_dir": {"type": "string"}
                 }
             }
@@ -87,15 +91,21 @@ fn root_arg(args: &Value) -> Result<&Path, ToolError> {
     Ok(Path::new(root))
 }
 
-fn manifest(root: &Path) -> Result<Manifest, ToolError> {
-    Manifest::try_load(root)
-        .map_err(|_| ToolError::Read("manifest could not be read".to_string()))?
-        .ok_or_else(|| ToolError::Read("no manifest in workspace".to_string()))
+fn data_dir_arg(args: &Value) -> PathBuf {
+    args.get("data_dir")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(default_data_dir)
+}
+
+fn manifest(root: &Path, data_dir: &Path) -> Result<Manifest, ToolError> {
+    profile::manifest(root, data_dir)
+        .map_err(|_| ToolError::Read("manifest or saved profile could not be read".to_string()))
 }
 
 fn inspect(args: &Value) -> Result<Value, ToolError> {
     let root = root_arg(args)?;
-    let manifest = manifest(root)?;
+    let manifest = manifest(root, &data_dir_arg(args))?;
     let resolved = resolve_bindings(root, &manifest)
         .map_err(|_| ToolError::Read("bindings could not be resolved".to_string()))?;
     let exists: HashMap<&str, bool> = resolved
@@ -131,7 +141,7 @@ fn entries(args: &Value) -> Result<Value, ToolError> {
         .get("binding")
         .and_then(Value::as_str)
         .ok_or_else(|| ToolError::InvalidArgs("binding is required".to_string()))?;
-    let manifest = manifest(root)?;
+    let manifest = manifest(root, &data_dir_arg(args))?;
     let binding = manifest
         .bindings
         .get(id)
@@ -163,15 +173,10 @@ fn create(args: &Value) -> Result<Value, ToolError> {
         .get("binding")
         .and_then(Value::as_str)
         .ok_or_else(|| ToolError::InvalidArgs("binding is required".to_string()))?;
-    let content = args
-        .get("content")
-        .and_then(Value::as_str)
-        .ok_or_else(|| ToolError::InvalidArgs("content is required".to_string()))?;
-    let data_dir = args
-        .get("data_dir")
-        .and_then(Value::as_str)
-        .map(PathBuf::from)
-        .unwrap_or_else(default_data_dir);
+    let content = args.get("content").and_then(Value::as_str);
+    let structured =
+        args.get("row").is_some() || args.get("value").is_some() || args.get("reason").is_some();
+    let data_dir = data_dir_arg(args);
 
     let root_absolute = std::path::absolute(root)
         .map_err(|_| ToolError::InvalidArgs("root must be a valid path".to_string()))?;
@@ -183,13 +188,44 @@ fn create(args: &Value) -> Result<Value, ToolError> {
         ));
     }
 
-    let proposal = propose(root, &data_dir, binding, content, Origin::Ai)
-        .map_err(|_| ToolError::Write("proposal could not be created".to_string()))?;
+    let proposal = if structured {
+        let row = args.get("row").and_then(Value::as_u64).ok_or_else(|| {
+            ToolError::InvalidArgs("row is required for a status change".to_string())
+        })?;
+        let value = args.get("value").and_then(Value::as_str).ok_or_else(|| {
+            ToolError::InvalidArgs("value is required for a status change".to_string())
+        })?;
+        let reason = args.get("reason").and_then(Value::as_str).ok_or_else(|| {
+            ToolError::InvalidArgs("reason is required for a status change".to_string())
+        })?;
+        propose_status(
+            root,
+            &data_dir,
+            binding,
+            row as usize,
+            value,
+            reason,
+            Origin::Ai,
+        )
+        .map_err(|error| ToolError::Write(error.to_string()))?
+    } else {
+        let content =
+            content.ok_or_else(|| ToolError::InvalidArgs("content is required".to_string()))?;
+        propose(root, &data_dir, binding, content, Origin::Ai)
+            .map_err(|error| ToolError::Write(error.to_string()))?
+    };
+    let edit_kind = if proposal.edit.is_some() {
+        "set_cell"
+    } else {
+        "content"
+    };
     Ok(json!({
         "id": proposal.id,
         "binding": binding,
         "status": "pending",
         "origin": "ai",
         "applied": false,
+        "reason": proposal.reason,
+        "edit_kind": edit_kind,
     }))
 }
