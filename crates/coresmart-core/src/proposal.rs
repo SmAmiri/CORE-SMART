@@ -89,6 +89,18 @@ pub enum ProposedEdit {
         key: RowKey,
         value: String,
     },
+    /// Replace one scalar of a front-matter key (ADR-0027).
+    ///
+    /// `file` is the workspace-relative file that carries the key; it is part
+    /// of the row identity (ADR-0027 clause 6) and is required for folder
+    /// bindings, where one binding covers several files.
+    SetFrontMatter {
+        binding: String,
+        file: String,
+        key: String,
+        line_hash: String,
+        value: String,
+    },
 }
 
 /// An edit proposed against the bytes of a specific binding file.

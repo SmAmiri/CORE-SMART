@@ -98,13 +98,145 @@ impl BoardView {
 }
 
 fn candidate(binding: &ResolvedBinding, manifest: &Manifest) -> bool {
-    if binding.kind != "table" {
+    if binding.kind != "table" && binding.kind != "frontmatter" {
         return false;
     }
     manifest
         .bindings
         .get(&binding.id)
         .is_some_and(|entry| entry.columns.is_some())
+}
+
+/// Group cards by status and finish the projection. Used by every board kind.
+fn finish(binding_id: &str, cards: Vec<BoardCard>, diagnostics: Vec<String>) -> BoardView {
+    let statuses: BTreeSet<String> = cards.iter().map(|card| card.status.clone()).collect();
+    let columns_out: Vec<BoardColumn> = statuses
+        .into_iter()
+        .map(|status| {
+            let matching = cards
+                .iter()
+                .filter(|card| card.status == status)
+                .cloned()
+                .collect();
+            BoardColumn {
+                status,
+                name_key: None,
+                cards: matching,
+            }
+        })
+        .collect();
+    let total = cards.len();
+    let state = if total == 0 {
+        BoardState::Empty
+    } else {
+        BoardState::Valid
+    };
+    BoardView {
+        binding: binding_id.to_string(),
+        state,
+        columns: columns_out,
+        diagnostics,
+        total,
+    }
+}
+
+/// Project a front-matter binding: one card per file, status from one key.
+///
+/// Qualification is strict: only a closed opening block counts, a duplicate
+/// key is ambiguous and a missing key is diagnosed. Nothing is guessed.
+fn build_frontmatter(
+    root: &Path,
+    manifest: &Manifest,
+    binding: &ResolvedBinding,
+) -> Result<BoardView> {
+    let entry = manifest
+        .bindings
+        .get(&binding.id)
+        .expect("front-matter candidate has a manifest entry");
+    let columns = entry.columns.as_ref().expect("candidate has columns");
+    let status_key = columns.get(STATUS_FIELD).expect("candidate maps status");
+    if columns
+        .values()
+        .filter(|value| *value == status_key)
+        .count()
+        > 1
+    {
+        return Ok(BoardView::diagnostic(
+            &binding.id,
+            BoardState::AmbiguousStatusMapping,
+            Vec::new(),
+        ));
+    }
+    let files: Vec<String> = if binding.is_folder {
+        crate::listing::list_binding_files(root, &binding.id, entry)?
+            .into_iter()
+            .map(|found| found.file)
+            .collect()
+    } else if binding.exists {
+        vec![binding.relative.clone()]
+    } else {
+        return Ok(BoardView::diagnostic(
+            &binding.id,
+            BoardState::MissingFile,
+            Vec::new(),
+        ));
+    };
+
+    let mut diagnostics = Vec::new();
+    let mut cards = Vec::new();
+    for relative in files {
+        let target = find_path(root, &relative).unwrap_or_else(|| root.join(&relative));
+        let text = match fs::read_to_string(&target) {
+            Ok(text) => text,
+            Err(_) => {
+                diagnostics.push(format!("unreadable file: {relative}"));
+                continue;
+            }
+        };
+        let found = match crate::frontmatter::key_lines(&text, status_key) {
+            Ok(found) => found,
+            Err(_) => {
+                return Ok(BoardView::diagnostic(
+                    &binding.id,
+                    BoardState::MalformedTable,
+                    vec![format!("unclosed front matter: {relative}")],
+                ))
+            }
+        };
+        if found.len() > 1 {
+            diagnostics.push(format!("ambiguous key `{status_key}`: {relative}"));
+            continue;
+        }
+        let Some(line) = found.first() else {
+            diagnostics.push(format!("missing key `{status_key}`: {relative}"));
+            continue;
+        };
+        let status = if line.value.is_empty() {
+            UNKNOWN_STATUS.to_string()
+        } else {
+            line.value.clone()
+        };
+        let title = columns
+            .get(TITLE_FIELD)
+            .and_then(|key| crate::frontmatter::key_lines(&text, key).ok())
+            .and_then(|lines| lines.first().map(|item| item.value.clone()))
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| {
+                Path::new(&relative)
+                    .file_stem()
+                    .map(|stem| stem.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| relative.clone())
+            });
+        cards.push(BoardCard {
+            id: format!("{}:{}", binding.id, relative),
+            title,
+            status,
+            relative,
+            row: 0,
+            row_hash: line.line_hash.clone(),
+        });
+    }
+    Ok(finish(&binding.id, cards, diagnostics))
 }
 
 /// Build a board from the single table binding that maps a status field.
@@ -151,6 +283,9 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
     }
 
     let binding = candidates[0];
+    if binding.kind == "frontmatter" {
+        return build_frontmatter(root, manifest, binding);
+    }
     if !binding.exists {
         return Ok(BoardView::diagnostic(
             &binding.id,
@@ -267,35 +402,7 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
         });
     }
 
-    let statuses: BTreeSet<String> = cards.iter().map(|card| card.status.clone()).collect();
-    let columns_out: Vec<BoardColumn> = statuses
-        .into_iter()
-        .map(|status| {
-            let matching = cards
-                .iter()
-                .filter(|card| card.status == status)
-                .cloned()
-                .collect();
-            BoardColumn {
-                status,
-                name_key: None,
-                cards: matching,
-            }
-        })
-        .collect();
-    let total = cards.len();
-    let state = if total == 0 {
-        BoardState::Empty
-    } else {
-        BoardState::Valid
-    };
-    Ok(BoardView {
-        binding: binding.id.clone(),
-        state,
-        columns: columns_out,
-        diagnostics,
-        total,
-    })
+    Ok(finish(&binding.id, cards, diagnostics))
 }
 
 /// A human-made mapping from one discovered table to the board projection.

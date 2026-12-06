@@ -39,6 +39,12 @@ pub enum Edit {
         key: RowKey,
         value: String,
     },
+    /// Replace the scalar of one top-level front-matter key.
+    SetFrontMatter {
+        key: String,
+        line_hash: String,
+        value: String,
+    },
 }
 
 /// Apply `edit` to `relative` under `root` after verifying `base_hash`.
@@ -124,7 +130,43 @@ fn render(text: &str, edit: &Edit) -> Result<String> {
             key,
             value,
         } => render_set_cell(text, *index, header, key, value),
+        Edit::SetFrontMatter {
+            key,
+            line_hash,
+            value,
+        } => render_set_front_matter(text, key, line_hash, value),
     }
+}
+
+/// Replace exactly one front-matter scalar, preserving every other byte.
+fn render_set_front_matter(text: &str, key: &str, line_hash: &str, value: &str) -> Result<String> {
+    let found = crate::frontmatter::key_lines(text, key)?;
+    if found.len() != 1 {
+        return Err(Error::AmbiguousRow {
+            matches: found.len(),
+        });
+    }
+    let target = &found[0];
+    if target.line_hash != line_hash {
+        return Err(Error::AmbiguousRow { matches: 1 });
+    }
+    let segments: Vec<&str> = text.split_inclusive('\n').collect();
+    let segment = segments.get(target.index).copied().unwrap_or("");
+    let (bare, carriage, ending) = split_ending(segment);
+    let updated = crate::frontmatter::replace_scalar(bare, target, value).ok_or_else(|| {
+        Error::TargetRegionNotFound(format!("unsafe front-matter value for `{key}`"))
+    })?;
+    let mut out = String::with_capacity(text.len());
+    for (index, item) in segments.iter().enumerate() {
+        if index == target.index {
+            out.push_str(&updated);
+            out.push_str(carriage);
+            out.push_str(ending);
+        } else {
+            out.push_str(item);
+        }
+    }
+    Ok(out)
 }
 
 /// Replace exactly one status cell of one identified row.

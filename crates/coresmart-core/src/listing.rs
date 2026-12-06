@@ -34,6 +34,12 @@ pub fn list_folders(
     Ok(out)
 }
 
+/// List the files of any binding that declares a folder `path` and `glob`.
+/// Used by front-matter boards as well as folder bindings; read-only.
+pub fn list_binding_files(root: &Path, id: &str, binding: &Binding) -> Result<Vec<FolderEntry>> {
+    list_folder(root, id, binding)
+}
+
 fn list_folder(root: &Path, id: &str, binding: &Binding) -> Result<Vec<FolderEntry>> {
     let Some(relative) = binding.path.as_deref() else {
         return Ok(Vec::new());
@@ -74,7 +80,9 @@ fn list_folder(root: &Path, id: &str, binding: &Binding) -> Result<Vec<FolderEnt
             path: file.clone(),
             source,
         })?;
-        let front_matter = crate::frontmatter::parse(&text)?;
+        // A malformed block only loses the optional title/date peek; the
+        // board reports the explicit state for that file.
+        let front_matter = crate::frontmatter::parse(&text).unwrap_or_default();
         entries.push(FolderEntry {
             file,
             title: front_matter.get("title").map(str::to_string),

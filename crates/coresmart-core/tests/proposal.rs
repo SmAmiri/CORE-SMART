@@ -27,6 +27,29 @@ fn legacy_proposal_json_without_edit_still_decodes() {
 }
 
 #[test]
+fn structured_set_front_matter_edit_roundtrips() {
+    let edit = ProposedEdit::SetFrontMatter {
+        binding: "tasks".to_string(),
+        file: "notes/task.md".to_string(),
+        key: "status".to_string(),
+        line_hash: "abc".to_string(),
+        value: "done".to_string(),
+    };
+    let proposal = Proposal::new_set_cell(
+        Origin::Human,
+        "tasks",
+        "done",
+        BASE_HASH,
+        edit.clone(),
+        "why",
+    );
+    let json = serde_json::to_string(&proposal).unwrap();
+    let back: Proposal = serde_json::from_str(&json).unwrap();
+    assert_eq!(back.edit, Some(edit));
+    assert_eq!(back.reason, "why");
+}
+
+#[test]
 fn structured_set_cell_edit_roundtrips() {
     let edit = ProposedEdit::SetCell {
         binding: "tasks".to_string(),
