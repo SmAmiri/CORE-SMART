@@ -39,12 +39,12 @@ GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
 8. **Decisions are ADRs** (ADR-0001). Foundational choice → new ADR in
    `docs/adr/`. Accepted ADRs are immutable; supersede them.
 
-## 3. Current state (verified 2026-12-05)
+## 3. Current state (verified 2026-12-06)
 
-Repository: public CORE-SMART, branch main, remote origin. Verified at 51bcdc1
-(0/0, clean working tree) before the M9 decision commit; work from a local
-clone and no local path is recorded here. The public tag v0.1.0 remains at the
-release commit; no new tag or release was created.
+Repository: public CORE-SMART, branch main, remote origin. Verified at 5d79792
+(0/0, clean working tree) after M9.3; work from a local clone and no local path
+is recorded here. The public tag v0.1.0 remains at the release commit; no new
+tag or release was created.
 
 | Area | Verified current state |
 |---|---|
@@ -55,10 +55,10 @@ release commit; no new tag or release was created.
 | V0.2.x | V0.2.1 and V0.2.2 complete; numbering stopped, remaining ideas moved to M8 |
 | M8 | ADR-0022, ADR-0023 and ADR-0024 Accepted; M8.1-M8.5 complete; search is read-only |
 | Gate M8 | Accepted by the maintainer (2026-12-05); see [M8-ACCEPTANCE.md](M8-ACCEPTANCE.md) |
-| M9 | ADR-0025 Accepted (2026-12-05): clauses 1-8 as written, clause 9 amended to four cards (M9.2 kernel/CLI, M9.3 desktop, M9.4 MCP, M9.5 gate); M9.1 is closed and M9.2 is next; no product code changed yet |
+| M9 | ADR-0025 Accepted (2026-12-05): clauses 1-8 as written, clause 9 amended to four cards. M9.1-M9.3 are closed; MCP origin (M9.4) is paused behind manifest-free board onboarding; M9.5 gate remains pending. ADR-0026 is Proposed for M9.3A and authorises no code |
 | v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
 | Identity | Published history uses the noreply identity (ADR-0018, Accepted) |
-| Verification | 242 Rust tests and 50 desktop tests green at 51bcdc1; five standard checks and acceptance-m8.sh exit 0; CI run 47491913357 succeeded |
+| Verification | 268 Rust tests and 54 desktop tests green at 5d79792; five standard checks and acceptance-m8.sh exit 0; CI run 47511557526 succeeded |
 
 Only the maintainer may accept a gate or move an ADR to Accepted. AI must
 never make the repository public, publish releases, force-push or fill a
@@ -320,6 +320,12 @@ and apply** is the only action that writes, and **Reject** records a human
 rejection without touching files. An applied or rejected proposal cannot be
 approved again. Governance: AI origin through MCP remains M9.4 and the M9 gate
 remains M9.5.
+
+M9.3A (design only): [ADR-0026](adr/0026-external-local-project-profiles-for-manifest-free-board-bindings.md)
+is Proposed. A folder without a manifest can supply a table binding through an
+external profile stored in CORE-SMART application data, keyed by the canonical
+workspace hash. Discovery stays read-only and a human selects the table and
+column mapping. No code is authorised until the maintainer accepts the ADR.
 
 `apply` reuses `[git] commit_on_apply` unchanged. Write-command exit codes are
 `0` success, `3` stale hash, `4` ambiguous row and `1` other errors. Older

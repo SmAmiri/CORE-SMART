@@ -160,9 +160,9 @@ Status 2026-12-05 (M8.5): **complete** - first search engine removed, ADR-0024 a
 scope confirmed as whole project folder with exclusions, and zero-result messages
 enriched in CLI and desktop.
 
-Next card: M9.2 - kernel writer `SetCell`, row identity and the workflow/CLI
-payload. ADR-0025 is Accepted (clauses 1 to 8 as written, clause 9 amended to
-four cards); no product code has changed yet.
+Next card: M9.3A - design only. ADR-0026 is Proposed and authorises no code;
+M9.4 (MCP AI origin) is paused until the manifest-free board binding decision
+is accepted.
 
 Status 2026-12-05 (M9.1): **closed** - ADR-0025 Accepted with all nine clauses
 decided, M8 gate accepted, M8-ACCEPTANCE.md filled and the four-card slicing
@@ -170,7 +170,7 @@ recorded; no product code, test or dependency changed.
 
 Status 2026-12-05 (M9 cards): M9.2 kernel writer and CLI; M9.3 board control,
 reason, diff, Reject and audit kinds in the desktop review queue; M9.4 AI origin
-through MCP; M9.5 acceptance evidence and the M9 gate.
+through MCP (paused); M9.5 acceptance evidence and the M9 gate.
 
 Status 2026-12-05 (M9.2): **complete** - `Edit::SetCell`, structured additive
 proposal edit, row key and ambiguity, `propose-status` CLI, `ambiguous` audit
@@ -180,6 +180,13 @@ Status 2026-12-05 (M9.3): **complete** - desktop status control on the
 table-backed board, required reason on proposals and CLI, one-row diff preview,
 explicit Reject action, and reason/origin/status in the review queue. MCP origin
 and the M9 gate remain for M9.4 and M9.5.
+
+Status 2026-12-06 (M9.3A): **design only** - [ADR-0026](adr/0026-external-local-project-profiles-for-manifest-free-board-bindings.md)
+is Proposed. Proposed slicing: M9.3A.1 kernel profile identity, storage,
+mapping validation and staleness; M9.3A.2 CLI onboarding and `board-profile`
+commands using the existing `propose-status`/`apply`; M9.3A.3 desktop typed
+commands and the “Set up a board” screen. No code is authorised before the
+maintainer accepts the ADR.
 
 A folder-backed board and a local search index now have their own accepted
 ADRs: ADR-0021, ADR-0022, ADR-0023 and ADR-0024; ADR-0024 holds the current
