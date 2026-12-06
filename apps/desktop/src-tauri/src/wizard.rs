@@ -16,8 +16,6 @@ use coresmart_core::pack::{self, PACK_FILE};
 use coresmart_core::MANIFEST_FILE;
 use coresmart_core::{Error, Manifest, Result, SUPPORTED_SCHEMA as WORKSPACE_SCHEMA};
 
-use crate::workspace;
-
 static BUILTIN_PACKS: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../../packs");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -212,28 +210,22 @@ pub fn build(
     })
 }
 
+#[allow(dead_code)]
 fn saved_path(root: &Path, data_dir: &Path) -> Result<PathBuf> {
-    Ok(data_dir
-        .join("manifests")
-        .join(format!("{}.toml", workspace::path_hash(root)?)))
+    coresmart_core::profile::profile_path(data_dir, root)
 }
 
 /// Read a saved draft for this workspace, if any.
+#[allow(dead_code)]
 pub fn load_saved(root: &Path, data_dir: &Path) -> Option<Manifest> {
-    let path = saved_path(root, data_dir).ok()?;
-    let text = fs::read_to_string(path).ok()?;
-    validated(&text).ok()
+    coresmart_core::profile::load_saved(root, data_dir)
+        .ok()
+        .flatten()
 }
 
 /// Save a generated manifest into the application data directory only.
 pub fn save(root: &Path, data_dir: &Path, text: &str) -> Result<()> {
-    validated(text)?;
-    let path = saved_path(root, data_dir)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|source| Error::WriteIo(parent.display().to_string(), source))?;
-    }
-    fs::write(&path, text).map_err(|source| Error::WriteIo(path.display().to_string(), source))
+    coresmart_core::profile::save(root, data_dir, text)
 }
 
 /// Export into the project only on an explicit user action.

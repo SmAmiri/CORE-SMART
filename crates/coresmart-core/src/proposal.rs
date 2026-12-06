@@ -40,10 +40,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// Data folder for `workspace_root`: SHA-256 of its canonical path, inside
 /// `data_dir`. The hash keeps local paths out of directory names (ADR-0014).
 pub fn workspace_dir(data_dir: &Path, workspace_root: &Path) -> Result<PathBuf> {
-    let canonical = workspace_root.canonicalize().map_err(|source| {
-        Error::WorkspaceCanonicalize(workspace_root.display().to_string(), source)
-    })?;
-    Ok(data_dir.join(sha256_hex(canonical.as_os_str().as_encoded_bytes())))
+    Ok(data_dir.join(crate::profile::workspace_id(workspace_root)?))
 }
 
 /// Who authored a proposal. Non-human proposals always need approval.

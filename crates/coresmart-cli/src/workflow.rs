@@ -12,7 +12,7 @@ use coresmart_core::proposal::{
     sha256_hex, workspace_dir, Origin, Proposal, ProposedEdit, RowId, RowKey, Status, Store,
 };
 use coresmart_core::{
-    parse_tables, resolve_bindings, row_hash, writer, Edit, Error, FieldMatch, Manifest,
+    parse_tables, profile, resolve_bindings, row_hash, writer, Edit, Error, FieldMatch, Manifest,
     ResolvedBinding, Result, STATUS_FIELD,
 };
 
@@ -36,7 +36,9 @@ fn prepare(
     root: &Path,
     data_dir: &Path,
 ) -> Result<(Manifest, Vec<ResolvedBinding>, Store, AuditLog)> {
-    let manifest = Manifest::load(root)?;
+    let resolution = profile::resolve(root, data_dir)?;
+    resolution.writable()?;
+    let manifest = resolution.manifest;
     let bindings = resolve_bindings(root, &manifest)?;
     let workspace = workspace_dir(data_dir, root)?;
     Ok((

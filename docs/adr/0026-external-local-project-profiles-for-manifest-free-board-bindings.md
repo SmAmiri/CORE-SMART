@@ -1,9 +1,9 @@
 # ADR-0026: External local project profiles for manifest-free board bindings
 
-- Status: Proposed
+- Status: Accepted (2026-12-06, maintainer)
 - Date: 2026-12-06
-- Basis: ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0014, ADR-0020 decision 5, ADR-0021, ADR-0024, ADR-0025
-- Maintainer decision required: no clause is active until its checkbox below is decided.
+- Basis: ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0014, ADR-0020 (Project Advancement System and v0.2 ordering) decision 5, ADR-0021, ADR-0024, ADR-0025
+- Maintainer decision 2026-12-06: clauses 2 to 12 accepted as written; clause 1 accepted with amendment (the existing saved-manifest format, with one additive fingerprint section per table binding).
 
 ## Context
 
@@ -49,14 +49,17 @@ written inside the opened project.
    - Options: (a) an external profile under CORE-SMART application data;
      (b) a generated `coresmart.toml` inside the project; (c) a session-only
      binding with no persistence.
-   - Recommendation: (a). Store one `board-profile.toml` inside the existing
-     hash-named workspace data folder. Reuse the same directory that already
-     holds `proposals/`, `audit.jsonl` and the full-text index; add no new
-     top-level data convention. (b) violates zero footprint unless the user
-     explicitly exports, and (c) would lose the selection on every restart and
-     make M9 proposals unreproducible.
-   - Cost: one small kernel module for profile load/save plus CLI and desktop
-     commands; no change to the `Binding` or `Manifest` structs.
+   - Recommendation: (a), amended. Reuse the saved-manifest mechanism the
+     desktop already uses: `CORE-SMART Data/manifests/<workspace-hash>.toml`.
+     The file keeps the same schema as an in-project `coresmart.toml` and gains
+     one additive fingerprint section per table binding. One format only; there
+     is no separate `board-profile.toml`. CLI and desktop load it through the
+     same kernel function and the same canonical-root hash. (b) violates zero
+     footprint unless explicitly exported; (c) loses the selection on restart.
+   - Cost: a kernel profile module plus CLI and desktop calls to it; no change
+     to the `Binding` or `Manifest` structs, and old saved manifests without a
+     fingerprint section still load unchanged.
+   - Maintainer decision 2026-12-06: Accepted with amendment; one format only, the saved-manifest mechanism with one additive fingerprint section per table binding.
 
 2. **Project identity.**
    - Options: (a) SHA-256 of the canonical root path; (b) a random local UUID;
@@ -70,6 +73,7 @@ written inside the opened project.
      content hash changes whenever the project is edited.
    - Cost: moving or renaming the folder changes the identity, so a profile
      must be reselected there (decision 7).
+   - Maintainer decision 2026-12-06: Accepted as written.
 
 3. **Table identity.**
    - Options: (a) relative file path plus table ordinal plus normalised
@@ -80,6 +84,7 @@ written inside the opened project.
      never auto-resolved. The per-row hash already carried by M9 proposals
      detects row-level retargeting at apply time.
    - Cost: a small fingerprint helper and a stale-profile diagnostic.
+   - Maintainer decision 2026-12-06: Accepted as written.
 
 4. **Column mapping.**
    - Options: (a) reuse `Binding.columns` with `status` and `title` required
@@ -91,6 +96,7 @@ written inside the opened project.
      column; duplicates produce `AmbiguousStatusMapping`, as today. Inference
      is a suggestion from discovery, never an automatic mapping.
    - Cost: mapping validation is shared with the existing board states.
+   - Maintainer decision 2026-12-06: Accepted as written.
 
 5. **Discovery.**
    - Options: (a) reuse `onboard_scan` candidates and require a human choice;
@@ -102,6 +108,7 @@ written inside the opened project.
      and never select the table. (b) would guess, which ADR-0005 and ADR-0025
      forbid; (c) adds work and path-escapes risk.
    - Cost: an explicit “Set up a board” step in CLI and desktop.
+   - Maintainer decision 2026-12-06: Accepted as written.
 
 6. **Coexistence and precedence.**
    - Options: (a) in-project manifest wins; external profile only when no
@@ -114,6 +121,7 @@ written inside the opened project.
      create two sources of truth for status; external precedence would silently
      ignore a deliberate in-project contract.
    - Cost: one precedence check in the shared workspace loader.
+   - Maintainer decision 2026-12-06: Accepted as written.
 
 7. **Staleness, movement and symlinks.**
    - Options: (a) revalidate the fingerprint on every open and refuse writes
@@ -128,6 +136,7 @@ written inside the opened project.
      symlinks. Silent refresh would retarget a pending proposal, which ADR-0025
      clause 2 forbids.
    - Cost: a recompute on open and a reject path for pending proposals.
+   - Maintainer decision 2026-12-06: Accepted as written.
 
 8. **Lifecycle.**
    - Options: (a) create, update, disable and delete the profile in data dir;
@@ -138,6 +147,7 @@ written inside the opened project.
      the mapping before overwriting the profile. Disable keeps the file but
      makes the board `missing-binding` without deleting history.
    - Cost: four small data-dir operations and tests.
+   - Maintainer decision 2026-12-06: Accepted as written.
 
 9. **CLI and desktop scope.**
    - Options: (a) shared kernel profile logic with thin CLI and typed desktop
@@ -148,6 +158,7 @@ written inside the opened project.
      review queue, reason, diff, approve and reject are reused unchanged once
      a profile yields a `table` binding. No new UI write path is introduced.
    - Cost: one CLI module and a few desktop commands; no new TS detection code.
+   - Maintainer decision 2026-12-06: Accepted as written.
 
 10. **Security and privacy.**
     - Options: (a) strict local-only profile with validation; (b) store full
@@ -159,6 +170,7 @@ written inside the opened project.
       symlink escape with the existing path rules; discovery and profile
       creation never write into the project. No export/import in this card.
     - Cost: explicit field whitelist and path validation tests.
+    - Maintainer decision 2026-12-06: Accepted as written.
 
 11. **Relationship to accepted ADRs.**
     - Options: (a) additive; (b) supersede ADR-0025 or ADR-0021.
@@ -169,6 +181,7 @@ written inside the opened project.
       must outrank an in-project manifest, the exact clause to supersede is
       decision 6 here, in a new ADR.
     - Cost: none today.
+    - Maintainer decision 2026-12-06: Accepted as written.
 
 12. **Card slicing and acceptance.**
     - Options: (a) three small cards; (b) one large onboarding wizard;
@@ -184,6 +197,7 @@ written inside the opened project.
       workspace hash during discovery and selection.
     - Cost: three sessions instead of one large one, with a usable CLI path
       after the second card.
+    - Maintainer decision 2026-12-06: Accepted as written.
 
 ## Consequences
 
@@ -219,15 +233,15 @@ No private project name, path, header, value or count is stored in this ADR.
 Accept, reject or amend each clause independently. No clause becomes active
 before its decision is recorded by the maintainer.
 
-- [ ] Clause 1: external profile under application data
-- [ ] Clause 2: canonical-root hash as project identity
-- [ ] Clause 3: relative path + ordinal + header fingerprint as table identity
-- [ ] Clause 4: reuse `Binding.columns`, required title/status, optional id
-- [ ] Clause 5: read-only discovery with human selection
-- [ ] Clause 6: in-project manifest precedence, no merge
-- [ ] Clause 7: stale on movement/header/ordinal changes; symlink-safe
-- [ ] Clause 8: create/update/disable/delete without touching proposals or audit
-- [ ] Clause 9: shared kernel logic with thin CLI and typed desktop commands
-- [ ] Clause 10: strict local-only profile, no project content or paths
-- [ ] Clause 11: additive; no accepted decision superseded
-- [ ] Clause 12: three implementation cards with listed tests
+- [x] Clause 1: external profile under application data
+- [x] Clause 2: canonical-root hash as project identity
+- [x] Clause 3: relative path + ordinal + header fingerprint as table identity
+- [x] Clause 4: reuse `Binding.columns`, required title/status, optional id
+- [x] Clause 5: read-only discovery with human selection
+- [x] Clause 6: in-project manifest precedence, no merge
+- [x] Clause 7: stale on movement/header/ordinal changes; symlink-safe
+- [x] Clause 8: create/update/disable/delete without touching proposals or audit
+- [x] Clause 9: shared kernel logic with thin CLI and typed desktop commands
+- [x] Clause 10: strict local-only profile, no project content or paths
+- [x] Clause 11: additive; no accepted decision superseded
+- [x] Clause 12: three implementation cards with listed tests

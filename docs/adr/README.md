@@ -27,7 +27,7 @@
 | [0023](0023-m8-full-text-search-engine-and-language.md) | M8 full-text engine, query language and workspace discovery (decision 2 supersedes ADR-0022 decision 2) | Accepted |
 | [0024](0024-m8-search-scope-whole-project-with-exclusions.md) | M8 whole-project search scope with exclusions; first engine removed | Accepted |
 | [0025](0025-m9-task-status-change-through-reviewable-proposals.md) | M9 task status change through reviewable proposals; four-card slicing | Accepted |
-| [0026](0026-external-local-project-profiles-for-manifest-free-board-bindings.md) | External local profiles supply manifest-free board bindings | Proposed |
+| [0026](0026-external-local-project-profiles-for-manifest-free-board-bindings.md) | Saved-manifest external profiles supply manifest-free board bindings; additive fingerprints | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
@@ -46,5 +46,6 @@ ADR-0025 was accepted on 2026-12-05: clauses 1 to 8 as written and clause 9
 with the four-card M9 slicing. It supersedes no numbered decision of an earlier
 Accepted ADR.
 
-ADR-0026 is Proposed (2026-12-06): external application-data profiles may
-supply a table binding when a project has no manifest. It authorises no code.
+ADR-0026 was accepted on 2026-12-06: clauses 2 to 12 as written and clause 1
+with the saved-manifest amendment. It adds a way to supply the table binding
+ADR-0025 already consumes and supersedes no accepted decision.

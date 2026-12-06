@@ -104,6 +104,24 @@ pub enum Error {
     #[error("a reason is required for a status change proposal")]
     MissingReason,
 
+    #[error("the external board profile is stale: {0}")]
+    ProfileStale(String),
+
+    #[error("the external board profile is ambiguous: {0}")]
+    ProfileAmbiguous(String),
+
+    #[error("cannot access external profile at {0}: {1}")]
+    ProfileIo(String, #[source] std::io::Error),
+
+    #[error("cannot encode external profile: {0}")]
+    ProfileEncode(String),
+
+    #[error("cannot decode external profile: {0}")]
+    ProfileDecode(String),
+
+    #[error("header {header} is mapped more than once")]
+    AmbiguousStatusMapping { header: String },
+
     #[error("table at line {line} not found in {path}")]
     TableNotFound { path: String, line: usize },
 

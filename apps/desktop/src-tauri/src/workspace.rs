@@ -7,8 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use coresmart_core::proposal::sha256_hex;
-use coresmart_core::{list_folders, resolve_bindings, Error, Manifest, Result};
+use coresmart_core::profile::workspace_id;
+use coresmart_core::{list_folders, resolve_bindings, Error, Result};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -60,10 +60,7 @@ pub fn data_dir() -> PathBuf {
 
 /// SHA-256 of the canonical workspace path; the path itself is never stored.
 pub fn path_hash(root: &Path) -> Result<String> {
-    let canonical = root
-        .canonicalize()
-        .map_err(|source| Error::WorkspaceCanonicalize(root.display().to_string(), source))?;
-    Ok(sha256_hex(canonical.as_os_str().as_encoded_bytes()))
+    workspace_id(root)
 }
 
 pub fn recent_path(data_dir: &Path) -> PathBuf {
@@ -96,9 +93,7 @@ fn now_ms() -> u64 {
 /// Build the hub view from a workspace without touching the project.
 pub fn open(root: &Path) -> Result<HubView> {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let Some(manifest) =
-        Manifest::try_load(&root)?.or_else(|| crate::wizard::load_saved(&root, &data_dir()))
-    else {
+    let Some(resolution) = coresmart_core::profile::try_resolve(&root, &data_dir())? else {
         return Ok(HubView {
             name: String::new(),
             lang: String::new(),
@@ -107,13 +102,30 @@ pub fn open(root: &Path) -> Result<HubView> {
             diagnostics: Vec::new(),
         });
     };
+    let manifest = resolution.manifest;
+    let profile_diagnostic = match resolution.state {
+        coresmart_core::ProfileState::Shadowed => {
+            Some("saved profile is shadowed by the in-project manifest".to_string())
+        }
+        coresmart_core::ProfileState::Stale => {
+            Some("saved profile is stale; re-run board setup".to_string())
+        }
+        coresmart_core::ProfileState::Ambiguous => {
+            Some("saved profile is ambiguous; re-run board setup".to_string())
+        }
+        _ => None,
+    };
 
     let resolved = resolve_bindings(&root, &manifest)?;
     let folders = list_folders(&root, &manifest)?;
-    let diagnostics = manifest
-        .unknown_keys()
+    let diagnostics = profile_diagnostic
         .into_iter()
-        .map(|key| format!("unchecked top-level key: {key}"))
+        .chain(
+            manifest
+                .unknown_keys()
+                .into_iter()
+                .map(|key| format!("unchecked top-level key: {key}")),
+        )
         .chain(
             resolved
                 .iter()
@@ -308,6 +320,21 @@ file = "control/absent.md"
         assert!(recent
             .windows(2)
             .all(|pair| pair[0].opened_at >= pair[1].opened_at));
+    }
+
+    #[test]
+    fn path_hash_and_kernel_workspace_id_resolve_the_same_profile() {
+        let root = fixture();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let id = path_hash(&root).expect("desktop hash");
+        assert_eq!(
+            id,
+            coresmart_core::workspace_id(&root).expect("kernel hash")
+        );
+        assert_eq!(
+            coresmart_core::profile::profile_path(&data, &root).expect("profile path"),
+            data.join("manifests").join(format!("{id}.toml"))
+        );
     }
 
     fn data_dir_from(dir: &Path) -> PathBuf {

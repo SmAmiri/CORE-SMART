@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 use crate::paths;
@@ -38,7 +38,7 @@ pub const KNOWN_KINDS: [&str; 7] = [
 ];
 
 /// Identity and content language of the project.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct Project {
     /// Stable identifier; optional in the file.
     #[serde(default)]
@@ -64,7 +64,7 @@ fn default_root() -> String {
 
 /// A declared method pack. Recorded in v0.1; validated against real packs
 /// from M3 on.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct Pack {
     pub id: String,
     #[serde(default)]
@@ -72,7 +72,7 @@ pub struct Pack {
 }
 
 /// One binding: a stable English id plus where the entity lives.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct Binding {
     /// One of [`KNOWN_KINDS`]; defaults to `file`.
     #[serde(default = "default_kind")]
@@ -113,7 +113,7 @@ fn default_kind() -> String {
 }
 
 /// The parsed and validated workspace manifest.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct Manifest {
     /// Must equal [`SUPPORTED_SCHEMA`].
     pub schema: String,

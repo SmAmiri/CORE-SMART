@@ -27,6 +27,7 @@ pub mod manifest;
 pub mod onboard;
 pub mod pack;
 pub mod paths;
+pub mod profile;
 pub mod proposal;
 pub mod search_engine;
 pub mod search_extract;
@@ -69,6 +70,12 @@ pub use pack::{
     SUPPORTED_SCHEMA as SUPPORTED_PACK_SCHEMA,
 };
 pub use paths::{resolve_bindings, ResolvedBinding};
+pub use profile::{
+    manifest as profile_manifest, resolve as resolve_workspace,
+    try_resolve as try_resolve_workspace, workspace_id, BoardProfileSelection, FingerprintState,
+    ProfileState, ProfileSummary, Resolution, TableFingerprint, WorkspaceSource, BOARD_BINDING,
+    PROFILES_DIR,
+};
 pub use proposal::{
     new_id, sha256_hex, workspace_dir, Origin, Proposal, ProposedEdit, RowId, RowKey, Status,
     Store, PROPOSALS_DIR,

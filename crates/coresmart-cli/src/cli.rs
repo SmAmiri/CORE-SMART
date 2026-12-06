@@ -390,7 +390,7 @@ pub fn thinking_report(root: &Path) -> coresmart_core::Result<String> {
 pub fn run(cli: Cli) -> i32 {
     let data_dir = cli.data_dir.unwrap_or_else(workflow::default_data_dir);
     match cli.command {
-        Command::Inspect { root, json } => match inspect(&root, json) {
+        Command::Inspect { root, json } => match inspect_in(&root, json, &data_dir) {
             Ok(outcome) => {
                 println!("{}", outcome.report);
                 outcome.code
@@ -483,11 +483,35 @@ pub struct Outcome {
 
 /// Build the inspect report for `root` (read-only; never writes).
 pub fn inspect(root: &Path, json: bool) -> coresmart_core::Result<Outcome> {
+    inspect_in(root, json, &workflow::default_data_dir())
+}
+
+/// Inspect with an explicit application-data directory.
+pub fn inspect_in(
+    root: &Path,
+    json: bool,
+    data_dir: &std::path::Path,
+) -> coresmart_core::Result<Outcome> {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let manifest = Manifest::try_load(&root)?;
+    let resolution = coresmart_core::profile::try_resolve(&root, data_dir)?;
+    let manifest = resolution.as_ref().map(|item| item.manifest.clone());
 
     let mut diagnostics: Vec<String> = Vec::new();
     let mut code = 0;
+    if let Some(resolution) = &resolution {
+        match resolution.state {
+            coresmart_core::ProfileState::Shadowed => {
+                diagnostics.push("saved profile is shadowed by the in-project manifest".to_string())
+            }
+            coresmart_core::ProfileState::Stale => {
+                diagnostics.push("saved profile is stale; re-run board setup".to_string())
+            }
+            coresmart_core::ProfileState::Ambiguous => {
+                diagnostics.push("saved profile is ambiguous; re-run board setup".to_string())
+            }
+            _ => {}
+        }
+    }
 
     if let Some(manifest) = &manifest {
         let resolved = resolve_bindings(&root, manifest)?;
