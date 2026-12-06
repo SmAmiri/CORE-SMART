@@ -108,6 +108,22 @@ development packages (CI installs `libwebkit2gtk-4.1-dev` and
 `librsvg2-dev`). The deb declares `libwebkit2gtk-4.1-0` and
 `libgtk-3-0`; package metadata contains no personal data.
 
+### Desktop app for one user (no terminal at launch time)
+
+On Arch-based desktops such as Omarchy, build once and install into your own
+home directory. No sudo and no system paths are needed:
+
+```bash
+cargo build --release -p coresmart-desktop
+bash scripts/install-desktop-local.sh
+```
+
+The script copies the release binary to `~/.local/bin`, adds an icon and a
+`CORE-SMART` entry under `~/.local/share/applications`, and refreshes the
+launcher database. Open the app from the application menu (super key, then type
+"CORE-SMART"). To remove it, run `bash scripts/install-desktop-local.sh --uninstall`.
+The script contains no personal paths and never writes into a project folder.
+
 Artifacts are build outputs and are not committed. The tag, public flip and
 release artifacts for v0.1.0 are recorded in
 [docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md); the M4/M5/M6 gates were
