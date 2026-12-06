@@ -14,6 +14,7 @@ import type { ManifestDraft } from "./generated/ManifestDraft";
 import type { PackChoice } from "./generated/PackChoice";
 import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
+import { BoardSetup } from "./BoardSetup";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -82,6 +83,7 @@ export function App() {
   const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("hub");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [folderBoard, setFolderBoard] = useState<BoardView | null>(null);
   const [folderBoardError, setFolderBoardError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionView | null>(null);
@@ -377,6 +379,16 @@ export function App() {
     setBoard(null);
     setBoardError(null);
     setScreen("board");
+    try {
+      setBoard(await getBoard(rootPath));
+    } catch {
+      setBoardError("failed");
+    }
+  }
+
+  async function handleSetupDone(): Promise<void> {
+    setSetupOpen(false);
+    if (!rootPath) return;
     try {
       setBoard(await getBoard(rootPath));
     } catch {
@@ -807,7 +819,11 @@ export function App() {
                   locale={locale}
                   onSelectCard={(card) => void handleSelectCard(card)}
                   selectedId={selectedCard?.id ?? null}
+                  onSetupBoard={() => setSetupOpen(true)}
                 />
+                {setupOpen && rootPath ? (
+                  <BoardSetup root={rootPath} locale={locale} onDone={() => void handleSetupDone()} />
+                ) : null}
                 {board && board.state === "valid" && board.binding ? (
                   <section className="decision-form status-form">
                     <h4>{translate(locale, "status-change-title")}</h4>

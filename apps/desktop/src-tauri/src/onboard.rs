@@ -24,6 +24,7 @@ pub struct OnboardDiagnostic {
 #[ts(export, export_to = "../../src/generated/")]
 pub struct TableCandidate {
     pub relative: String,
+    pub ordinal: usize,
     pub line: usize,
     pub headers: Vec<String>,
     pub rows: usize,
@@ -48,6 +49,26 @@ pub struct OnboardReport {
 pub struct StatusPreview {
     pub distinct: usize,
     pub rows: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct ProfileSetupView {
+    pub hash: String,
+    pub binding: String,
+    pub relative: String,
+    pub ordinal: usize,
+    pub state: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct BoardProfileMapping {
+    pub relative: String,
+    pub line: usize,
+    pub status_header: String,
+    pub title_header: String,
+    pub id_header: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
@@ -80,6 +101,7 @@ pub fn scan(root: &Path) -> Result<OnboardReport> {
             .into_iter()
             .map(|candidate| TableCandidate {
                 relative: candidate.relative,
+                ordinal: candidate.ordinal,
                 line: candidate.line,
                 headers: candidate.headers,
                 rows: candidate.rows,
@@ -104,6 +126,88 @@ pub fn scan(root: &Path) -> Result<OnboardReport> {
     })
 }
 
+/// Discover candidates against the manifest or saved profile in force.
+pub fn scan_with_profile(root: &Path, data_dir: &std::path::Path) -> Result<OnboardReport> {
+    let Some(resolution) = coresmart_core::profile::try_resolve(root, data_dir)? else {
+        return scan(root);
+    };
+    let report = coresmart_core::onboard_scan_with_manifest(
+        root,
+        &coresmart_core::onboard::ScanLimits::default(),
+        Some(resolution.manifest),
+    )?;
+    Ok(from_kernel(report))
+}
+
+fn from_kernel(report: coresmart_core::OnboardReport) -> OnboardReport {
+    OnboardReport {
+        has_manifest: report.has_manifest,
+        candidates: report
+            .candidates
+            .into_iter()
+            .map(|candidate| TableCandidate {
+                relative: candidate.relative,
+                ordinal: candidate.ordinal,
+                line: candidate.line,
+                headers: candidate.headers,
+                rows: candidate.rows,
+                bound: candidate.bound,
+                status_hint: candidate.status_hint,
+                usable: candidate.usable,
+                reasons: candidate.reasons.into_iter().map(str::to_string).collect(),
+            })
+            .collect(),
+        diagnostics: report
+            .diagnostics
+            .into_iter()
+            .map(|diagnostic| OnboardDiagnostic {
+                code: diagnostic.code.to_string(),
+                relative: diagnostic.relative,
+                line: diagnostic.line,
+                detail: diagnostic.detail.to_string(),
+            })
+            .collect(),
+        scanned_files: report.scanned_files,
+        truncated: report.truncated,
+    }
+}
+
+/// Persist a human mapping in application data; never writes into the project.
+pub fn save_profile(
+    root: &Path,
+    data_dir: &std::path::Path,
+    mapping: BoardProfileMapping,
+) -> Result<ProfileSetupView> {
+    let selection = coresmart_core::BoardProfileSelection {
+        relative: mapping.relative.clone(),
+        line: mapping.line,
+        status_header: mapping.status_header,
+        title_header: mapping.title_header,
+        id_header: mapping.id_header,
+    };
+    let manifest = coresmart_core::profile::manifest_from_selection(root, &selection)?;
+    let ordinal = manifest.bindings["board"].index.unwrap_or(0);
+    let text = coresmart_core::profile::to_text(&manifest)?;
+    coresmart_core::profile::save(root, data_dir, &text)?;
+    let state = coresmart_core::profile::try_resolve(root, data_dir)?
+        .map(|resolution| match resolution.state {
+            coresmart_core::ProfileState::Active => "active",
+            coresmart_core::ProfileState::Stale => "stale",
+            coresmart_core::ProfileState::Ambiguous => "ambiguous",
+            coresmart_core::ProfileState::Shadowed => "shadowed",
+            coresmart_core::ProfileState::None => "none",
+        })
+        .unwrap_or("none")
+        .to_string();
+    Ok(ProfileSetupView {
+        hash: coresmart_core::workspace_id(root)?,
+        binding: "board".to_string(),
+        relative: mapping.relative,
+        ordinal,
+        state,
+    })
+}
+
 /// Count distinct status values before a board is rendered.
 pub fn distinct(root: &Path, selection: TableSelection) -> Result<StatusPreview> {
     let preview = board_distinct_statuses(root, &selection.into())?;
@@ -117,4 +221,132 @@ pub fn distinct(root: &Path, selection: TableSelection) -> Result<StatusPreview>
 pub fn preview(root: &Path, selection: TableSelection) -> Result<BoardView> {
     let view = build_board_selection(root, &selection.into())?;
     Ok(board::from_kernel(view, false))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use super::{save_profile, scan_with_profile, BoardProfileMapping};
+
+    const TABLE: &str = "| Task | Status |\n| --- | --- |\n| Alpha | open |\n";
+
+    struct Fixture {
+        _dir: tempfile::TempDir,
+        root: PathBuf,
+        data: PathBuf,
+    }
+
+    fn fixture(text: &str) -> Fixture {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let root = dir.path().join("plain-folder");
+        fs::create_dir_all(&root).expect("root");
+        fs::write(root.join("tasks.md"), text).expect("table");
+        let data = dir.path().join("CORE-SMART Data");
+        Fixture {
+            _dir: dir,
+            root,
+            data,
+        }
+    }
+
+    fn mapping(status: &str) -> BoardProfileMapping {
+        BoardProfileMapping {
+            relative: "tasks.md".to_string(),
+            line: 1,
+            status_header: status.to_string(),
+            title_header: "Task".to_string(),
+            id_header: None,
+        }
+    }
+
+    fn snapshot(root: &Path) -> BTreeSet<String> {
+        fn walk(base: &Path, dir: &Path, out: &mut BTreeSet<String>) {
+            for entry in fs::read_dir(dir).expect("read dir") {
+                let path = entry.expect("entry").path();
+                let relative = path
+                    .strip_prefix(base)
+                    .expect("relative")
+                    .to_string_lossy()
+                    .to_string();
+                if path.is_dir() {
+                    walk(base, &path, out);
+                } else {
+                    out.insert(relative);
+                }
+            }
+        }
+        let mut out = BTreeSet::new();
+        walk(root, root, &mut out);
+        out
+    }
+
+    #[test]
+    fn discovery_lists_candidates_from_a_manifest_free_folder() {
+        let f = fixture(TABLE);
+        let report = scan_with_profile(&f.root, &f.data).expect("candidates");
+        assert_eq!(report.candidates.len(), 1);
+        assert_eq!(report.candidates[0].ordinal, 0);
+        assert_eq!(report.candidates[0].headers, vec!["Task", "Status"]);
+        assert!(!report.candidates[0].bound);
+        assert_eq!(snapshot(&f.root).len(), 1);
+    }
+
+    #[test]
+    fn saving_a_profile_stores_only_application_data() {
+        let f = fixture(TABLE);
+        let before = snapshot(&f.root);
+        let view = save_profile(&f.root, &f.data, mapping("Status")).expect("save");
+        assert_eq!(view.binding, "board");
+        assert_eq!(view.state, "active");
+        assert_eq!(snapshot(&f.root), before);
+        assert!(f.data.join("manifests").exists());
+        assert!(!fs::read_to_string(f.root.join("tasks.md"))
+            .unwrap()
+            .contains("fingerprint"));
+    }
+
+    #[test]
+    fn validation_rejects_a_missing_or_duplicate_status_column() {
+        let f = fixture(TABLE);
+        assert!(save_profile(&f.root, &f.data, mapping("Absent")).is_err());
+        let duplicate =
+            fixture("| Task | Status | Status |\n| --- | --- | --- |\n| Alpha | open | done |\n");
+        assert!(save_profile(&duplicate.root, &duplicate.data, mapping("Status")).is_err());
+    }
+
+    #[test]
+    fn stale_and_shadowed_views_have_no_absolute_paths() {
+        let f = fixture(TABLE);
+        save_profile(&f.root, &f.data, mapping("Status")).expect("save");
+        fs::write(f.root.join("tasks.md"), TABLE.replace("Status", "State"))
+            .expect("header change");
+        let stale = crate::board::view_in(&f.root, &f.data).expect("stale view");
+        assert_eq!(stale.state, "stale-profile");
+        let raw = serde_json::to_string(&stale).expect("json");
+        assert!(!raw.contains(f.root.to_string_lossy().as_ref()));
+
+        let shadow_fixture = fixture(TABLE);
+        save_profile(
+            &shadow_fixture.root,
+            &shadow_fixture.data,
+            mapping("Status"),
+        )
+        .expect("save");
+        fs::write(
+            shadow_fixture.root.join("coresmart.toml"),
+            "schema = \"coresmart/workspace@1\"\n[project]\nname = \"Project\"\n[bindings.board]\nkind = \"table\"\nfile = \"tasks.md\"\ncolumns = { status = \"Status\", title = \"Task\" }\n",
+        )
+        .expect("manifest");
+        let shadowed =
+            crate::board::view_in(&shadow_fixture.root, &shadow_fixture.data).expect("view");
+        assert!(shadowed
+            .diagnostics
+            .iter()
+            .any(|item| item.contains("shadowed")));
+        let raw = serde_json::to_string(&shadowed).expect("json");
+        assert!(!raw.contains(shadow_fixture.root.to_string_lossy().as_ref()));
+    }
 }

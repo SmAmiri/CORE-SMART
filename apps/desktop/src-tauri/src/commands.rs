@@ -9,7 +9,9 @@ use crate::board::{self, BoardView};
 use crate::cockpit::{self, CockpitView};
 use crate::decision::{self, CellDiffView, DecisionTarget, ProposalView};
 use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
-use crate::onboard::{self, OnboardReport, StatusPreview, TableSelection};
+use crate::onboard::{
+    self, BoardProfileMapping, OnboardReport, ProfileSetupView, StatusPreview, TableSelection,
+};
 use crate::review::{self, ReviewQueue};
 use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
@@ -139,6 +141,23 @@ pub fn folder_board_view(path: String) -> std::result::Result<BoardView, String>
 #[tauri::command]
 pub fn onboard_scan(path: String) -> std::result::Result<OnboardReport, String> {
     onboard::scan(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
+/// Read-only board setup candidates from the profile/manifest in force.
+#[tauri::command]
+pub fn board_setup_scan(root: String) -> std::result::Result<OnboardReport, String> {
+    onboard::scan_with_profile(&PathBuf::from(root), &workspace::data_dir())
+        .map_err(|error| error.to_string())
+}
+
+/// Save a human table and column mapping outside the opened project.
+#[tauri::command]
+pub fn board_setup_save(
+    root: String,
+    mapping: BoardProfileMapping,
+) -> std::result::Result<ProfileSetupView, String> {
+    onboard::save_profile(&PathBuf::from(root), &workspace::data_dir(), mapping)
+        .map_err(|error| error.to_string())
 }
 
 /// Guided thinking steps over the read-only cockpit.

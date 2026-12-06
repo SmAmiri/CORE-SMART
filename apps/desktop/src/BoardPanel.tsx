@@ -12,6 +12,7 @@ export function BoardPanel({
   locale,
   onSelectCard,
   selectedId,
+  onSetupBoard,
 }: {
   view: BoardView | null;
   error: string | null;
@@ -19,11 +20,17 @@ export function BoardPanel({
   locale: Locale;
   onSelectCard?: (card: BoardCard) => void;
   selectedId?: string | null;
+  onSetupBoard?: () => void;
 }) {
   return (
     <>
       {loading ? <p role="status">{translate(locale, "board-loading")}</p> : null}
       {error ? <p role="alert">{translate(locale, "error-board")}</p> : null}
+      {onSetupBoard && (!view || view.state !== "valid") ? (
+        <button type="button" onClick={onSetupBoard}>
+          {translate(locale, "action-setup-board")}
+        </button>
+      ) : null}
       {view && !error ? (
         view.state === "valid" ? (
           <div>

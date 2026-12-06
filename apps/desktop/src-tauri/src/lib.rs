@@ -26,6 +26,8 @@ pub fn run() {
             commands::decision_memory_view,
             commands::companion_ask,
             commands::onboard_scan,
+            commands::board_setup_scan,
+            commands::board_setup_save,
             commands::onboard_distinct,
             commands::onboard_preview,
             commands::decision_target,

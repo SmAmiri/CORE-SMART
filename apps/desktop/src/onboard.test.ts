@@ -21,6 +21,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 const candidate: TableCandidate = {
   relative: "notes.md",
+  ordinal: 0,
   line: 3,
   headers: ["Task", "Status"],
   rows: 2,

@@ -5,9 +5,11 @@
 
 use std::path::Path;
 
-use coresmart_core::{build_board, Manifest, Result};
+use coresmart_core::{build_board, profile, ProfileState, Result};
 use serde::Serialize;
 use ts_rs::TS;
+
+use crate::workspace;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../src/generated/")]
@@ -41,7 +43,12 @@ pub struct BoardView {
 
 /// Build a board view without touching the workspace.
 pub fn view(root: &Path) -> Result<BoardView> {
-    let Some(manifest) = Manifest::try_load(root)? else {
+    view_in(root, &workspace::data_dir())
+}
+
+/// Board view with an explicit application-data directory, for tests and CLI reuse.
+pub fn view_in(root: &Path, data_dir: &std::path::Path) -> Result<BoardView> {
+    let Some(resolution) = profile::try_resolve(root, data_dir)? else {
         return Ok(BoardView {
             has_manifest: false,
             binding: String::new(),
@@ -51,7 +58,30 @@ pub fn view(root: &Path) -> Result<BoardView> {
             total: 0,
         });
     };
-    let built = build_board(root, &manifest)?;
+    if matches!(
+        resolution.state,
+        ProfileState::Stale | ProfileState::Ambiguous
+    ) {
+        let state = if resolution.state == ProfileState::Stale {
+            "stale-profile"
+        } else {
+            "ambiguous-profile"
+        };
+        return Ok(BoardView {
+            has_manifest: true,
+            binding: String::new(),
+            state: state.to_string(),
+            columns: Vec::new(),
+            diagnostics: vec!["re-run board setup".to_string()],
+            total: 0,
+        });
+    }
+    let mut built = build_board(root, &resolution.manifest)?;
+    if resolution.state == ProfileState::Shadowed {
+        built
+            .diagnostics
+            .push("saved profile is shadowed by the in-project manifest".to_string());
+    }
     Ok(from_kernel(built, true))
 }
 
