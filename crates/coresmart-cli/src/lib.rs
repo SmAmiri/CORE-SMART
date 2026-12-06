@@ -5,6 +5,7 @@ pub mod git;
 pub mod workflow;
 
 pub use cli::{
-    folder_board_report, inspect, onboard_report, run, search_build_report, search_report,
-    thinking_report, validate_pack, Cli, Command, Outcome, PackCommand,
+    board_report, folder_board_report, inspect, inspect_in, onboard_report, onboard_report_in, run,
+    search_build_report, search_report, thinking_report, validate_pack, BoardProfileCommand, Cli,
+    Command, Outcome, PackCommand,
 };

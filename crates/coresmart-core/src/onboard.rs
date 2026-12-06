@@ -226,6 +226,16 @@ fn declared_binding_diagnostics(
 /// Discover candidate tables and binding gaps with explicit read limits.
 pub fn scan_with(root: &Path, limits: &ScanLimits) -> Result<OnboardReport> {
     let manifest = Manifest::try_load(root)?;
+    scan_with_manifest(root, limits, manifest)
+}
+
+/// Discover candidates against the manifest actually in force, which may be a
+/// saved external profile. Read-only; never writes into the project.
+pub fn scan_with_manifest(
+    root: &Path,
+    limits: &ScanLimits,
+    manifest: Option<Manifest>,
+) -> Result<OnboardReport> {
     let mut files = Vec::new();
     let mut truncated = false;
     let mut budget = limits.max_files;

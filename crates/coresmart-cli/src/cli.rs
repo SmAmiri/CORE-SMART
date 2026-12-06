@@ -118,10 +118,54 @@ pub enum Command {
         #[arg(default_value = ".")]
         root: PathBuf,
     },
+    /// Show the table-backed board, including one supplied by an external profile.
+    Board {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
+    /// Create, list or clear a saved board profile in application data.
+    BoardProfile {
+        #[command(subcommand)]
+        command: BoardProfileCommand,
+    },
     /// Inspect method packs.
     Pack {
         #[command(subcommand)]
         command: PackCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum BoardProfileCommand {
+    /// Select a discovered table and save its column mapping outside the project.
+    Select {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Relative Markdown file inside the opened folder.
+        #[arg(long)]
+        file: String,
+        /// One-based header line of the chosen table.
+        #[arg(long)]
+        line: usize,
+        /// Exact header text for the status column.
+        #[arg(long)]
+        status_header: String,
+        /// Exact header text for the title column.
+        #[arg(long)]
+        title_header: String,
+        /// Optional exact header text for an id column.
+        #[arg(long)]
+        id_header: Option<String>,
+    },
+    /// List the saved profile for this folder without showing a path.
+    List {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
+    /// Delete the saved profile; proposals and audit are kept.
+    Clear {
+        #[arg(default_value = ".")]
+        root: PathBuf,
     },
 }
 
@@ -247,8 +291,8 @@ fn report_write<T>(result: coresmart_core::Result<T>, render: impl FnOnce(T) -> 
         }
         Err(err) => {
             let code = match err {
-                Error::StaleHash { .. } => 3,
-                Error::AmbiguousRow { .. } => 4,
+                Error::StaleHash { .. } | Error::ProfileStale(_) => 3,
+                Error::AmbiguousRow { .. } | Error::ProfileAmbiguous(_) => 4,
                 _ => 1,
             };
             eprintln!("{APP_NAME}: error: {err}");
@@ -281,7 +325,21 @@ pub fn validate_pack(dir: &Path) -> coresmart_core::Result<String> {
 
 /// Build a read-only onboarding summary with paths and lines, never cell text.
 pub fn onboard_report(root: &Path) -> coresmart_core::Result<String> {
-    let report = coresmart_core::onboard_scan(root)?;
+    onboard_report_in(root, &workflow::default_data_dir())
+}
+
+/// Read-only onboarding report against the profile/manifest actually in force.
+pub fn onboard_report_in(
+    root: &Path,
+    data_dir: &std::path::Path,
+) -> coresmart_core::Result<String> {
+    let manifest =
+        coresmart_core::profile::try_resolve(root, data_dir)?.map(|resolution| resolution.manifest);
+    let report = coresmart_core::onboard_scan_with_manifest(
+        root,
+        &coresmart_core::onboard::ScanLimits::default(),
+        manifest,
+    )?;
     let mut out = format!(
         "onboard: files={} candidates={} truncated={}\n",
         report.scanned_files,
@@ -290,10 +348,12 @@ pub fn onboard_report(root: &Path) -> coresmart_core::Result<String> {
     );
     for candidate in &report.candidates {
         out.push_str(&format!(
-            "table: {} line={} rows={} status={} bound={}\n",
+            "table: {} ordinal={} line={} rows={} headers={} status={} bound={}\n",
             candidate.relative,
+            candidate.ordinal,
             candidate.line,
             candidate.rows,
+            candidate.headers.join("|"),
             candidate.status_hint.as_deref().unwrap_or("-"),
             candidate.bound
         ));
@@ -305,6 +365,82 @@ pub fn onboard_report(root: &Path) -> coresmart_core::Result<String> {
         ));
     }
     Ok(out)
+}
+
+/// Render the table-backed board from the manifest or profile in force.
+pub fn board_report(root: &Path, data_dir: &std::path::Path) -> coresmart_core::Result<String> {
+    let resolution = coresmart_core::profile::resolve(root, data_dir)?;
+    resolution.writable()?;
+    let view = coresmart_core::build_board(root, &resolution.manifest)?;
+    let mut out = format!(
+        "board: state={} binding={} total={}\n",
+        view.state.as_str(),
+        view.binding,
+        view.total
+    );
+    for column in &view.columns {
+        out.push_str(&format!(
+            "column: {} cards={}\n",
+            column.status,
+            column.cards.len()
+        ));
+        for card in &column.cards {
+            out.push_str(&format!(
+                "card: {} row={} title={}\n",
+                card.id, card.row, card.title
+            ));
+        }
+    }
+    for diagnostic in &view.diagnostics {
+        out.push_str(&format!("diagnostic: {diagnostic}\n"));
+    }
+    Ok(out)
+}
+
+fn board_profile_list(root: &Path, data_dir: &std::path::Path) -> coresmart_core::Result<String> {
+    let hash = coresmart_core::workspace_id(root)?;
+    let saved = coresmart_core::profile::load_saved(root, data_dir)?;
+    let Some(saved) = saved else {
+        return Ok("profile: none\n".to_string());
+    };
+    let state = coresmart_core::profile::try_resolve(root, data_dir)?
+        .map(|resolution| match resolution.state {
+            coresmart_core::ProfileState::Active => "active",
+            coresmart_core::ProfileState::Stale => "stale",
+            coresmart_core::ProfileState::Ambiguous => "ambiguous",
+            coresmart_core::ProfileState::Shadowed => "shadowed",
+            coresmart_core::ProfileState::None => "none",
+        })
+        .unwrap_or("none");
+    let mut out = format!("profile: hash={hash} state={state}\n");
+    for (id, binding) in saved.bindings {
+        if let Some(fingerprint) = coresmart_core::profile::TableFingerprint::from_binding(&binding)
+        {
+            out.push_str(&format!(
+                "binding: {id} file={} ordinal={} headers={}\n",
+                fingerprint.relative,
+                fingerprint.ordinal,
+                fingerprint.headers.join("|")
+            ));
+        }
+    }
+    Ok(out)
+}
+
+fn board_profile_select(
+    root: &Path,
+    data_dir: &std::path::Path,
+    selection: &coresmart_core::BoardProfileSelection,
+) -> coresmart_core::Result<String> {
+    let manifest = coresmart_core::profile::manifest_from_selection(root, selection)?;
+    let text = coresmart_core::profile::to_text(&manifest)?;
+    coresmart_core::profile::save(root, data_dir, &text)?;
+    Ok("profile: saved binding=board\n".to_string())
+}
+
+fn board_profile_clear(root: &Path, data_dir: &std::path::Path) -> coresmart_core::Result<String> {
+    coresmart_core::profile::delete(root, data_dir)?;
+    Ok("profile: cleared\n".to_string())
 }
 
 /// Build a read-only folder-board summary with no cell content.
@@ -400,7 +536,35 @@ pub fn run(cli: Cli) -> i32 {
                 1
             }
         },
-        Command::Onboard { root } => report(onboard_report(&root), |text| text),
+        Command::Onboard { root } => report(onboard_report_in(&root, &data_dir), |text| text),
+        Command::Board { root } => report(board_report(&root, &data_dir), |text| text),
+        Command::BoardProfile { command } => match command {
+            BoardProfileCommand::Select {
+                root,
+                file,
+                line,
+                status_header,
+                title_header,
+                id_header,
+            } => {
+                let selection = coresmart_core::BoardProfileSelection {
+                    relative: file,
+                    line,
+                    status_header,
+                    title_header,
+                    id_header,
+                };
+                report(board_profile_select(&root, &data_dir, &selection), |text| {
+                    text
+                })
+            }
+            BoardProfileCommand::List { root } => {
+                report(board_profile_list(&root, &data_dir), |text| text)
+            }
+            BoardProfileCommand::Clear { root } => {
+                report(board_profile_clear(&root, &data_dir), |text| text)
+            }
+        },
         Command::FolderBoard { root, packs_dir } => {
             let dir = packs_dir
                 .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs"));

@@ -61,7 +61,8 @@ pub use frontmatter::{parse as parse_frontmatter, FrontMatter};
 pub use listing::{list_folders, FolderEntry};
 pub use manifest::{Binding, Manifest, Pack, Project, MANIFEST_FILE, SUPPORTED_SCHEMA};
 pub use onboard::{
-    scan as onboard_scan, scan_with as onboard_scan_with, Diagnostic as OnboardDiagnostic,
+    scan as onboard_scan, scan_with as onboard_scan_with,
+    scan_with_manifest as onboard_scan_with_manifest, Diagnostic as OnboardDiagnostic,
     OnboardReport, ScanLimits, TableCandidate, CODE_AMBIGUOUS_HEADER, CODE_MISSING_BINDING,
     CODE_MISSING_FILE, CODE_UNICODE_MISMATCH, CODE_UNREADABLE_TABLE,
 };
