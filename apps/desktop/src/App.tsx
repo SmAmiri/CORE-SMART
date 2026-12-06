@@ -154,7 +154,13 @@ export function App() {
       return;
     }
     let active = true;
-    void statusPreview(rootPath, board.binding, selectedCard.row, value)
+    void statusPreview(
+      rootPath,
+      board.binding,
+      selectedCard.row,
+      value,
+      board.kind === "frontmatter" ? selectedCard.relative : null
+    )
       .then((preview) => {
         if (active) setCellDiff(preview);
       })
@@ -292,7 +298,8 @@ export function App() {
         board.binding,
         selectedCard.row,
         value,
-        statusReason.trim()
+        statusReason.trim(),
+        board.kind === "frontmatter" ? selectedCard.relative : null
       );
       setStatusError(null);
       setReview(await reviewQueue(rootPath));

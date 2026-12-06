@@ -35,6 +35,8 @@ pub struct BoardColumn {
 pub struct BoardView {
     pub has_manifest: bool,
     pub binding: String,
+    /// Kernel binding kind, for example `table`, `folder` or `frontmatter`.
+    pub kind: String,
     pub state: String,
     pub columns: Vec<BoardColumn>,
     pub diagnostics: Vec<String>,
@@ -52,6 +54,7 @@ pub fn view_in(root: &Path, data_dir: &std::path::Path) -> Result<BoardView> {
         return Ok(BoardView {
             has_manifest: false,
             binding: String::new(),
+            kind: String::new(),
             state: "missing-binding".to_string(),
             columns: Vec::new(),
             diagnostics: Vec::new(),
@@ -70,6 +73,7 @@ pub fn view_in(root: &Path, data_dir: &std::path::Path) -> Result<BoardView> {
         return Ok(BoardView {
             has_manifest: true,
             binding: String::new(),
+            kind: String::new(),
             state: state.to_string(),
             columns: Vec::new(),
             diagnostics: vec!["re-run board setup".to_string()],
@@ -82,14 +86,21 @@ pub fn view_in(root: &Path, data_dir: &std::path::Path) -> Result<BoardView> {
             .diagnostics
             .push("saved profile is shadowed by the in-project manifest".to_string());
     }
-    Ok(from_kernel(built, true))
+    let kind = resolution
+        .manifest
+        .bindings
+        .get(&built.binding)
+        .map(|binding| binding.kind.clone())
+        .unwrap_or_default();
+    Ok(from_kernel(built, true, &kind))
 }
 
 /// Map a kernel board projection to the typed IPC model.
-pub fn from_kernel(built: coresmart_core::BoardView, has_manifest: bool) -> BoardView {
+pub fn from_kernel(built: coresmart_core::BoardView, has_manifest: bool, kind: &str) -> BoardView {
     BoardView {
         has_manifest,
         binding: built.binding,
+        kind: kind.to_string(),
         state: built.state.as_str().to_string(),
         columns: built
             .columns

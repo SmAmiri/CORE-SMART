@@ -126,6 +126,7 @@ pub fn folder_board_view(path: String) -> std::result::Result<BoardView, String>
         return Ok(BoardView {
             has_manifest: false,
             binding: String::new(),
+            kind: String::new(),
             state: "missing-binding".to_string(),
             columns: Vec::new(),
             diagnostics: Vec::new(),
@@ -134,7 +135,7 @@ pub fn folder_board_view(path: String) -> std::result::Result<BoardView, String>
     };
     let packs = wizard::full_packs(&workspace::data_dir());
     let built = build_folder_board(&root, &manifest, &packs).map_err(|error| error.to_string())?;
-    Ok(board::from_kernel(built, true))
+    Ok(board::from_kernel(built, true, "folder"))
 }
 
 /// Discover candidate tables without touching the workspace.
@@ -225,8 +226,9 @@ pub fn status_preview(
     binding: String,
     row: usize,
     value: String,
+    file: Option<String>,
 ) -> std::result::Result<CellDiffView, String> {
-    decision::status_preview(&PathBuf::from(root), &binding, row, &value)
+    decision::status_preview(&PathBuf::from(root), &binding, row, &value, file.as_deref())
         .map_err(|error| error.to_string())
 }
 
@@ -238,9 +240,17 @@ pub fn propose_status(
     row: usize,
     value: String,
     reason: String,
+    file: Option<String>,
 ) -> std::result::Result<ProposalView, String> {
-    decision::propose_status(&PathBuf::from(root), &binding, row, &value, &reason)
-        .map_err(|error| error.to_string())
+    decision::propose_status(
+        &PathBuf::from(root),
+        &binding,
+        row,
+        &value,
+        &reason,
+        file.as_deref(),
+    )
+    .map_err(|error| error.to_string())
 }
 
 /// Explicit approval: apply one proposal on the M2 path, never auto-apply.

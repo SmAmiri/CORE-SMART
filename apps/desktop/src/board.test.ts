@@ -8,6 +8,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 const view: BoardView = {
   has_manifest: true,
   binding: "tasks",
+  kind: "table",
   state: "valid",
   columns: [
     {

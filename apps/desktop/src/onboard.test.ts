@@ -37,6 +37,7 @@ const candidate: TableCandidate = {
 const report: OnboardReport = {
   has_manifest: false,
   candidates: [candidate],
+  frontmatter: [],
   diagnostics: [{ code: "missing-binding", relative: "", line: 0, detail: "manifest-absent" }],
   scanned_files: 1,
   truncated: false,
@@ -97,6 +98,7 @@ describe("typed onboarding IPC wrappers", () => {
     const view: BoardView = {
       has_manifest: true,
       binding: "onboard",
+      kind: "table",
       state: "valid",
       columns: [],
       diagnostics: [],

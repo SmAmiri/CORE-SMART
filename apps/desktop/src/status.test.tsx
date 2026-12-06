@@ -8,6 +8,7 @@ import { translate } from "./i18n";
 const view: BoardView = {
   has_manifest: true,
   binding: "tasks",
+  kind: "table",
   state: "valid",
   columns: [
     {
@@ -46,6 +47,48 @@ describe("status change helpers", () => {
     expect(persian.some((line) => line.kind === "added")).toBe(true);
   });
 
+  it("renders a front-matter value-line diff in both locales", () => {
+    expect(cellDiff("status: open", "status: done")).toEqual([
+      { kind: "removed", text: "status: open" },
+      { kind: "added", text: "status: done" },
+    ]);
+    const persian = cellDiff("وضعیت: پیشرو", "وضعیت: تکمیل‌شده");
+    expect(persian.some((line) => line.kind === "removed")).toBe(true);
+    expect(persian.some((line) => line.kind === "added")).toBe(true);
+  });
+
+  it("labels a front-matter card with its file name and value", () => {
+    const html = renderToStaticMarkup(
+      <BoardPanel
+        view={{
+          ...view,
+          kind: "frontmatter",
+          columns: [
+            {
+              status: "open",
+              name_key: null,
+              cards: [
+                {
+                  id: "board-frontmatter:notes/a.md",
+                  title: "a",
+                  status: "open",
+                  relative: "notes/a.md",
+                  row: 0,
+                  row_hash: "a".repeat(64),
+                },
+              ],
+            },
+          ],
+        }}
+        error={null}
+        loading={false}
+        locale="en"
+      />
+    );
+    expect(html).toContain("notes/a.md");
+    expect(html).toContain("open");
+  });
+
   it("uses Persian digits for counts and localises origin", () => {
     expect(formatCount("fa", 12)).toBe("۱۲");
     expect(formatCount("en", 12)).toBe("12");
@@ -77,6 +120,7 @@ describe("status change helpers", () => {
       <BoardPanel view={{ ...view, state: "stale-profile" }} error={null} loading={false} locale="en" />
     );
     expect(stale).toContain("Board profile is stale");
+    expect(stale).not.toContain("/home/");
     const ambiguous = renderToStaticMarkup(
       <BoardPanel
         view={{ ...view, state: "ambiguous-profile" }}

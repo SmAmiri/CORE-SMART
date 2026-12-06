@@ -40,9 +40,18 @@ pub struct TableCandidate {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../src/generated/")]
+pub struct FrontMatterCandidate {
+    pub key: String,
+    pub files: usize,
+    pub hinted: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
 pub struct OnboardReport {
     pub has_manifest: bool,
     pub candidates: Vec<TableCandidate>,
+    pub frontmatter: Vec<FrontMatterCandidate>,
     pub diagnostics: Vec<OnboardDiagnostic>,
     pub scanned_files: usize,
     pub truncated: bool,
@@ -63,16 +72,25 @@ pub struct ProfileSetupView {
     pub relative: String,
     pub ordinal: usize,
     pub state: String,
+    /// Set for a front-matter profile.
+    pub key: Option<String>,
+    /// Number of matched front-matter files; zero for a table profile.
+    pub files: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
 #[ts(export, export_to = "../../src/generated/")]
 pub struct BoardProfileMapping {
-    pub relative: String,
-    pub line: usize,
-    pub status_header: String,
-    pub title_header: String,
+    /// Table selection fields.
+    pub relative: Option<String>,
+    pub line: Option<usize>,
+    pub status_header: Option<String>,
+    pub title_header: Option<String>,
     pub id_header: Option<String>,
+    /// Front-matter selection fields.
+    pub key: Option<String>,
+    pub glob: Option<String>,
+    pub title_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
@@ -116,6 +134,15 @@ pub fn scan(root: &Path) -> Result<OnboardReport> {
                 hint_status: candidate.hints.status,
                 hint_title: candidate.hints.title,
                 hint_id: candidate.hints.id,
+            })
+            .collect(),
+        frontmatter: report
+            .frontmatter
+            .into_iter()
+            .map(|candidate| FrontMatterCandidate {
+                key: candidate.key,
+                files: candidate.files,
+                hinted: candidate.hinted,
             })
             .collect(),
         diagnostics: report
@@ -167,6 +194,15 @@ fn from_kernel(report: coresmart_core::OnboardReport) -> OnboardReport {
                 hint_id: candidate.hints.id,
             })
             .collect(),
+        frontmatter: report
+            .frontmatter
+            .into_iter()
+            .map(|candidate| FrontMatterCandidate {
+                key: candidate.key,
+                files: candidate.files,
+                hinted: candidate.hinted,
+            })
+            .collect(),
         diagnostics: report
             .diagnostics
             .into_iter()
@@ -188,15 +224,58 @@ pub fn save_profile(
     data_dir: &std::path::Path,
     mapping: BoardProfileMapping,
 ) -> Result<ProfileSetupView> {
-    let selection = coresmart_core::BoardProfileSelection {
-        relative: mapping.relative.clone(),
-        line: mapping.line,
-        status_header: mapping.status_header,
-        title_header: mapping.title_header,
-        id_header: mapping.id_header,
+    let (manifest, binding_id, relative, ordinal, key, files) = if let Some(key) = mapping.key {
+        let selection = coresmart_core::FrontMatterProfileSelection {
+            key: key.clone(),
+            glob: mapping.glob.clone(),
+            title_key: mapping.title_key,
+        };
+        let addition =
+            coresmart_core::profile::manifest_from_frontmatter_selection(root, &selection)?;
+        let glob = addition.bindings["board-frontmatter"]
+            .glob
+            .clone()
+            .unwrap_or_default();
+        let files = coresmart_core::profile::expand_glob(root, &glob)?.len();
+        (
+            coresmart_core::profile::merge_saved(root, data_dir, addition)?,
+            "board-frontmatter".to_string(),
+            glob,
+            0,
+            Some(key),
+            files,
+        )
+    } else {
+        let relative = mapping
+            .relative
+            .ok_or_else(|| coresmart_core::Error::TargetRegionNotFound("table file".to_string()))?;
+        let line = mapping
+            .line
+            .ok_or_else(|| coresmart_core::Error::TargetRegionNotFound("table line".to_string()))?;
+        let status_header = mapping.status_header.ok_or_else(|| {
+            coresmart_core::Error::TargetRegionNotFound("status header".to_string())
+        })?;
+        let title_header = mapping.title_header.ok_or_else(|| {
+            coresmart_core::Error::TargetRegionNotFound("title header".to_string())
+        })?;
+        let selection = coresmart_core::BoardProfileSelection {
+            relative: relative.clone(),
+            line,
+            status_header,
+            title_header,
+            id_header: mapping.id_header,
+        };
+        let addition = coresmart_core::profile::manifest_from_selection(root, &selection)?;
+        let ordinal = addition.bindings["board"].index.unwrap_or(0);
+        (
+            coresmart_core::profile::merge_saved(root, data_dir, addition)?,
+            "board".to_string(),
+            relative,
+            ordinal,
+            None,
+            0,
+        )
     };
-    let manifest = coresmart_core::profile::manifest_from_selection(root, &selection)?;
-    let ordinal = manifest.bindings["board"].index.unwrap_or(0);
     let text = coresmart_core::profile::to_text(&manifest)?;
     coresmart_core::profile::save(root, data_dir, &text)?;
     let state = coresmart_core::profile::try_resolve(root, data_dir)?
@@ -211,10 +290,12 @@ pub fn save_profile(
         .to_string();
     Ok(ProfileSetupView {
         hash: coresmart_core::workspace_id(root)?,
-        binding: "board".to_string(),
-        relative: mapping.relative,
+        binding: binding_id,
+        relative,
         ordinal,
         state,
+        key,
+        files,
     })
 }
 
@@ -230,7 +311,7 @@ pub fn distinct(root: &Path, selection: TableSelection) -> Result<StatusPreview>
 /// Render the selected table through the existing board projection.
 pub fn preview(root: &Path, selection: TableSelection) -> Result<BoardView> {
     let view = build_board_selection(root, &selection.into())?;
-    Ok(board::from_kernel(view, false))
+    Ok(board::from_kernel(view, false, "table"))
 }
 
 #[cfg(test)]
@@ -264,11 +345,14 @@ mod tests {
 
     fn mapping(status: &str) -> BoardProfileMapping {
         BoardProfileMapping {
-            relative: "tasks.md".to_string(),
-            line: 1,
-            status_header: status.to_string(),
-            title_header: "Task".to_string(),
+            relative: Some("tasks.md".to_string()),
+            line: Some(1),
+            status_header: Some(status.to_string()),
+            title_header: Some("Task".to_string()),
             id_header: None,
+            key: None,
+            glob: None,
+            title_key: None,
         }
     }
 
@@ -311,11 +395,50 @@ mod tests {
         let view = save_profile(&f.root, &f.data, mapping("Status")).expect("save");
         assert_eq!(view.binding, "board");
         assert_eq!(view.state, "active");
+        assert_eq!(view.key, None);
+        assert_eq!(view.files, 0);
         assert_eq!(snapshot(&f.root), before);
         assert!(f.data.join("manifests").exists());
         assert!(!fs::read_to_string(f.root.join("tasks.md"))
             .unwrap()
             .contains("fingerprint"));
+    }
+
+    #[test]
+    fn a_frontmatter_selection_stores_a_profile_outside_the_project() {
+        let f = fixture(TABLE);
+        fs::create_dir_all(f.root.join("notes")).expect("notes");
+        fs::write(f.root.join("notes/a.md"), "---\nstatus: open\n---\n").expect("a");
+        fs::write(f.root.join("notes/b.md"), "---\nstatus: done\n---\n").expect("b");
+        let before = snapshot(&f.root);
+
+        let view = save_profile(
+            &f.root,
+            &f.data,
+            BoardProfileMapping {
+                relative: None,
+                line: None,
+                status_header: None,
+                title_header: None,
+                id_header: None,
+                key: Some("status".to_string()),
+                glob: Some("notes/*.md".to_string()),
+                title_key: None,
+            },
+        )
+        .expect("save");
+
+        assert_eq!(view.binding, "board-frontmatter");
+        assert_eq!(view.key.as_deref(), Some("status"));
+        assert_eq!(view.files, 2);
+        assert_eq!(snapshot(&f.root), before);
+        let report = scan_with_profile(&f.root, &f.data).expect("scan");
+        assert!(report
+            .frontmatter
+            .iter()
+            .any(|candidate| candidate.key == "status"
+                && candidate.files == 2
+                && candidate.hinted));
     }
 
     #[test]

@@ -37,6 +37,10 @@ const report: OnboardReport = {
       hint_id: null,
     },
   ],
+  frontmatter: [
+    { key: "status", files: 3, hinted: true },
+    { key: "owner", files: 1, hinted: false },
+  ],
   diagnostics: [],
   scanned_files: 2,
   truncated: false,
@@ -50,9 +54,12 @@ function render(overrides: Partial<Parameters<typeof BoardSetupView>[0]> = {}): 
       locale="en"
       report={report}
       selected={null}
+      selectedFrontmatter={null}
       titleHeader=""
       statusHeader=""
       idHeader=""
+      glob="**/*.md"
+      titleKey=""
       previewTotal={0}
       saved={null}
       error={false}
@@ -80,6 +87,17 @@ describe("board setup view", () => {
     expect(html).not.toContain("2 candidate tables");
   });
 
+  it("renders front-matter candidates next to tables and their mapping controls", () => {
+    const html = render();
+    expect(html).toContain("front-matter keys");
+    expect(html).toContain("files");
+    const selectedHtml = render({ selectedFrontmatter: report.frontmatter[0] });
+    expect(selectedHtml).toContain("Status key");
+    expect(selectedHtml).toContain("File glob");
+    expect(selectedHtml).toContain("Title key (optional)");
+    expect(selectedHtml).toContain("matching files");
+  });
+
   it("shows no mapping controls before a human selects a table", () => {
     const html = render();
     expect(html).not.toContain("<select");
@@ -104,6 +122,8 @@ describe("board setup view", () => {
         relative: "tasks.md",
         ordinal: 0,
         state: "active",
+        key: null,
+        files: 0,
       },
     });
     expect(saved).toContain("Board profile saved");
@@ -131,7 +151,7 @@ describe("board setup view", () => {
   });
 
   it("renders the empty discovery message", () => {
-    const html = render({ report: { ...report, candidates: [] } });
+    const html = render({ report: { ...report, candidates: [], frontmatter: [] } });
     expect(html).toContain("No candidate tables found");
   });
 });

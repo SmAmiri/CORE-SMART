@@ -50,7 +50,10 @@ export function BoardPanel({
                           tabIndex={0}
                           role={onSelectCard ? "button" : undefined}
                           aria-pressed={onSelectCard ? selectedId === card.id : undefined}
-                          aria-label={boardCardLabel(card.title, card.status)}
+                          aria-label={boardCardLabel(
+                            view.kind === "frontmatter" ? card.relative : card.title,
+                            card.status
+                          )}
                           className={selectedId === card.id ? "board-card selected" : undefined}
                           onClick={onSelectCard ? () => onSelectCard(card) : undefined}
                           onKeyDown={
@@ -64,7 +67,8 @@ export function BoardPanel({
                               : undefined
                           }
                         >
-                          <b>{card.title}</b> · {card.status}
+                          <b>{view.kind === "frontmatter" ? card.relative : card.title}</b> ·{" "}
+                          {card.status}
                         </article>
                       </li>
                     ))}

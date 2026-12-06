@@ -159,9 +159,22 @@ pub fn propose_status_in(
     row: usize,
     value: &str,
     reason: &str,
+    file: Option<&str>,
 ) -> Result<ProposalView> {
-    let proposal =
-        workflow::propose_status(root, data_dir, binding, row, value, reason, Origin::Human)?;
+    let proposal = match file {
+        Some(file) => workflow::propose_status_file(
+            root,
+            data_dir,
+            binding,
+            file,
+            value,
+            reason,
+            Origin::Human,
+        )?,
+        None => {
+            workflow::propose_status(root, data_dir, binding, row, value, reason, Origin::Human)?
+        }
+    };
     Ok(view(&proposal))
 }
 
@@ -171,8 +184,17 @@ pub fn propose_status(
     row: usize,
     value: &str,
     reason: &str,
+    file: Option<&str>,
 ) -> Result<ProposalView> {
-    propose_status_in(root, &workspace::data_dir(), binding, row, value, reason)
+    propose_status_in(
+        root,
+        &workspace::data_dir(),
+        binding,
+        row,
+        value,
+        reason,
+        file,
+    )
 }
 
 /// Read-only single-cell diff for the selected board card.
@@ -182,19 +204,13 @@ pub fn status_preview_in(
     binding_id: &str,
     row: usize,
     value: &str,
+    file: Option<&str>,
 ) -> Result<CellDiffView> {
-    let _ = data_dir;
-    let manifest = Manifest::load(root)?;
+    let manifest = coresmart_core::profile::resolve(root, data_dir)?.manifest;
     let binding = manifest
         .bindings
         .get(binding_id)
         .ok_or_else(|| Error::UnknownBinding(binding_id.to_string()))?;
-    if binding.kind != "table" {
-        return Err(Error::UnsupportedWriteKind {
-            id: binding_id.to_string(),
-            kind: binding.kind.clone(),
-        });
-    }
     let columns = binding
         .columns
         .as_ref()
@@ -207,6 +223,49 @@ pub fn status_preview_in(
         .iter()
         .find(|item| item.id == binding_id)
         .ok_or_else(|| Error::UnknownBinding(binding_id.to_string()))?;
+
+    if binding.kind == "frontmatter" {
+        let relative =
+            file.ok_or_else(|| Error::TargetRegionNotFound("front-matter file".to_string()))?;
+        let allowed: Vec<String> = if found.is_folder {
+            coresmart_core::listing::list_binding_files(root, binding_id, binding)?
+                .into_iter()
+                .map(|entry| entry.file)
+                .collect()
+        } else {
+            vec![found.relative.clone()]
+        };
+        if !allowed.iter().any(|item| item == relative) {
+            return Err(Error::TargetRegionNotFound("front-matter file".to_string()));
+        }
+        let path = coresmart_core::find_path(root, relative).unwrap_or_else(|| root.join(relative));
+        let text = fs::read_to_string(&path)
+            .map_err(|source| Error::WriteIo(relative.to_string(), source))?;
+        let lines = coresmart_core::frontmatter::key_lines(&text, header)?;
+        if lines.len() != 1 {
+            return Err(Error::AmbiguousRow {
+                matches: lines.len(),
+            });
+        }
+        let target = &lines[0];
+        let segment = text.split_inclusive('\n').nth(target.index).unwrap_or("");
+        let before = segment.trim_end_matches(['\r', '\n']);
+        let after = coresmart_core::frontmatter::replace_scalar(before, target, value)
+            .ok_or_else(|| Error::TargetRegionNotFound("unsafe front-matter value".to_string()))?;
+        return Ok(CellDiffView {
+            binding: binding_id.to_string(),
+            row: 0,
+            before: before.to_string(),
+            after,
+        });
+    }
+
+    if binding.kind != "table" {
+        return Err(Error::UnsupportedWriteKind {
+            id: binding_id.to_string(),
+            kind: binding.kind.clone(),
+        });
+    }
     let text = fs::read_to_string(&found.target)
         .map_err(|source| Error::WriteIo(found.relative.clone(), source))?;
     let tables = parse_tables(&text);
@@ -236,8 +295,14 @@ pub fn status_preview_in(
     })
 }
 
-pub fn status_preview(root: &Path, binding: &str, row: usize, value: &str) -> Result<CellDiffView> {
-    status_preview_in(root, &workspace::data_dir(), binding, row, value)
+pub fn status_preview(
+    root: &Path,
+    binding: &str,
+    row: usize,
+    value: &str,
+    file: Option<&str>,
+) -> Result<CellDiffView> {
+    status_preview_in(root, &workspace::data_dir(), binding, row, value, file)
 }
 
 /// Approve and apply one proposal; errors become stable UI codes.
@@ -435,8 +500,16 @@ index = 0
         let data = tempfile::tempdir().expect("temp dir").keep();
         let before = snapshot(&root);
 
-        let proposal = propose_status_in(&root, &data, "tasks", 1, "in progress", "board review")
-            .expect("status proposal");
+        let proposal = propose_status_in(
+            &root,
+            &data,
+            "tasks",
+            1,
+            "in progress",
+            "board review",
+            None,
+        )
+        .expect("status proposal");
 
         assert_eq!(proposal.origin, "human");
         assert_eq!(proposal.status, "pending");
@@ -452,7 +525,7 @@ index = 0
         let data = tempfile::tempdir().expect("temp dir").keep();
         let before = snapshot(&root);
 
-        let preview = status_preview_in(&root, &data, "tasks", 1, "done").expect("preview");
+        let preview = status_preview_in(&root, &data, "tasks", 1, "done", None).expect("preview");
 
         assert_eq!(preview.before, "| Alpha | open |");
         assert_eq!(preview.after, "| Alpha | done |");
@@ -463,8 +536,16 @@ index = 0
     fn approving_a_status_proposal_changes_exactly_one_cell() {
         let root = status_fixture();
         let data = tempfile::tempdir().expect("temp dir").keep();
-        let proposal =
-            propose_status_in(&root, &data, "tasks", 1, "in progress", "board review").unwrap();
+        let proposal = propose_status_in(
+            &root,
+            &data,
+            "tasks",
+            1,
+            "in progress",
+            "board review",
+            None,
+        )
+        .unwrap();
 
         let applied = approve_in(&root, &data, &proposal.id).expect("apply");
 
@@ -475,12 +556,67 @@ index = 0
         );
     }
 
+    fn frontmatter_fixture() -> PathBuf {
+        let root = tempfile::tempdir().expect("temp dir").keep();
+        fs::create_dir_all(root.join("notes")).expect("notes");
+        let manifest = r#"
+schema = "coresmart/workspace@1"
+
+[project]
+name = "Synthetic Project"
+
+[bindings.tasks]
+kind = "frontmatter"
+file = "notes/task.md"
+columns = { status = "status", title = "title" }
+"#;
+        fs::write(root.join("coresmart.toml"), manifest).expect("manifest");
+        fs::write(
+            root.join("notes/task.md"),
+            "---\ntitle: Alpha\nstatus: open\n---\n",
+        )
+        .expect("task");
+        root
+    }
+
+    #[test]
+    fn frontmatter_status_preview_and_proposal_use_the_value_line() {
+        let root = frontmatter_fixture();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        let before = snapshot(&root);
+
+        let preview = status_preview_in(&root, &data, "tasks", 0, "done", Some("notes/task.md"))
+            .expect("preview");
+        assert_eq!(preview.before, "status: open");
+        assert_eq!(preview.after, "status: done");
+        assert_eq!(snapshot(&root), before);
+
+        let proposal = propose_status_in(
+            &root,
+            &data,
+            "tasks",
+            0,
+            "done",
+            "front-matter review",
+            Some("notes/task.md"),
+        )
+        .expect("proposal");
+        assert_eq!(proposal.reason, "front-matter review");
+        let stored = workflow::list(&root, &data).expect("list");
+        assert!(matches!(
+            stored[0].edit,
+            Some(ProposedEdit::SetFrontMatter { .. })
+        ));
+        assert_eq!(snapshot(&root), before);
+    }
+
     #[test]
     fn rejecting_a_status_proposal_leaves_the_workspace_untouched() {
         let root = status_fixture();
         let data = tempfile::tempdir().expect("temp dir").keep();
         let before = snapshot(&root);
-        let proposal = propose_status_in(&root, &data, "tasks", 1, "done", "board review").unwrap();
+        let proposal =
+            propose_status_in(&root, &data, "tasks", 1, "done", "board review", None).unwrap();
 
         let rejected = reject_in(&root, &data, &proposal.id).expect("reject");
 

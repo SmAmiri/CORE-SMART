@@ -19,9 +19,10 @@ export function statusPreview(
   root: string,
   binding: string,
   row: number,
-  value: string
+  value: string,
+  file: string | null
 ): Promise<CellDiffView> {
-  return invoke<CellDiffView>("status_preview", { root, binding, row, value });
+  return invoke<CellDiffView>("status_preview", { root, binding, row, value, file });
 }
 
 export function proposeStatus(
@@ -29,9 +30,10 @@ export function proposeStatus(
   binding: string,
   row: number,
   value: string,
-  reason: string
+  reason: string,
+  file: string | null
 ): Promise<ProposalView> {
-  return invoke<ProposalView>("propose_status", { root, binding, row, value, reason });
+  return invoke<ProposalView>("propose_status", { root, binding, row, value, reason, file });
 }
 
 export function approveDecision(root: string, id: string): Promise<ProposalView> {
