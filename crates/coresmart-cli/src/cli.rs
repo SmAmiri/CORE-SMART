@@ -113,6 +113,12 @@ pub enum Command {
         #[arg(default_value = ".")]
         root: PathBuf,
     },
+    /// Explicitly reject a pending proposal without touching the project.
+    Reject {
+        id: String,
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
     /// List stored proposals, oldest first.
     List {
         #[arg(default_value = ".")]
@@ -618,6 +624,11 @@ pub fn run(cli: Cli) -> i32 {
         Command::Apply { id, root } => {
             report_write(workflow::apply(&root, &data_dir, &id), |proposal| {
                 format!("applied {}", proposal.id)
+            })
+        }
+        Command::Reject { id, root } => {
+            report_write(workflow::reject(&root, &data_dir, &id), |proposal| {
+                format!("rejected {}", proposal.id)
             })
         }
         Command::List { root } => report(workflow::list(&root, &data_dir), |proposals| {

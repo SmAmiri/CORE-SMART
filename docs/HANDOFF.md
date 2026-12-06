@@ -55,10 +55,10 @@ tag or release was created.
 | V0.2.x | V0.2.1 and V0.2.2 complete; numbering stopped, remaining ideas moved to M8 |
 | M8 | ADR-0022, ADR-0023 and ADR-0024 Accepted; M8.1-M8.5 complete; search is read-only |
 | Gate M8 | Accepted by the maintainer (2026-12-05); see [M8-ACCEPTANCE.md](M8-ACCEPTANCE.md) |
-| M9 | ADR-0025 Accepted (2026-12-05): clauses 1-8 as written, clause 9 amended to four cards. M9.1-M9.3 are closed; MCP origin (M9.4) is paused behind manifest-free board onboarding; M9.5 gate remains pending. ADR-0026 is Proposed for M9.3A and authorises no code |
+| M9 | ADR-0025 and ADR-0026 Accepted. M9.1, M9.2, M9.3, M9.3A, M9.4 and M9.5 are implemented; external saved-manifest profiles supply table bindings for folders without a manifest. The M9 gate is pending; see [M9-ACCEPTANCE.md](M9-ACCEPTANCE.md). Next milestone is open |
 | v0.1.0 | Tagged, public and released with AppImage + deb artifacts on explicit maintainer instruction |
 | Identity | Published history uses the noreply identity (ADR-0018, Accepted) |
-| Verification | 268 Rust tests and 54 desktop tests green at 5d79792; five standard checks and acceptance-m8.sh exit 0; CI run 47511557526 succeeded |
+| Verification | 296 Rust tests and 54 desktop tests green; five standard checks, acceptance-m8.sh and acceptance-m9.sh exit 0 |
 
 Only the maintainer may accept a gate or move an ADR to Accepted. AI must
 never make the repository public, publish releases, force-push or fill a
@@ -321,11 +321,15 @@ rejection without touching files. An applied or rejected proposal cannot be
 approved again. Governance: AI origin through MCP remains M9.4 and the M9 gate
 remains M9.5.
 
-M9.3A (design only): [ADR-0026](adr/0026-external-local-project-profiles-for-manifest-free-board-bindings.md)
-is Proposed. A folder without a manifest can supply a table binding through an
-external profile stored in CORE-SMART application data, keyed by the canonical
-workspace hash. Discovery stays read-only and a human selects the table and
-column mapping. No code is authorised until the maintainer accepts the ADR.
+M9.3A (implemented): [ADR-0026](adr/0026-external-local-project-profiles-for-manifest-free-board-bindings.md)
+is Accepted. A folder without a manifest can supply a table binding through a
+saved manifest in CORE-SMART application data, keyed by the canonical-root hash
+and extended with one additive fingerprint section per table binding. Discovery
+stays read-only and a human selects the table and column mapping. CLI
+`onboard`, `board-profile select/list/clear`, `board`, `propose-status`,
+`apply` and `reject` work on such a folder; the desktop offers “Set up a board”,
+and MCP creates AI status proposals through the same profile. An in-project
+manifest wins and shadows the profile. The M9 gate remains pending.
 
 `apply` reuses `[git] commit_on_apply` unchanged. Write-command exit codes are
 `0` success, `3` stale hash, `4` ambiguous row and `1` other errors. Older

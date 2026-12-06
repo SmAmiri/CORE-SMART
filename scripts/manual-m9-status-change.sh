@@ -4,24 +4,34 @@
 # the maintainer, so no project name or path is stored in this repository.
 set -euo pipefail
 
-if [ "$#" -lt 5 ]; then
-  echo "usage: $0 <project-root> <binding> <row> <new-status> <reason>" >&2
+if [ "$#" -lt 8 ]; then
+  echo "usage: $0 <project-root> <file> <line> <status-header> <title-header> <row> <new-status> <reason>" >&2
   exit 2
 fi
 
 root="$1"
-binding="$2"
-row="$3"
-value="$4"
-reason="$5"
+file="$2"
+line="$3"
+status_header="$4"
+title_header="$5"
+row="$6"
+value="$7"
+reason="$8"
 data_dir="${CORESMART_DATA_DIR:-CORE-SMART Data}"
 
 echo "before: $(git -C "$root" rev-parse --short HEAD)"
-coresmart --data-dir "$data_dir" inspect "$root"
+
+# Step 0: read-only discovery, then a human selection saved outside the project.
+coresmart --data-dir "$data_dir" onboard "$root"
+coresmart --data-dir "$data_dir" board-profile select "$root" \
+  --file "$file" --line "$line" --status-header "$status_header" \
+  --title-header "$title_header"
+coresmart --data-dir "$data_dir" board "$root"
+git -C "$root" status --short
 
 # Step 1: propose only. The project must stay byte-for-byte unchanged here.
 id=$(coresmart --data-dir "$data_dir" propose-status "$root" \
-  --binding "$binding" --row "$row" --value "$value" --reason "$reason" \
+  --binding board --row "$row" --value "$value" --reason "$reason" \
   --origin human)
 echo "proposal: $id"
 coresmart --data-dir "$data_dir" list "$root"
@@ -34,3 +44,4 @@ coresmart --data-dir "$data_dir" apply "$id" "$root"
 
 echo "after: $(git -C "$root" rev-parse --short HEAD)"
 git -C "$root" status --short
+git -C "$root" diff
