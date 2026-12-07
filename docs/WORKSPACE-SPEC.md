@@ -67,6 +67,13 @@ commit_on_apply = true      # commit exactly the changed file after an approved 
 message_prefix  = "coresmart:"
 ```
 
+The approval screen shows a read-only Git indicator: green when the repository
+is clean, yellow when other files have uncommitted changes, and a stronger
+warning when the target file itself is dirty and `commit_on_apply` is enabled.
+These notices never block approval. A folder outside Git gets a neutral notice
+that undo through Git history is unavailable; opening a folder alone displays
+no Git message.
+
 The example uses English paths because the manifest contract is part of the
 English-first core — but a project's *own* file names may be in any language
 or script. Binding ids are the stable, English, kebab-case vocabulary of the

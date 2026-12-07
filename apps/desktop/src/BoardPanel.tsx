@@ -4,6 +4,7 @@ import type { BoardView } from "./generated/BoardView";
 import { translate, type Locale } from "./i18n";
 import { columnLabel } from "./folderBoard";
 import { formatCount } from "./status";
+import { AutoValue, BidiText, PathValue } from "./bidi";
 
 export function BoardPanel({
   view,
@@ -35,14 +36,18 @@ export function BoardPanel({
         view.state === "valid" ? (
           <div>
             <p>
-              {translate(locale, "board-card-count", {
-                count: formatCount(locale, boardCount(view)),
-              })}
+              <BidiText
+                locale={locale}
+                id="board-card-count"
+                args={{ count: formatCount(locale, boardCount(view)) }}
+              />
             </p>
             <div className="board-columns">
               {view.columns.map((column) => (
                 <section className="board-column" key={column.status} aria-label={column.status}>
-                  <h4>{columnLabel(locale, column)}</h4>
+                  <h4>
+                    <AutoValue>{columnLabel(locale, column)}</AutoValue>
+                  </h4>
                   <ul>
                     {column.cards.map((card) => (
                       <li key={card.id}>
@@ -67,8 +72,14 @@ export function BoardPanel({
                               : undefined
                           }
                         >
-                          <b>{view.kind === "frontmatter" ? card.relative : card.title}</b> ·{" "}
-                          {card.status}
+                          <b>
+                            {view.kind === "frontmatter" ? (
+                              <PathValue>{card.relative}</PathValue>
+                            ) : (
+                              <AutoValue>{card.title}</AutoValue>
+                            )}
+                          </b>{" "}
+                          · <AutoValue>{card.status}</AutoValue>
                         </article>
                       </li>
                     ))}
@@ -86,7 +97,9 @@ export function BoardPanel({
           <h4>{translate(locale, "hub-diagnostics")}</h4>
           <ul>
             {boardDiagnostics(view).map((item) => (
-              <li key={item}>{item}</li>
+              <li key={item}>
+                <AutoValue>{item}</AutoValue>
+              </li>
             ))}
           </ul>
         </div>

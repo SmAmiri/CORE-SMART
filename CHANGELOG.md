@@ -2,6 +2,59 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## Persian UX and localisation - 2026-12-07
+
+### Changed
+
+- The Persian catalogue was audited against the English source and the actual
+  screen: wording now names the action or state (`جدول پیشنهادی` for a candidate
+  table, `پیشنهاد تغییر` for a proposal, `تاریخچهٔ تغییرات` for the audit
+  history, `تنظیم پروژه` for the manifest wizard, `نمای راهبردی` for the
+  cockpit, `نیازمند به‌روزرسانی` for stale, `تنظیمات بورد` for a board profile,
+  `فراداده` for front matter). `board-state-ambiguous-status-mapping` no longer
+  says `ستون وضعیت مهم است`.
+- Persian typography: Persian comma, question mark and guillemets, and correct
+  zero-width non-joiners in plurals and verb prefixes. No direction marks are
+  inserted into translation strings.
+- The document root now carries `lang` and `dir` for the chosen language
+  (`fa`/`rtl`, `en`/`ltr`), not only the app container.
+- A Persian-capable font stack (`Vazirmatn`, `Noto Sans Arabic`,
+  `Noto Naskh Arabic`, then safe fallbacks) applies through `:lang(fa)`; code,
+  paths, hashes and diffs keep a monospace stack. Nothing is downloaded at
+  runtime.
+- CSS uses logical properties only; board columns, selects, labels, diffs,
+  focus outlines and empty states mirror correctly, and selection no longer
+  shifts card text.
+
+### Added
+
+- `PathValue`, `CodeValue`, `AutoValue` and `BidiText` isolate every
+  mixed-direction value (`bdi` with `dir="ltr"`/`dir="auto"`, `unicode-bidi:
+  isolate`). `BidiText` splits a Fluent message into literal text and
+  placeables, so Persian punctuation stays in place next to a Latin file name;
+  Fluent's own `FSI`/`PDI` insertion is disabled to isolate exactly once.
+- `DiffView`: LTR technical block with each line isolated by direction.
+- `docs/PERSIAN-UX.md`: approved en/fa glossary (workspace, board, task, status,
+  proposal, approve, reject, review, reason, diff, profile, binding, manifest,
+  front matter, stale, ambiguous, audit history, source of truth, method pack),
+  typography and bidi rules, and the manual visual checklist.
+- Persian UX tests: document root language/direction, punctuation outside an
+  isolated path, approval confirmation isolation, structured identifier/number
+  rendering, absent mistranslations, absent broken forms, and exact en/fa key
+  parity. `scripts/i18n-check.mjs` now also guards Persian typography and
+  rejected wording; `scripts/check-shell.mjs` guards the document root, the
+  Persian font stack, bidi isolation and the absence of physical CSS
+  properties.
+- `scripts/persian-screenshots.sh` and synthetic before/after screen fixtures
+  used for the visual check in `docs/PERSIAN-UX.md`.
+
+### Notes
+
+- No milestone gate (M9 or M10) is filled and no product behaviour is added.
+  This card corrects language, typography, bidi handling and Persian usability.
+- The review screen's read-only Git indicator strings are included so the
+  Persian catalogue stays complete; the feature itself belongs to its own card.
+
 ## M8.5 - 2026-12-05
 
 ### Changed

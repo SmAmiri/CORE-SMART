@@ -59,6 +59,7 @@ file names in any language or script.
 | [docs/M6-ACCEPTANCE.md](docs/M6-ACCEPTANCE.md) | M6 release evidence and maintainer checklist |
 | [docs/M6-MAINTAINER-RUNBOOK.md](docs/M6-MAINTAINER-RUNBOOK.md) | Completed maintainer-only release checklist for v0.1.0 |
 | [docs/M6-PRIVACY-REVIEW.md](docs/M6-PRIVACY-REVIEW.md) | Pre-publication privacy review (historical) |
+| [docs/PERSIAN-UX.md](docs/PERSIAN-UX.md) | Persian terminology glossary, typography, bidi rules and the visual checklist |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 
 ## Project structure

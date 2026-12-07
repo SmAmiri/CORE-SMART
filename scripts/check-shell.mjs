@@ -45,8 +45,14 @@ if (!html.includes('dir="rtl"') || !html.includes('lang="fa"')) {
 }
 
 const entry = readFileSync(join(shell, "src", "main.tsx"), "utf8");
-if (!entry.includes("document.documentElement.dir") || !entry.includes("textDirection")) {
-  console.error("main.tsx must set the document direction from the locale");
+if (!entry.includes("applyDocumentLocale")) {
+  console.error("main.tsx must set the document language and direction from the locale");
+  failed = true;
+}
+
+const app = readFileSync(join(shell, "src", "App.tsx"), "utf8");
+if (!app.includes("applyDocumentLocale")) {
+  console.error("App.tsx must update the document root when the language changes");
   failed = true;
 }
 
@@ -55,6 +61,32 @@ if (!css.includes("padding-inline") || !css.includes(":focus-visible")) {
   console.error("styles.css must use logical properties and visible focus styles");
   failed = true;
 }
+if (!css.includes("--font-fa") || !css.includes("unicode-bidi: isolate")) {
+  console.error("styles.css must carry the Persian font stack and bidi isolation");
+  failed = true;
+}
+if (!/:lang\(fa\)/.test(css)) {
+  console.error("styles.css must apply the Persian font stack through :lang(fa)");
+  failed = true;
+}
+
+// Physical left/right layout properties are not allowed: they do not mirror.
+const physical = [
+  /\bmargin-left\s*:/,
+  /\bmargin-right\s*:/,
+  /\bpadding-left\s*:/,
+  /\bpadding-right\s*:/,
+  /\bborder-left\s*:/,
+  /\bborder-right\s*:/,
+  /\btext-align\s*:\s*(left|right)\b/,
+  /\bfloat\s*:\s*(left|right)\b/,
+];
+for (const pattern of physical) {
+  if (pattern.test(css)) {
+    console.error("styles.css uses a physical layout property: " + pattern);
+    failed = true;
+  }
+}
 
 if (failed) process.exit(1);
-console.log("shell contract: ok (rtl, logical css, focus, no local paths)");
+console.log("shell contract: ok (document root lang/dir, logical css, Persian fonts, bidi isolation)");

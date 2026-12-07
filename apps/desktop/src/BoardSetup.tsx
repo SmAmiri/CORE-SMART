@@ -6,8 +6,9 @@ import type { FrontMatterCandidate } from "./generated/FrontMatterCandidate";
 import type { OnboardReport } from "./generated/OnboardReport";
 import type { ProfileSetupView } from "./generated/ProfileSetupView";
 import type { TableCandidate } from "./generated/TableCandidate";
-import { translate, type Locale } from "./i18n";
+import { textDirection, translate, type Locale } from "./i18n";
 import { formatCount } from "./status";
+import { AutoValue, BidiText, CodeValue, PathValue } from "./bidi";
 
 export function BoardSetupView({
   locale,
@@ -53,42 +54,51 @@ export function BoardSetupView({
   onConfirm?: () => void;
 }) {
   return (
-    <section className="decision-form board-setup" dir={locale === "fa" ? "rtl" : "ltr"}>
+    <section className="decision-form board-setup" dir={textDirection(locale)}>
       <h4>{translate(locale, "setup-title")}</h4>
       <p className="help">{translate(locale, "setup-help-table")}</p>
       {report ? (
         <p>
-          {translate(locale, "setup-count", {
-            count: formatCount(locale, report.candidates.length),
-          })}{" "}
+          <BidiText
+            locale={locale}
+            id="setup-count"
+            args={{ count: formatCount(locale, report.candidates.length) }}
+          />{" "}
           ·{" "}
-          {translate(locale, "setup-frontmatter-count", {
-            count: formatCount(locale, report.frontmatter.length),
-          })}
+          <BidiText
+            locale={locale}
+            id="setup-frontmatter-count"
+            args={{ count: formatCount(locale, report.frontmatter.length) }}
+          />
         </p>
       ) : null}
       <ul>
         {(report?.candidates ?? []).map((candidate) => (
           <li key={candidateSetupKey(candidate.relative, candidate.ordinal)}>
             <button type="button" onClick={() => onChoose?.(candidate)}>
-              {candidate.relative} · {translate(locale, "setup-table-number")}{" "}
-              {formatCount(locale, candidate.ordinal + 1)} · {candidate.headers.join(" | ")}
+              <PathValue>{candidate.relative}</PathValue> ·{" "}
+              {translate(locale, "setup-table-number")}{" "}
+              <CodeValue>{formatCount(locale, candidate.ordinal + 1)}</CodeValue> ·{" "}
+              <AutoValue>{candidate.headers.join(" | ")}</AutoValue>
               {candidate.hint_status ? (
                 <span className="hint">
                   {" "}
-                  · {translate(locale, "onboard-hint-status")}: {candidate.hint_status}
+                  · {translate(locale, "onboard-hint-status")}:{" "}
+                  <AutoValue>{candidate.hint_status}</AutoValue>
                 </span>
               ) : null}
               {candidate.hint_title ? (
                 <span className="hint">
                   {" "}
-                  · {translate(locale, "onboard-hint-title")}: {candidate.hint_title}
+                  · {translate(locale, "onboard-hint-title")}:{" "}
+                  <AutoValue>{candidate.hint_title}</AutoValue>
                 </span>
               ) : null}
               {candidate.hint_id ? (
                 <span className="hint">
                   {" "}
-                  · {translate(locale, "onboard-hint-id")}: {candidate.hint_id}
+                  · {translate(locale, "onboard-hint-id")}:{" "}
+                  <AutoValue>{candidate.hint_id}</AutoValue>
                 </span>
               ) : null}
             </button>
@@ -99,14 +109,21 @@ export function BoardSetupView({
         {(report?.frontmatter ?? []).map((candidate) => (
           <li key={candidate.key}>
             <button type="button" onClick={() => onChooseFrontmatter?.(candidate)}>
-              {translate(locale, "setup-frontmatter-key")} <b>{candidate.key}</b> ·{" "}
-              {translate(locale, "setup-frontmatter-files", {
-                count: formatCount(locale, candidate.files),
-              })}
+              {translate(locale, "setup-frontmatter-key")}{" "}
+              <b>
+                <CodeValue>{candidate.key}</CodeValue>
+              </b>{" "}
+              ·{" "}
+              <BidiText
+                locale={locale}
+                id="setup-frontmatter-files"
+                args={{ count: formatCount(locale, candidate.files) }}
+              />
               {candidate.hinted ? (
                 <span className="hint">
                   {" "}
-                  · {translate(locale, "onboard-hint-status")}: {candidate.key}
+                  · {translate(locale, "onboard-hint-status")}:{" "}
+                  <CodeValue>{candidate.key}</CodeValue>
                 </span>
               ) : null}
             </button>
@@ -118,13 +135,12 @@ export function BoardSetupView({
       ) : null}
       {selected ? (
         <div>
-          <p className="help">{translate(locale, "setup-help-table")}</p>
           <label>
             {translate(locale, "setup-map-title")}
             <select value={titleHeader} onChange={(event) => onTitle?.(event.target.value)}>
               {selected.headers.map((header) => (
                 <option key={header} value={header}>
-                  {header}
+                  <AutoValue>{header}</AutoValue>
                 </option>
               ))}
             </select>
@@ -135,7 +151,7 @@ export function BoardSetupView({
             <select value={statusHeader} onChange={(event) => onStatus?.(event.target.value)}>
               {selected.headers.map((header) => (
                 <option key={header} value={header}>
-                  {header}
+                  <AutoValue>{header}</AutoValue>
                 </option>
               ))}
             </select>
@@ -147,7 +163,7 @@ export function BoardSetupView({
               <option value="">{translate(locale, "setup-id-none")}</option>
               {selected.headers.map((header) => (
                 <option key={header} value={header}>
-                  {header}
+                  <AutoValue>{header}</AutoValue>
                 </option>
               ))}
             </select>
@@ -156,9 +172,11 @@ export function BoardSetupView({
           <h4>{translate(locale, "setup-preview")}</h4>
           <p className="help">{translate(locale, "setup-help-preview")}</p>
           <p>
-            {translate(locale, "board-card-count", {
-              count: formatCount(locale, previewTotal),
-            })}
+            <BidiText
+              locale={locale}
+              id="board-card-count"
+              args={{ count: formatCount(locale, previewTotal) }}
+            />
           </p>
           <button
             type="button"
@@ -173,20 +191,30 @@ export function BoardSetupView({
         <div>
           <p className="help">{translate(locale, "setup-help-key")}</p>
           <p>
-            {translate(locale, "setup-map-key")}: <b>{selectedFrontmatter.key}</b>
+            {translate(locale, "setup-map-key")}:{" "}
+            <b>
+              <CodeValue>{selectedFrontmatter.key}</CodeValue>
+            </b>
           </p>
           <label>
             {translate(locale, "setup-glob")}
             <input type="text" value={glob} onChange={(event) => onGlob?.(event.target.value)} />
           </label>
-          <p className="help">{translate(locale, "setup-help-glob")}</p>
+          <p className="help">
+            <BidiText
+              locale={locale}
+              id="setup-help-glob"
+              args={{ pattern: "notes/*.md" }}
+              dirs={{ pattern: "ltr" }}
+            />
+          </p>
           <label>
             {translate(locale, "setup-title-key")}
             <select value={titleKey} onChange={(event) => onTitleKey?.(event.target.value)}>
               <option value="">{translate(locale, "setup-key-none")}</option>
               {(report?.frontmatter ?? []).map((candidate) => (
                 <option key={candidate.key} value={candidate.key}>
-                  {candidate.key}
+                  <CodeValue>{candidate.key}</CodeValue>
                 </option>
               ))}
             </select>
@@ -194,9 +222,11 @@ export function BoardSetupView({
           <p className="help">{translate(locale, "setup-help-title-key")}</p>
           <h4>{translate(locale, "setup-preview")}</h4>
           <p>
-            {translate(locale, "setup-preview-files", {
-              count: formatCount(locale, previewTotal),
-            })}
+            <BidiText
+              locale={locale}
+              id="setup-preview-files"
+              args={{ count: formatCount(locale, previewTotal) }}
+            />
           </p>
           <button type="button" disabled={!glob.trim()} onClick={() => onConfirm?.()}>
             {translate(locale, "setup-confirm")}

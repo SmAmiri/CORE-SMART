@@ -1,11 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { DEFAULT_LOCALE, textDirection } from "./i18n";
+import { applyDocumentLocale, DEFAULT_LOCALE } from "./i18n";
 import "./styles.css";
 
-document.documentElement.lang = DEFAULT_LOCALE;
-document.documentElement.dir = textDirection(DEFAULT_LOCALE);
+// The first paint already carries the catalogue's language and direction.
+applyDocumentLocale(DEFAULT_LOCALE);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("root element missing");

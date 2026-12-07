@@ -172,7 +172,7 @@ pub fn propose_in(
     content: &str,
 ) -> Result<ProposalView> {
     let proposal = workflow::propose(root, data_dir, binding, content, Origin::Human)?;
-    Ok(view(&proposal))
+    Ok(view_for(root, data_dir, &proposal))
 }
 
 pub fn propose(root: &Path, binding: &str, content: &str) -> Result<ProposalView> {

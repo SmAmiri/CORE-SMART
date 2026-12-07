@@ -12,7 +12,7 @@ use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{
     self, BoardProfileMapping, OnboardReport, ProfileSetupView, StatusPreview, TableSelection,
 };
-use crate::review::{self, ReviewQueue};
+use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
 use crate::workspace::{self, HubView, RecentWorkspace};
@@ -269,6 +269,12 @@ pub fn reject_decision(root: String, id: String) -> std::result::Result<Proposal
 #[tauri::command]
 pub fn review_queue(root: String) -> std::result::Result<ReviewQueue, String> {
     review::list(&PathBuf::from(root)).map_err(|error| error.to_string())
+}
+
+/// Git state shown beside approval; this command only reads repository data.
+#[tauri::command]
+pub fn git_indicator(root: String, id: String) -> std::result::Result<GitIndicator, String> {
+    review::git_indicator(&PathBuf::from(root), &id).map_err(|error| error.to_string())
 }
 
 /// Built-in and user packs available to the wizard.

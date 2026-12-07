@@ -91,13 +91,13 @@ describe("zero-result message", () => {
     expect(en).toContain("files indexed");
     expect(displayCount(3, "en")).toBe("3");
     const fa = translate("fa", noResultsKey("ready"), { count: displayCount(3, "fa") });
-    expect(fa).toContain("ایندکس آماده است");
-    expect(fa).toContain("فایل ایندکس شده");
+    expect(fa).toContain("فهرست جستجو آماده است");
+    expect(fa).toContain("فایل در فهرست");
     expect(displayCount(3, "fa")).toBe("۳");
   });
 
   it("guides the user when the index is missing in both locales", () => {
     expect(translate("en", noResultsKey("missing"), { count: "0" })).toContain("Build it before searching again");
-    expect(translate("fa", noResultsKey("missing"), { count: "0" })).toContain("قبل از جستجو ایندکس را بسازید");
+    expect(translate("fa", noResultsKey("missing"), { count: "0" })).toContain("پیش از جستجو آن را بسازید");
   });
 });

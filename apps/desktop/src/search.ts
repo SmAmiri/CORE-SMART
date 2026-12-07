@@ -4,6 +4,12 @@ import type { Locale } from "./i18n";
 
 export type SearchPhase = "idle" | "loading" | "empty" | "no-results" | "results" | "error";
 
+/**
+ * The operator examples are Latin tokens. They are shown as one isolated LTR
+ * block inside the Persian hint so the Persian sentence keeps its punctuation.
+ */
+export const SEARCH_OPERATORS = "path: · section: · task:any|open|done · OR";
+
 export function searchView(root: string, query: string): Promise<SearchView> {
   return invoke<SearchView>("search_view", { path: root, query });
 }

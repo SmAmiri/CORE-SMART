@@ -325,6 +325,26 @@ fn commit_on_apply_commits_only_the_changed_file() {
 }
 
 #[test]
+fn commit_on_apply_includes_existing_edits_in_the_target_file() {
+    let fixture = fixture(true);
+    let mut text = fs::read_to_string(&fixture.target).unwrap();
+    text.push_str("| 2026-01-02 | Pre-existing edit |\n");
+    fs::write(&fixture.target, text).unwrap();
+    let proposal = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();
+
+    apply(&fixture.root, &fixture.data, &proposal.id).unwrap();
+
+    let shown = Command::new("git")
+        .args(["show", "HEAD:control/decisions.md"])
+        .current_dir(&fixture.root)
+        .output()
+        .unwrap();
+    let committed = String::from_utf8_lossy(&shown.stdout);
+    assert!(committed.contains("Pre-existing edit"));
+    assert!(committed.contains("Second"));
+}
+
+#[test]
 fn no_commit_is_created_when_the_setting_is_off() {
     let fixture = fixture(false);
     let proposal = propose(&fixture.root, &fixture.data, "decisions", ROW, Origin::Ai).unwrap();

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FirstUse } from "./FirstUse";
-import { approveMessage } from "./status";
+import { BidiText } from "./bidi";
 
 describe("first-use experience", () => {
   it("explains what to do when no folder is open and offers an obvious Open folder action", () => {
@@ -45,12 +45,22 @@ describe("first-use experience", () => {
   });
 
   it("confirms an approved change with the file name and new value in both locales", () => {
-    const en = approveMessage("en", "tasks.md", "done");
+    const en = renderToStaticMarkup(
+      <p role="status">
+        <BidiText locale="en" id="approve-confirmation" args={{ file: "tasks.md", value: "done" }} dirs={{ file: "ltr" }} />
+      </p>
+    );
     expect(en).toContain("Approved:");
+    expect(en).toContain('dir="ltr"');
     expect(en).toContain("tasks.md");
     expect(en).toContain("done");
-    const fa = approveMessage("fa", "tasks.md", "done");
+    const fa = renderToStaticMarkup(
+      <p role="status">
+        <BidiText locale="fa" id="approve-confirmation" args={{ file: "tasks.md", value: "done" }} dirs={{ file: "ltr" }} />
+      </p>
+    );
     expect(fa).toContain("تأیید شد:");
+    expect(fa).toContain('dir="ltr"');
     expect(fa).toContain("tasks.md");
     expect(fa).toContain("done");
   });
@@ -88,7 +98,7 @@ describe("empty board guidance", () => {
         onSetupBoard={vi.fn()}
       />
     );
-    expect(fa).toContain("هنوز بوردی تنظیم نشده است");
+    expect(fa).toContain("هنوز بورد کارها تنظیم نشده است");
     expect(fa).toContain("تنظیم بورد");
   });
 });

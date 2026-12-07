@@ -47,10 +47,17 @@ import {
   rejectDecision,
   statusPreview,
 } from "./decision";
-import { approveMessage, CUSTOM_STATUS, originKey, statusChoices } from "./status";
-import { diffLines } from "./diff";
-import { auditKindKey, reviewQueue, statusKey } from "./review";
-import { DEFAULT_LOCALE, textDirection, translate, type Locale } from "./i18n";
+import { CUSTOM_STATUS, formatCount, gitIndicatorMessage, gitIndicatorTone, originKey, statusChoices } from "./status";
+import { DiffView } from "./DiffView";
+import { auditKindKey, gitIndicator, reviewQueue, statusKey } from "./review";
+import {
+  applyDocumentLocale,
+  DEFAULT_LOCALE,
+  textDirection,
+  translate,
+  type Locale,
+} from "./i18n";
+import { AutoValue, BidiText, CodeValue, PathValue } from "./bidi";
 import { getAppInfo } from "./ipc";
 import { listRecentWorkspaces, openWorkspace, pickDirectory } from "./workspace";
 import { searchOpen, searchRebuild, searchView } from "./search";
@@ -112,7 +119,8 @@ export function App() {
   const [statusReason, setStatusReason] = useState("");
   const [cellDiff, setCellDiff] = useState<CellDiffView | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [approvalMessage, setApprovalMessage] = useState<string | null>(null);
+  const [approval, setApproval] = useState<{ file: string; value: string } | null>(null);
+  const [gitStates, setGitStates] = useState<Record<string, Awaited<ReturnType<typeof gitIndicator>>>>({});
   const [searchFile, setSearchFile] = useState<{ relative: string; text: string; line: number } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
 
@@ -132,6 +140,12 @@ export function App() {
       mounted = false;
     };
   }, []);
+
+  // The document root owns lang and dir, not only the app container: the
+  // browser, native controls and screen readers all read it from there.
+  useEffect(() => {
+    applyDocumentLocale(locale);
+  }, [locale]);
 
   useEffect(() => {
     function onShortcut(event: KeyboardEvent): void {
@@ -251,11 +265,37 @@ export function App() {
     setBindings((current) => current.map((row, position) => position === index ? { ...row, [field]: value } : row));
   }
 
+  async function loadGitIndicator(proposalId: string): Promise<void> {
+    if (!rootPath) return;
+    try {
+      const state = await gitIndicator(rootPath, proposalId);
+      setGitStates((current) => ({ ...current, [proposalId]: state }));
+    } catch {
+      setGitStates((current) => {
+        const next = { ...current };
+        delete next[proposalId];
+        return next;
+      });
+    }
+  }
+
+  function forgetGitIndicator(proposalId: string): void {
+    setGitStates((current) => {
+      const next = { ...current };
+      delete next[proposalId];
+      return next;
+    });
+  }
+
   async function handleReview(): Promise<void> {
     if (!rootPath) return;
     try {
-      setReview(await reviewQueue(rootPath));
+      const queue = await reviewQueue(rootPath);
+      setReview(queue);
       setDecisionError(null);
+      await Promise.all(
+        queue.items.filter((item) => item.status === "pending").map((item) => loadGitIndicator(item.id))
+      );
     } catch {
       setDecisionError("failed");
     }
@@ -265,7 +305,8 @@ export function App() {
     if (!rootPath) return;
     try {
       const approved = await approveDecision(rootPath, id);
-      setApprovalMessage(approveMessage(locale, approved.file, approved.value));
+      setApproval({ file: approved.file, value: approved.value });
+      forgetGitIndicator(id);
       setReview(await reviewQueue(rootPath));
       setView(await openWorkspace(rootPath));
       setDecisionError(null);
@@ -303,7 +344,7 @@ export function App() {
         board.kind === "frontmatter" ? selectedCard.relative : null
       );
       setStatusError(null);
-      setApprovalMessage(null);
+      setApproval(null);
       setReview(await reviewQueue(rootPath));
     } catch {
       setStatusError("failed");
@@ -324,8 +365,10 @@ export function App() {
   async function handlePropose(): Promise<void> {
     if (!rootPath || !target) return;
     try {
-      setProposal(await proposeDecision(rootPath, target.binding, draft));
+      const created = await proposeDecision(rootPath, target.binding, draft);
+      setProposal(created);
       setDecisionError(null);
+      void loadGitIndicator(created.id);
     } catch {
       setDecisionError("failed");
     }
@@ -336,7 +379,8 @@ export function App() {
     const binding = proposal.binding;
     try {
       const approved = await approveDecision(rootPath, proposal.id);
-      setApprovalMessage(approveMessage(locale, approved.file, approved.value));
+      setApproval({ file: approved.file, value: approved.value });
+      forgetGitIndicator(proposal.id);
       setProposal(null);
       setDecisionError(null);
       setView(await openWorkspace(rootPath));
@@ -350,13 +394,14 @@ export function App() {
 
   async function handleOpen(): Promise<void> {
     setFailed(false);
-    setApprovalMessage(null);
+    setApproval(null);
     const path = await pickDirectory();
     if (!path) return;
     try {
       const opened = await openWorkspace(path);
       setRootPath(path);
       setView(opened);
+      setGitStates({});
       setCockpit(null);
       setCockpitError(null);
       setBoard(null);
@@ -589,11 +634,26 @@ export function App() {
             onOpen={() => void handleOpen()}
             onLocale={setLocale}
           />
-          {info ? <p>{info.version}</p> : null}
+          {info ? (
+            <p>
+              <CodeValue>{info.version}</CodeValue>
+            </p>
+          ) : null}
         </div>
       ) : (
         <section className="shell-status">
-          <h2>{view.has_manifest ? view.name : translate(locale, "error-manifest-not-found")}</h2>
+          <h2>
+            {view.has_manifest ? (
+              <AutoValue>{view.name}</AutoValue>
+            ) : (
+              <BidiText
+                locale={locale}
+                id="error-manifest-not-found"
+                args={{ file: "coresmart.toml" }}
+                dirs={{ file: "ltr" }}
+              />
+            )}
+          </h2>
           <button type="button" onClick={() => { setView(null); setScreen("hub"); }}>
             {translate(locale, "hub-back")}
           </button>
@@ -633,16 +693,18 @@ export function App() {
           {view.has_manifest ? (
             <div>
               <p>
-                {translate(locale, "hub-binding-count", {
-                  present: bindingCounts(view).present,
-                  missing: bindingCounts(view).missing,
-                })}
+                <BidiText
+                  locale={locale}
+                  id="hub-binding-count"
+                  args={{ present: bindingCounts(view).present, missing: bindingCounts(view).missing }}
+                />
               </p>
               <h3>{translate(locale, "hub-bindings")}</h3>
               <ul>
                 {view.bindings.map((binding) => (
                   <li key={binding.id}>
-                    {binding.id} · {binding.kind} · {binding.relative} · {" "}
+                    <CodeValue>{binding.id}</CodeValue> · <CodeValue>{binding.kind}</CodeValue> ·{" "}
+                    <PathValue>{binding.relative}</PathValue> ·{" "}
                     {translate(locale, binding.present ? "status-ok" : "status-missing")}
                   </li>
                 ))}
@@ -653,7 +715,9 @@ export function App() {
               ) : (
                 <ul>
                   {view.diagnostics.map((diagnostic) => (
-                    <li key={diagnostic}>{diagnostic}</li>
+                    <li key={diagnostic}>
+                      <AutoValue>{diagnostic}</AutoValue>
+                    </li>
                   ))}
                 </ul>
               )}
@@ -665,29 +729,24 @@ export function App() {
                     <select value={bindingId} onChange={(event) => setBindingId(event.target.value)}>
                       {writableBindings.map((binding) => (
                         <option key={binding.id} value={binding.id}>
-                          {binding.id} ({binding.kind})
+                          <CodeValue>{binding.id}</CodeValue> (<CodeValue>{binding.kind}</CodeValue>)
                         </option>
                       ))}
                     </select>
                   </label>
                   <CodeEditor key={bindingId} value={draft} dir={textDirection(locale)} onChange={setDraft} />
                   <h4>{translate(locale, "decision-preview")}</h4>
-                  <div className="diff">
-                    {diffLines(target?.current ?? "", draft).map((line, index) => (
-                      <p key={index} className={"diff-" + line.kind}>
-                        {line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}
-                        {line.text}
-                      </p>
-                    ))}
-                  </div>
+                  <DiffView before={target?.current ?? ""} after={draft} />
                   <button type="button" onClick={() => void handlePropose()}>
                     {translate(locale, "action-propose")}
                   </button>
                   {proposal ? (
                     <div>
                       <p>
-                        {translate(locale, "decision-created")} {proposal.id} · {proposal.base_hash.slice(0, 8)}
+                        {translate(locale, "decision-created")} <CodeValue>{proposal.id}</CodeValue> ·{" "}
+                        <CodeValue>{proposal.base_hash.slice(0, 8)}</CodeValue>
                       </p>
+                      {gitStates[proposal.id] ? <p className={`git-indicator tone-${gitIndicatorTone(gitStates[proposal.id].state)}`} role="status"><bdi dir="auto">{gitIndicatorMessage(locale, gitStates[proposal.id])}</bdi></p> : null}
                       <button type="button" onClick={() => void handleApprove()}>
                         {translate(locale, "action-approve")}
                       </button>
@@ -701,8 +760,15 @@ export function App() {
             {review ? (
               <section className="review-queue">
                 <h3>{translate(locale, "review-title")}</h3>
-                {approvalMessage ? (
-                  <p role="status" className="approval-confirmation">{approvalMessage}</p>
+                {approval ? (
+                  <p role="status" className="approval-confirmation">
+                    <BidiText
+                      locale={locale}
+                      id="approve-confirmation"
+                      args={approval}
+                      dirs={{ file: "ltr" }}
+                    />
+                  </p>
                 ) : null}
                 <h4>{translate(locale, "review-proposals")}</h4>
                 {review.items.length === 0 ? (
@@ -711,17 +777,24 @@ export function App() {
                   <ul>
                     {review.items.map((item) => (
                       <li key={item.id}>
-                        {item.id} · {item.binding} · {translate(locale, statusKey(item.status))} ·{" "}
+                        <CodeValue>{item.id}</CodeValue> · <PathValue>{item.binding}</PathValue> ·{" "}
+                        {translate(locale, statusKey(item.status))} ·{" "}
                         {translate(locale, originKey(item.origin))}
-                        {item.preview ? <span> · {item.preview}</span> : null}
+                        {item.preview ? (
+                          <span>
+                            {" "}
+                            · <AutoValue>{item.preview}</AutoValue>
+                          </span>
+                        ) : null}
                         {item.reason ? (
                           <span>
                             {" "}
-                            · {translate(locale, "review-reason")}: {item.reason}
+                            · {translate(locale, "review-reason")}: <AutoValue>{item.reason}</AutoValue>
                           </span>
                         ) : null}
                         {item.status === "pending" ? (
                           <>
+                            {gitStates[item.id] ? <p className={`git-indicator tone-${gitIndicatorTone(gitStates[item.id].state)}`} role="status"><bdi dir="auto">{gitIndicatorMessage(locale, gitStates[item.id])}</bdi></p> : null}
                             <button type="button" onClick={() => void handleApproveFromReview(item.id)}>
                               {translate(locale, "action-approve")}
                             </button>
@@ -738,7 +811,10 @@ export function App() {
                 <ul>
                   {review.audit.map((entry) => (
                     <li key={entry.proposal_id + entry.kind + entry.timestamp}>
-                      {translate(locale, auditKindKey(entry.kind))} · {entry.proposal_id} · {entry.binding} · {entry.origin}
+                      {translate(locale, auditKindKey(entry.kind))} ·{" "}
+                      <CodeValue>{entry.proposal_id}</CodeValue> ·{" "}
+                      <PathValue>{entry.binding}</PathValue> ·{" "}
+                      {translate(locale, originKey(entry.origin))}
                     </li>
                   ))}
                 </ul>
@@ -773,7 +849,8 @@ export function App() {
                           checked={selectedPacks.includes(pack.id)}
                           onChange={(event) => setSelectedPacks((current) => event.target.checked ? [...current, pack.id] : current.filter((id) => id !== pack.id))}
                         />
-                        {pack.id} {pack.version} ({pack.source})
+                        <CodeValue>{pack.id}</CodeValue> <CodeValue>{pack.version}</CodeValue> (
+                        <CodeValue>{pack.source}</CodeValue>)
                       </label>
                     </li>
                   ))}
@@ -785,7 +862,7 @@ export function App() {
                   <ul>
                     {bindings.map((row, index) => (
                       <li key={row.id}>
-                        {row.id} ({row.kind})
+                        <CodeValue>{row.id}</CodeValue> (<CodeValue>{row.kind}</CodeValue>)
                         <input
                           aria-label={row.id}
                           value={row.path}
@@ -801,7 +878,7 @@ export function App() {
                 </button>
                 {manifestDraft ? (
                   <div>
-                    <pre>{manifestDraft.text}</pre>
+                    <pre dir="ltr">{manifestDraft.text}</pre>
                     <button type="button" onClick={() => void handleSaveManifest()}>
                       {translate(locale, "wizard-save")}
                     </button>
@@ -837,7 +914,7 @@ export function App() {
                     <p className="help">{translate(locale, "status-help-select")}</p>
                     {selectedCard ? (
                       <p>
-                        {translate(locale, "status-selected")} {selectedCard.title}
+                        {translate(locale, "status-selected")} <AutoValue>{selectedCard.title}</AutoValue>
                       </p>
                     ) : (
                       <p>{translate(locale, "status-select-hint")}</p>
@@ -851,7 +928,7 @@ export function App() {
                         <option value="">{translate(locale, "status-choose")}</option>
                         {statusChoices(board).map((choice) => (
                           <option key={choice} value={choice}>
-                            {choice}
+                            <AutoValue>{choice}</AutoValue>
                           </option>
                         ))}
                         <option value={CUSTOM_STATUS}>
@@ -879,16 +956,11 @@ export function App() {
                     </label>
                     <p className="help">{translate(locale, "status-help-reason")}</p>
                     <h4>{translate(locale, "status-preview")}</h4>
-                    <div className="diff" aria-live="polite">
-                      {cellDiff
-                        ? diffLines(cellDiff.before, cellDiff.after).map((line, index) => (
-                            <p key={index} className={"diff-" + line.kind}>
-                              {line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}
-                              {line.text}
-                            </p>
-                          ))
-                        : null}
-                    </div>
+                    {cellDiff ? (
+                      <DiffView before={cellDiff.before} after={cellDiff.after} live />
+                    ) : (
+                      <div className="diff" dir="ltr" aria-live="polite" />
+                    )}
                     <p className="help">{translate(locale, "status-help-preview")}</p>
                     <button
                       type="button"
@@ -929,8 +1001,20 @@ export function App() {
                   <p role="status">{translate(locale, "onboard-loading")}</p>
                 ) : (
                   <div>
-                    <p>{translate(locale, "onboard-scanned", { count: onboardReport.scanned_files })}</p>
-                    <p>{translate(locale, "onboard-candidates", { count: usableCandidates(onboardReport).length })}</p>
+                    <p>
+                      <BidiText
+                        locale={locale}
+                        id="onboard-scanned"
+                        args={{ count: onboardReport.scanned_files }}
+                      />
+                    </p>
+                    <p>
+                      <BidiText
+                        locale={locale}
+                        id="onboard-candidates"
+                        args={{ count: usableCandidates(onboardReport).length }}
+                      />
+                    </p>
                     {onboardReport.truncated ? (
                       <p role="status">{translate(locale, "onboard-truncated")}</p>
                     ) : null}
@@ -938,7 +1022,13 @@ export function App() {
                       {usableCandidates(onboardReport).map((item) => (
                         <li key={candidateKey(item)}>
                           <button type="button" onClick={() => selectTable(item)}>
-                            {item.relative} · {item.line} · {translate(locale, "onboard-rows", { count: item.rows })}
+                            <PathValue>{item.relative}</PathValue> ·{" "}
+                            <CodeValue>{formatCount(locale, item.line)}</CodeValue> ·{" "}
+                            <BidiText
+                              locale={locale}
+                              id="onboard-rows"
+                              args={{ count: item.rows }}
+                            />
                           </button>
                           <ul>
                             {item.reasons.map((reason) => (
@@ -965,7 +1055,9 @@ export function App() {
                           >
                             <option value="">{translate(locale, "onboard-none")}</option>
                             {currentCandidate()?.headers.map((header) => (
-                              <option key={header} value={header}>{header}</option>
+                              <option key={header} value={header}>
+                                <AutoValue>{header}</AutoValue>
+                              </option>
                             ))}
                           </select>
                         </label>
@@ -981,7 +1073,9 @@ export function App() {
                           >
                             <option value="">{translate(locale, "onboard-none")}</option>
                             {currentCandidate()?.headers.map((header) => (
-                              <option key={header} value={header}>{header}</option>
+                              <option key={header} value={header}>
+                                <AutoValue>{header}</AutoValue>
+                              </option>
                             ))}
                           </select>
                         </label>
@@ -990,10 +1084,11 @@ export function App() {
                         </button>
                         {distinct ? (
                           <p role="status">
-                            {translate(locale, "onboard-distinct", {
-                              distinct: distinct.distinct,
-                              rows: distinct.rows,
-                            })}
+                            <BidiText
+                              locale={locale}
+                              id="onboard-distinct"
+                              args={{ distinct: distinct.distinct, rows: distinct.rows }}
+                            />
                           </p>
                         ) : null}
                         <button type="button" disabled={!statusHeader} onClick={() => void handleRender()}>
@@ -1021,8 +1116,15 @@ export function App() {
                             ).values()
                           ).map((item) => (
                             <li key={diagnosticKey(item)}>
-                              {translate(locale, diagnosticLabelKey(item.code))} · {item.relative || translate(locale, "onboard-workspace")}
-                              {item.line > 0 ? ":" + item.line : ""}
+                              {translate(locale, diagnosticLabelKey(item.code))} ·{" "}
+                              {item.relative ? (
+                                <PathValue>
+                                  {item.relative}
+                                  {item.line > 0 ? ":" + formatCount(locale, item.line) : ""}
+                                </PathValue>
+                              ) : (
+                                <AutoValue>{translate(locale, "onboard-workspace")}</AutoValue>
+                              )}
                             </li>
                           ))}
                         </ul>
@@ -1041,15 +1143,24 @@ export function App() {
                 {thinkingError ? <p role="alert">{translate(locale, "thinking-error")}</p> : null}
                 {session?.steps.map((step, index) => (
                   <p key={step.id}>
-                    {index + 1}. {translate(locale, step.prompt_key)}
-                    {step.focus_slot ? " · " + step.focus_slot : ""}
+                    <CodeValue>{formatCount(locale, index + 1)}</CodeValue>.{" "}
+                    {translate(locale, step.prompt_key)}
+                    {step.focus_slot ? (
+                      <>
+                        {" "}
+                        · <CodeValue>{step.focus_slot}</CodeValue>
+                      </>
+                    ) : null}
                   </p>
                 ))}
                 <h4>{translate(locale, "thinking-memory")}</h4>
                 <ul>
                   {memory?.records.map((record) => (
                     <li key={record.id}>
-                      {record.title} · {record.relative}:{record.line}
+                      <AutoValue>{record.title}</AutoValue> ·{" "}
+                      <PathValue>
+                        {record.relative}:{formatCount(locale, record.line)}
+                      </PathValue>
                     </li>
                   ))}
                 </ul>
@@ -1063,10 +1174,14 @@ export function App() {
                 {answer ? (
                   <div>
                     <p>{translate(locale, answer.mode === "ai" ? "thinking-mode-ai" : "thinking-mode-offline")}</p>
-                    <p>{answer.text}</p>
+                    <p>
+                      <AutoValue>{answer.text}</AutoValue>
+                    </p>
                     <ul>
                       {answer.citations.map((item) => (
-                        <li key={item}>{item}</li>
+                        <li key={item}>
+                          <AutoValue>{item}</AutoValue>
+                        </li>
                       ))}
                     </ul>
                     <p>{translate(locale, "thinking-no-apply")}</p>
@@ -1078,7 +1193,9 @@ export function App() {
               <section className="board">
                 {searchFile ? (
                   <div>
-                    <h4>{searchFile.relative}</h4>
+                    <h4>
+                      <PathValue>{searchFile.relative}</PathValue>
+                    </h4>
                     <button type="button" onClick={() => setSearchFile(null)}>
                       {translate(locale, "search-back-results")}
                     </button>
@@ -1121,19 +1238,34 @@ export function App() {
                 {cockpit && cockpit.has_manifest ? (
                   <div>
                     <p>
-                      {translate(locale, "cockpit-counts", {
-                        fresh: cockpitCounts(cockpit).fresh,
-                        stale: cockpitCounts(cockpit).stale,
-                        unknown: cockpitCounts(cockpit).unknown,
-                      })}
+                      <BidiText
+                        locale={locale}
+                        id="cockpit-counts"
+                        args={cockpitCounts(cockpit)}
+                      />
                     </p>
                     <ul>
                       {cockpit.slots.map((slot) => (
                         <li key={slot.id}>
                           <b>{translate(locale, slotKey(slot.id))}</b>
                           {" · "}{translate(locale, freshnessKey(slot.freshness))}
-                          {" · "}{translate(locale, "cockpit-entries", { count: slot.entries })}
-                          {slot.date ? " · " + translate(locale, "cockpit-date", { date: slot.date }) : ""}
+                          {" · "}
+                          <BidiText
+                            locale={locale}
+                            id="cockpit-entries"
+                            args={{ count: slot.entries }}
+                          />
+                          {slot.date ? (
+                            <>
+                              {" · "}
+                              <BidiText
+                                locale={locale}
+                                id="cockpit-date"
+                                args={{ date: slot.date }}
+                                dirs={{ date: "ltr" }}
+                              />
+                            </>
+                          ) : null}
                           {slot.anomalies.length > 0 ? (
                             <ul>
                               {slot.anomalies.map((code) => (
@@ -1156,7 +1288,12 @@ export function App() {
                     )}
                   </div>
                 ) : (
-                  <p>{translate(locale, "error-manifest-not-found")}</p>
+                  <BidiText
+                    locale={locale}
+                    id="error-manifest-not-found"
+                    args={{ file: "coresmart.toml" }}
+                    dirs={{ file: "ltr" }}
+                  />
                 )}
               </section>
             ) : null}

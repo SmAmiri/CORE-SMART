@@ -454,6 +454,19 @@ fn edit_for(manifest: &Manifest, proposal: &Proposal) -> Result<Edit> {
     }
 }
 
+/// Read-only target of a proposal; mirrors the file apply would write.
+pub fn proposal_target(root: &Path, data_dir: &Path, id: &str) -> Result<String> {
+    let (_manifest, bindings, store, _audit) = prepare(root, data_dir)?;
+    let proposal = store
+        .get(id)?
+        .ok_or_else(|| Error::ProposalNotFound(id.to_string()))?;
+    if let Some(ProposedEdit::SetFrontMatter { file, .. }) = &proposal.edit {
+        return Ok(file.clone());
+    }
+    let target = find_binding(&bindings, &proposal.binding)?;
+    Ok(target.relative.clone())
+}
+
 /// Apply an approved proposal: write, record the outcome, optionally commit one file.
 pub fn apply(root: &Path, data_dir: &Path, id: &str) -> Result<Proposal> {
     let (manifest, bindings, store, audit) = prepare(root, data_dir)?;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BoardPanel } from "./BoardPanel";
-import { cellDiff, CUSTOM_STATUS, formatCount, originKey, statusChoices } from "./status";
+import { cellDiff, CUSTOM_STATUS, formatCount, gitIndicatorMessage, gitIndicatorTone, originKey, statusChoices } from "./status";
 import type { BoardView } from "./generated/BoardView";
 import { translate } from "./i18n";
 
@@ -30,6 +30,24 @@ const view: BoardView = {
   diagnostics: [],
   total: 3,
 };
+
+describe("git approval indicator", () => {
+  it("renders all four repository states in English and Persian using local digits", async () => {
+    const clean = { state: "clean", last_commit_seconds: 7200, commit_on_apply: true };
+    const other = { state: "dirty-other", last_commit_seconds: null, commit_on_apply: true };
+    const target = { state: "dirty-target", last_commit_seconds: null, commit_on_apply: true };
+    const outside = { state: "not-repository", last_commit_seconds: null, commit_on_apply: false };
+    expect(gitIndicatorMessage("en", clean)).toContain("2 hours ago");
+    expect(gitIndicatorMessage("fa", clean)).toContain("۲ ساعت پیش");
+    expect(gitIndicatorMessage("en", other)).toContain("Approve is not blocked");
+    expect(gitIndicatorMessage("fa", other)).toContain("تأیید شما مسدود نمی‌شود");
+    expect(gitIndicatorMessage("en", target)).toContain("included in the same commit");
+    expect(gitIndicatorMessage("fa", target)).toContain("در همان commit");
+    expect(gitIndicatorMessage("en", outside)).toContain("cannot be undone automatically");
+    expect(gitIndicatorMessage("fa", outside)).toContain("قابل بازگردانی نیست");
+    expect([gitIndicatorTone("clean"), gitIndicatorTone("dirty-other"), gitIndicatorTone("dirty-target"), gitIndicatorTone("not-repository")]).toEqual(["success", "warning", "strong-warning", "neutral"]);
+  });
+});
 
 describe("status change helpers", () => {
   it("offers distinct statuses from the table and a custom option sentinel", () => {
@@ -170,7 +188,7 @@ describe("status change helpers", () => {
         locale="fa"
       />
     );
-    expect(ambiguous).toContain("پروفایل بورد مبهم است");
+    expect(ambiguous).toContain("تنظیمات بورد مبهم است");
   });
 
   it("shows a shadowed profile as a diagnostic without hiding the board", () => {

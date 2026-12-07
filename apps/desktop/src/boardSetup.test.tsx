@@ -73,16 +73,18 @@ describe("board setup view", () => {
     const html = render();
     expect(html).toContain("tasks.md");
     expect(html).toContain("notes.md");
-    expect(html).toContain("Table 1");
-    expect(html).toContain("Table 2");
+    expect(html).toContain("Table");
+    expect(html).toContain(">1</bdi>");
+    expect(html).toContain(">2</bdi>");
     expect(html).toContain("Task | Status");
   });
 
   it("uses Persian digits and labels in the fa locale", () => {
     const html = render({ locale: "fa" });
-    expect(html).toContain("جدول کاندید");
+    expect(html).toContain("جدول پیشنهادی");
     expect(html).toContain("۲");
-    expect(html).toContain("جدول ۱");
+    expect(html).toContain("جدول");
+    expect(html).toContain(">۱<");
     expect(html).toContain('dir="rtl"');
     expect(html).not.toContain("2 candidate tables");
   });
@@ -112,7 +114,8 @@ describe("board setup view", () => {
     expect(table).toContain("This is how many cards the board will show.");
     const frontmatter = render({ selectedFrontmatter: report.frontmatter[0] });
     expect(frontmatter).toContain("Pick the front-matter key that holds the status.");
-    expect(frontmatter).toContain("Use a file pattern such as notes/*.md");
+    expect(frontmatter).toContain("Use a file pattern such as");
+    expect(frontmatter).toContain(">notes/*.md</bdi>");
     expect(frontmatter).toContain("Optional: pick a key used as the card title.");
     const persian = render({
       selected,
@@ -120,7 +123,7 @@ describe("board setup view", () => {
       statusHeader: "Status",
       locale: "fa",
     });
-    expect(persian).toContain("جدولی را انتخاب کنید که وظایف شما در آن است.");
+    expect(persian).toContain("جدولی را انتخاب کنید که کارهای شما در آن است.");
   });
 
   it("shows the mapping selects and disabled confirm for a selection", () => {
@@ -163,11 +166,15 @@ describe("board setup view", () => {
 
   it("shows advisory hints as labels in both locales", () => {
     const english = render();
-    expect(english).toContain("status: Status");
-    expect(english).toContain("title: Task");
+    expect(english).toContain("status: ");
+    expect(english).toContain(">Status</bdi>");
+    expect(english).toContain("title: ");
+    expect(english).toContain(">Task</bdi>");
     const persian = render({ locale: "fa" });
-    expect(persian).toContain("وضعیت: Status");
-    expect(persian).toContain("عنوان: کار");
+    expect(persian).toContain("وضعیت: ");
+    expect(persian).toContain(">Status</bdi>");
+    expect(persian).toContain("عنوان: ");
+    expect(persian).toContain(">کار</bdi>");
   });
 
   it("renders the empty discovery message", () => {

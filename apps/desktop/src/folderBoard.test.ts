@@ -29,7 +29,7 @@ describe("folder-backed board", () => {
 
   it("uses the pack name key when one is declared", () => {
     expect(columnLabel("en", view.columns[0])).toBe("Todo");
-    expect(columnLabel("fa", view.columns[0])).toBe("انجامنشده");
+    expect(columnLabel("fa", view.columns[0])).toBe("انجام‌نشده");
   });
 
   it("falls back to the raw status for an unnamed column", () => {

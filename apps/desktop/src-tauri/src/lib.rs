@@ -37,6 +37,7 @@ pub fn run() {
             commands::approve_decision,
             commands::reject_decision,
             commands::review_queue,
+            commands::git_indicator,
             commands::list_wizard_packs,
             commands::build_wizard_manifest,
             commands::save_wizard_manifest,

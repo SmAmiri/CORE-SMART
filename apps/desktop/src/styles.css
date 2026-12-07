@@ -1,5 +1,53 @@
 :root {
-  font-family: system-ui, sans-serif;
+  /* UI text: Latin-first systems keep their own face. */
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  /*
+   * Persian text: an installed, open, Persian-capable face first, then safe
+   * fallbacks. No font is downloaded at runtime.
+   */
+  --font-fa: "Vazirmatn", "Vazir", "Noto Sans Arabic", "Noto Naskh Arabic",
+    "Noto Sans", "Liberation Sans", sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Source Code Pro",
+    "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-ui);
+  line-height: 1.6;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  text-align: start;
+}
+
+:lang(fa) {
+  font-family: var(--font-fa);
+}
+
+/* Code, paths, hashes and diffs keep a monospace stack in both languages. */
+code,
+kbd,
+samp,
+pre,
+.bidi-code,
+.diff,
+.cm-editor,
+.cm-content {
+  font-family: var(--font-mono);
+}
+
+/*
+ * Every mixed-direction value is isolated from the sentence that contains it,
+ * so punctuation stays where the translation put it.
+ */
+bdi,
+.bidi-value,
+.diff,
+pre[dir="ltr"] {
+  unicode-bidi: isolate;
 }
 
 body {
@@ -11,9 +59,58 @@ body {
   outline-offset: 2px;
 }
 
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  max-inline-size: 100%;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  max-inline-size: 100%;
+}
+
+.decision-form label,
+.status-form label,
+.board-setup label,
+.wizard label {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.decision-form select,
+.status-form select,
+.board-setup select,
+.wizard select {
+  justify-self: start;
+  min-inline-size: 12rem;
+}
+
+ul {
+  padding-inline-start: 1.25rem;
+}
+
 .shell {
   padding-inline: 1.5rem;
   padding-block: 1rem;
+  max-inline-size: 72rem;
+  margin-inline: auto;
 }
 
 .shell-header {
@@ -29,13 +126,23 @@ body {
   border-inline-start: 2px solid currentColor;
   padding-inline-start: 0.75rem;
 }
+
 .review-queue,
 .wizard,
 .cockpit,
-.board {
+.board,
+.board-setup {
   margin-block-start: 1.5rem;
   padding-inline-start: 0.75rem;
 }
+
+/* A long review or audit list must not drag the page sideways in RTL. */
+.review-queue li,
+.cockpit li,
+.wizard li {
+  overflow-wrap: anywhere;
+}
+
 .decision-form {
   margin-block-start: 1.5rem;
 }
@@ -43,30 +150,64 @@ body {
 .decision-editor {
   border: 1px solid currentColor;
   min-height: 6rem;
+  margin-block-start: 0.35rem;
 }
 
-.diff-added {
-  margin-inline-start: 1rem;
+.diff {
+  direction: ltr;
+  text-align: start;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  font-size: 0.9em;
+  border-inline-start: 2px solid currentColor;
+  padding-inline: 0.6rem;
+  margin-block: 0.4rem;
+  overflow-x: auto;
 }
 
-.diff-removed {
-  margin-inline-start: 1rem;
+.diff p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.diff-marker {
+  display: inline-block;
+  inline-size: 1.2ch;
+  margin-inline-end: 0.35rem;
+  opacity: 0.7;
+}
+
+.diff-added .diff-marker,
+.diff-removed .diff-marker {
+  font-weight: 700;
+  opacity: 1;
 }
 
 .board-columns {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 1rem;
   margin-block-start: 1rem;
 }
 
 .board-column {
+  flex: 1 1 15rem;
   border-inline-start: 2px solid currentColor;
   padding-inline-start: 0.75rem;
-  min-width: 12rem;
+  min-inline-size: 12rem;
+  text-align: start;
+}
+
+.board-column ul {
+  padding-inline-start: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
 }
 
 .board-column article {
+  border-inline-start: 3px solid transparent;
   padding-inline: 0.5rem;
   padding-block: 0.35rem;
 }
@@ -76,7 +217,7 @@ body {
 }
 
 .board-column article.selected {
-  border-inline-start: 3px solid currentColor;
+  border-inline-start-color: currentColor;
   font-weight: 600;
 }
 
@@ -85,13 +226,15 @@ body {
 }
 
 .status-form label {
-  display: block;
+  display: grid;
+  justify-items: start;
   margin-block-start: 0.5rem;
 }
 
 .status-form textarea {
   min-block-size: 4rem;
   inline-size: 100%;
+  max-inline-size: 44rem;
 }
 
 .search-controls {
@@ -109,6 +252,10 @@ body {
 .search-status {
   font-size: 0.9em;
   opacity: 0.85;
+}
+
+.search-hint {
+  font-size: 0.9em;
 }
 
 .search-results {
@@ -137,7 +284,6 @@ body {
 
 .search-hit-path {
   direction: ltr;
-  text-align: start;
   unicode-bidi: isolate;
   font-size: 0.85em;
   opacity: 0.8;
@@ -177,4 +323,35 @@ body {
   border-inline-start: 3px solid currentColor;
   padding-inline-start: 0.6rem;
   font-weight: 600;
+}
+
+/* Git safety note beside approval. Plain words; the state changes tone and weight. */
+.git-indicator {
+  font-size: 0.9em;
+  border-inline-start: 4px solid currentColor;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.25rem;
+  margin-block: 0.35rem;
+}
+
+.git-indicator.tone-neutral {
+  color: #4b5563;
+  background: #f1f3f5;
+}
+
+.git-indicator.tone-warning {
+  color: #805500;
+  background: #fff5d6;
+  font-weight: 600;
+}
+
+.git-indicator.tone-strong-warning {
+  color: #8a2c13;
+  background: #ffebe5;
+  font-weight: 700;
+}
+
+.git-indicator.tone-success {
+  color: #176b36;
+  background: #e9f7ed;
 }

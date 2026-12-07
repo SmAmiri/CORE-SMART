@@ -1,6 +1,7 @@
 import { shortHash } from "./hub";
 import { translate, textDirection, type Locale } from "./i18n";
 import type { RecentWorkspace } from "./generated/RecentWorkspace";
+import { AutoValue, CodeValue } from "./bidi";
 
 /** The first screen: choose a folder, switch language, see what happens next. */
 export function FirstUse({
@@ -37,7 +38,8 @@ export function FirstUse({
         <ul>
           {recent.map((item) => (
             <li key={item.hash}>
-              {item.name} · {shortHash(item.hash)}
+              <AutoValue>{item.name}</AutoValue> ·{" "}
+              <CodeValue>{shortHash(item.hash)}</CodeValue>
             </li>
           ))}
         </ul>

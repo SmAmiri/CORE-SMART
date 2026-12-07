@@ -2,7 +2,10 @@ import type { RefObject } from "react";
 import type { SearchHitView } from "./generated/SearchHitView";
 import type { SearchView } from "./generated/SearchView";
 import { textDirection, translate, type Locale } from "./i18n";
+import { AutoValue, BidiText, PathValue } from "./bidi";
+import { formatCount } from "./status";
 import {
+  SEARCH_OPERATORS,
   escapeSnippet,
   displayCount,
   kindKey,
@@ -104,11 +107,15 @@ export function SearchPanel({
         <p className="search-status">
           {translate(locale, stateKey(view.state))}
           {" · "}
-          {translate(locale, "search-counts", {
-            indexed: view.indexed,
-            skipped: view.skipped,
-            errors: view.errors,
-          })}
+          <BidiText
+            locale={locale}
+            id="search-counts"
+            args={{
+              indexed: formatCount(locale, view.indexed),
+              skipped: formatCount(locale, view.skipped),
+              errors: formatCount(locale, view.errors),
+            }}
+          />
           {view.fuzzy_count > 0 ? (
             <>
               {" · "}
@@ -120,12 +127,23 @@ export function SearchPanel({
       {message ? <p role="status">{message}</p> : null}
       {phase === "loading" ? <p>{translate(locale, "search-loading")}</p> : null}
       {phase === "error" ? <p role="alert">{translate(locale, "search-error")}</p> : null}
-      {phase === "empty" ? <p>{translate(locale, "search-hint")}</p> : null}
+      {phase === "empty" ? (
+        <p className="search-hint">
+          <BidiText
+            locale={locale}
+            id="search-hint"
+            args={{ operators: SEARCH_OPERATORS }}
+            dirs={{ operators: "ltr" }}
+          />
+        </p>
+      ) : null}
       {phase === "no-results" && view ? (
         <p>
-          {translate(locale, noResultsKey(view.state), {
-            count: displayCount(view.indexed, locale),
-          })}
+          <BidiText
+            locale={locale}
+            id={noResultsKey(view.state)}
+            args={{ count: displayCount(view.indexed, locale) }}
+          />
         </p>
       ) : null}
       {phase === "results" && view ? (
@@ -139,19 +157,23 @@ export function SearchPanel({
                 onFocus={() => onActive(index)}
                 onClick={() => onOpen(hit)}
               >
-                <span className="search-hit-title">{hit.title || hit.file_name}</span>
-                <span className="search-hit-path" dir={direction}>
-                  {relativeLabel(hit.location.relative_path, root)}
+                <span className="search-hit-title">
+                  <AutoValue>{hit.title || hit.file_name}</AutoValue>
+                </span>
+                <span className="search-hit-path">
+                  <PathValue>{relativeLabel(hit.location.relative_path, root)}</PathValue>
                 </span>
                 <span className="search-hit-meta">
-                  {hit.location.section}
+                  <AutoValue>{hit.location.section}</AutoValue>
                   {" · "}
-                  {hit.location.line}
+                  {formatCount(locale, hit.location.line)}
                   {" · "}
                   {translate(locale, kindKey(hit.kind))}
                   {hit.fuzzy ? " · " + translate(locale, "search-fuzzy-label") : ""}
                 </span>
-                <span className="search-hit-snippet">{escapeSnippet(hit.snippet)}</span>
+                <span className="search-hit-snippet">
+                  <bdi dir="auto">{escapeSnippet(hit.snippet)}</bdi>
+                </span>
               </button>
             </li>
           ))}
