@@ -55,3 +55,6 @@ ADR-0027 was accepted on 2026-12-06: clauses 1 to 11 as written and clause 12
 with the amendment that its four cards are sub-cards of one combined card,
 each with its own commit and CI run. It adds one front-matter write type and
 supersedes no accepted decision.
+
+ADR-0028 (project dashboard over the plan → section → task chain) was
+proposed on 2026-12-09 and awaits the maintainer.

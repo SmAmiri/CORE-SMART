@@ -2,6 +2,26 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## Unreleased — project dashboard (ADR-0028, Proposed)
+
+### Added
+
+- Project dashboard: plan in force, other valid plans, sections of the plan
+  with the current one marked, tasks and current task of the current section,
+  current point, related files and a freshness summary. Opening a folder with a
+  manifest or saved profile lands on it; the hub stays one click away.
+- Optional binding ids `plans`, `sections`, `current-section` and
+  `current-task` (kernel `dashboard` module, desktop `dashboard_view`).
+- Shared kernel field reader (`field::read`) that accepts list markers and
+  `**Label:** value` emphasis.
+
+### Fixed
+
+- The cockpit, thinking companion and decision preview now read a saved
+  profile when the folder has no `coresmart.toml`, like the hub and board.
+- The decision preview reads emphasised field labels.
+- `sections` and `plans` no longer make the task board ambiguous.
+
 ## Persian UX and localisation - 2026-12-07
 
 ### Changed
