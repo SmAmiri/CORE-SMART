@@ -40,6 +40,9 @@ import { bindingCounts } from "./hub";
 import { anomalyKey, cockpitCounts, freshnessKey, getCockpit, slotKey } from "./cockpit";
 import { bindingsForPacks, buildWizardManifest, exportWizardManifest, listWizardPacks, saveWizardManifest } from "./wizard";
 import { CodeEditor } from "./CodeEditor";
+import { DashboardPanel } from "./DashboardPanel";
+import { getDashboard } from "./dashboard";
+import type { DashboardView } from "./generated/DashboardView";
 import {
   approveDecision,
   decisionTarget,
@@ -115,7 +118,7 @@ function Dashboard({
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"hub" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("hub");
+  const [screen, setScreen] = useState<"hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("hub");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -148,9 +151,18 @@ function Dashboard({
   const [statusError, setStatusError] = useState<string | null>(null);
   const [approval, setApproval] = useState<{ file: string; value: string } | null>(null);
   const [gitStates, setGitStates] = useState<Record<string, Awaited<ReturnType<typeof gitIndicator>>>>({});
+  const [dashboard, setDashboard] = useState<DashboardView | null>(null);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
+  const [dashboardFile, setDashboardFile] = useState<{ relative: string; text: string } | null>(null);
   const [searchFile, setSearchFile] = useState<{ relative: string; text: string; line: number } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
 
+
+  // A set-up project opens on its dashboard (ADR-0029).
+  useEffect(() => {
+    if (rootPath && initialView.has_manifest) void loadDashboard(rootPath);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     function onShortcut(event: KeyboardEvent): void {
@@ -397,6 +409,37 @@ function Dashboard({
     }
   }
 
+  async function loadDashboard(root: string): Promise<void> {
+    setDashboardFile(null);
+    setScreen("dashboard");
+    try {
+      const [loaded, health] = await Promise.all([getDashboard(root), getCockpit(root).catch(() => null)]);
+      setDashboard(loaded);
+      setCockpit(health);
+      setDashboardError(null);
+    } catch {
+      setDashboardError("failed");
+    }
+  }
+
+  async function handleDashboardFile(relative: string): Promise<void> {
+    if (!rootPath) return;
+    try {
+      setDashboardFile({ relative, text: await searchOpen(rootPath, relative) });
+    } catch {
+      setDashboardError("file");
+    }
+  }
+
+  function handleDashboardTool(tool: "board" | "review" | "thinking" | "search" | "edit" | "cockpit"): void {
+    if (tool === "board") void handleBoard();
+    else if (tool === "review") { setScreen("hub"); void handleReview(); }
+    else if (tool === "thinking") void handleThinking();
+    else if (tool === "search") void handleSearchScreen();
+    else if (tool === "cockpit") void handleCockpit();
+    else setScreen("hub");
+  }
+
   async function handleCockpit(): Promise<void> {
     if (!rootPath) return;
     try {
@@ -614,6 +657,11 @@ function Dashboard({
               {translate(locale, "action-review")}
             </button>
           ) : null}
+          {view.has_manifest && rootPath ? (
+            <button type="button" onClick={() => void loadDashboard(rootPath)}>
+              {translate(locale, "action-dashboard")}
+            </button>
+          ) : null}
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleCockpit()}>
               {translate(locale, "action-cockpit")}
@@ -642,7 +690,7 @@ function Dashboard({
           <button type="button" onClick={() => void handleOnboard()}>
             {translate(locale, "action-onboard")}
           </button>
-          {view.has_manifest ? (
+          {view.has_manifest && screen !== "dashboard" ? (
             <div>
               <p>
                 <BidiText
@@ -1179,6 +1227,34 @@ function Dashboard({
                   />
                 )}
               </section>
+            ) : null}
+            {screen === "dashboard" ? (
+              <div className="dashboard-screen">
+                {dashboardError ? (
+                  <p role="alert">{translate(locale, "error-dashboard-" + dashboardError)}</p>
+                ) : null}
+                {dashboardFile ? (
+                  <div>
+                    <h4>
+                      <PathValue>{dashboardFile.relative}</PathValue>
+                    </h4>
+                    <button type="button" onClick={() => setDashboardFile(null)}>
+                      {translate(locale, "hub-back")}
+                    </button>
+                    <CodeEditor value={dashboardFile.text} dir={textDirection(locale)} readOnly onChange={() => undefined} />
+                  </div>
+                ) : dashboard ? (
+                  <DashboardPanel
+                    locale={locale}
+                    projectName={view.name}
+                    view={dashboard}
+                    cockpit={cockpit}
+                    onOpenFile={(relative) => void handleDashboardFile(relative)}
+                    onTool={handleDashboardTool}
+                    onRefresh={() => { if (rootPath) void loadDashboard(rootPath); }}
+                  />
+                ) : null}
+              </div>
             ) : null}
             {screen === "cockpit" ? (
               <section className="cockpit">
