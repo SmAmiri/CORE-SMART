@@ -90,6 +90,12 @@ fn now_ms() -> u64 {
         .unwrap_or_default()
 }
 
+/// The manifest in force: an in-project `coresmart.toml`, else the saved
+/// profile in application data (ADR-0026). Reads only.
+pub fn manifest_in_force(root: &Path, data_dir: &Path) -> Result<Option<coresmart_core::Manifest>> {
+    Ok(coresmart_core::profile::try_resolve(root, data_dir)?.map(|resolution| resolution.manifest))
+}
+
 /// Build the hub view from a workspace without touching the project.
 pub fn open(root: &Path) -> Result<HubView> {
     open_in(root, &data_dir())

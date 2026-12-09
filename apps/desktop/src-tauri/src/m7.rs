@@ -4,8 +4,7 @@ use std::path::Path;
 
 use coresmart_core::ai::{KeychainStore, Message, OpenAiCompatibleProvider, Provider};
 use coresmart_core::{
-    build_cockpit, build_decision_memory, build_session, load_settings, CompletionRequest,
-    Manifest, Result,
+    build_cockpit, build_decision_memory, build_session, load_settings, CompletionRequest, Result,
 };
 use serde::Serialize;
 use ts_rs::TS;
@@ -54,7 +53,7 @@ pub struct CompanionAnswer {
 }
 
 pub fn session(root: &Path) -> Result<SessionView> {
-    let Some(manifest) = Manifest::try_load(root)? else {
+    let Some(manifest) = workspace::manifest_in_force(root, &workspace::data_dir())? else {
         return Ok(SessionView {
             has_manifest: false,
             steps: Vec::new(),
@@ -75,7 +74,7 @@ pub fn session(root: &Path) -> Result<SessionView> {
 }
 
 pub fn memory(root: &Path) -> Result<DecisionMemoryView> {
-    let Some(manifest) = Manifest::try_load(root)? else {
+    let Some(manifest) = workspace::manifest_in_force(root, &workspace::data_dir())? else {
         return Ok(DecisionMemoryView {
             state: "missing-binding".to_string(),
             records: Vec::new(),
@@ -100,7 +99,7 @@ pub fn memory(root: &Path) -> Result<DecisionMemoryView> {
 
 /// Read, explain and propose only. Never applies a change (ADR-0008, ADR-0019).
 pub fn companion(root: &Path, question: &str) -> Result<CompanionAnswer> {
-    let Some(manifest) = Manifest::try_load(root)? else {
+    let Some(manifest) = workspace::manifest_in_force(root, &workspace::data_dir())? else {
         return Ok(CompanionAnswer {
             mode: "offline".to_string(),
             text: "No workspace manifest is available.".to_string(),
