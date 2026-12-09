@@ -294,7 +294,7 @@ error-project-registry-corrupt = The project list in CORE-SMART's data can't be 
 error-project-registry-write = The project list couldn't be saved.
 error-project-open-failed = The project couldn't be opened.
 
-# Project dashboard (ADR-0028)
+# Project dashboard (ADR-0029)
 action-dashboard = Dashboard
 dashboard-title = Project dashboard
 dashboard-refresh = Reload from files

@@ -75,7 +75,7 @@ pub fn cockpit_view(path: String) -> std::result::Result<CockpitView, String> {
     cockpit::view(&PathBuf::from(path)).map_err(|error| error.to_string())
 }
 
-/// Plan → section → task → point dashboard; reads only (ADR-0028).
+/// Plan → section → task → point dashboard; reads only (ADR-0029).
 #[tauri::command]
 pub fn dashboard_view(
     path: String,

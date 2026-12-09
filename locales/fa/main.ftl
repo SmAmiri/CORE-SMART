@@ -295,7 +295,7 @@ error-project-registry-corrupt = فهرست پروژه‌ها در داده‌ه
 error-project-registry-write = فهرست پروژه‌ها ذخیره نشد.
 error-project-open-failed = باز کردن پروژه ممکن نشد.
 
-# Project dashboard (ADR-0028)
+# Project dashboard (ADR-0029)
 action-dashboard = داشبورد
 dashboard-title = داشبورد پروژه
 dashboard-refresh = بارگذاری دوباره از فایل‌ها

@@ -94,6 +94,14 @@ method packs (M3) will provide the onboarding recipe for such projects.
 | `frontmatter` | Keys of a file's YAML front matter | `keys = [...]` |
 | `canvas` | A JSON Canvas file | Nodes/edges exposed to views |
 
+## Dashboard binding ids (ADR-0029, Proposed)
+
+All optional. `plans`, `sections` and `tasks` are `table` bindings mapping
+`title` (required), `status` and `id` through `columns`; `current-plan`,
+`current-section` and `current-task` are `field` bindings; `current-point` is a
+`file`. The `tasks` table lists the tasks of the current section. Field labels
+match after list markers and Markdown emphasis are stripped (`**Label:** value`).
+
 ## Front matter and folder listings (v1 reader)
 
 The v1 reader accepts a front matter block at the start of a Markdown file,

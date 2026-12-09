@@ -356,7 +356,7 @@ ul {
   background: #e9f7ed;
 }
 
-/* Project dashboard (ADR-0028): plan → section → task → point. */
+/* Project dashboard (ADR-0029): plan → section → task → point. */
 .dashboard-screen,
 .dashboard {
   margin-block-start: 1.5rem;

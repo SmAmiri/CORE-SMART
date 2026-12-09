@@ -30,7 +30,7 @@ export type SectionTasks =
 
 /**
  * Tasks for a selected section. The `tasks` binding lists the tasks of the
- * current section only (ADR-0028); other sections never get invented tasks.
+ * current section only (ADR-0029); other sections never get invented tasks.
  */
 export function tasksForSection(view: DashboardView, sectionKey: string | null): SectionTasks {
   if (view.tasks.state === "missing-binding") return { kind: "unbound" };

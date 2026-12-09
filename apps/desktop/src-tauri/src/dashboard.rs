@@ -1,4 +1,4 @@
-//! Read-only project dashboard command (ADR-0028).
+//! Read-only project dashboard command (ADR-0029).
 //!
 //! Maps the kernel plan → section → task → point projection to a UI model.
 //! It never writes into the project (ADR-0006) and never formats locale text

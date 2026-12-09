@@ -3,7 +3,7 @@
 //! The dashboard walks the control chain a project already keeps in its own
 //! files. Every level comes from a manifest binding with a stable English id;
 //! the kernel knows no project, language or file name. Building the view only
-//! reads files (ADR-0005, ADR-0006). The rules are recorded in ADR-0028.
+//! reads files (ADR-0005, ADR-0006). The rules are recorded in ADR-0029.
 //!
 //! Binding ids (all optional; a missing one is reported, never invented):
 //!

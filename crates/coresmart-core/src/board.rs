@@ -272,7 +272,7 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
             Vec::new(),
         ));
     }
-    // Dashboard level lists (ADR-0028) map a status column too, but they are
+    // Dashboard level lists (ADR-0029) map a status column too, but they are
     // not task boards: `sections` and `plans` never compete for the board.
     let level_lists = ["sections", "plans"];
     let candidates: Vec<&ResolvedBinding> = if with_status.len() > 1 {

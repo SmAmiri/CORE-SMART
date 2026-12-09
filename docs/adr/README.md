@@ -61,3 +61,5 @@ ADR-0028 is Proposed (2026-12-09): a project registry in application data,
 opt-in saved paths with per-project forget, and new projects as empty folders
 with a profile in application data. If accepted it supersedes ADR-0016
 decision 3 only for paths the user explicitly chose to save.
+ADR-0029 (project dashboard over the plan → section → task chain) was
+proposed on 2026-12-09 and awaits the maintainer.
