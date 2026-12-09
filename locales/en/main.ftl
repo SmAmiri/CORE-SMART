@@ -227,10 +227,21 @@ search-no-results-stale = No results for this query. The index may be stale. Reb
 search-no-results-failed = No results for this query. The index failed. Rebuild the index and try again.
 
 # First-use guide (plain words, no internal terms)
-firstuse-title = Choose a folder to begin
+firstuse-title = Projects
 firstuse-help = Choose the folder that contains your Markdown files
 firstuse-zero = Nothing in the folder is changed just by opening it.
-firstuse-next = Next: open Task board, then Set up a board.
+firstuse-next = A folder without CORE-SMART settings opens with setup; once it is set up, it appears in the project list.
+projects-open-help = Open or add an existing project: choose its folder.
+projects-list = Your projects
+projects-empty = No projects in the list yet.
+projects-reopen-help = Folder paths are not stored. Choosing a project asks for its folder again and checks that it is the same project.
+projects-open-item = Open { $name }
+projects-last-opened = last opened { $date }
+projects-current = open now
+projects-mismatch = The chosen folder is not the project { $name }. Nothing was opened.
+project-current = Current project: { $name }
+project-folder = Folder without CORE-SMART settings: { $folder }
+action-switch-project = Change project
 action-open-folder = Open folder
 language-label = Language
 language-fa = فارسی

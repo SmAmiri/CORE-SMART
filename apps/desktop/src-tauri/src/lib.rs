@@ -17,6 +17,7 @@ pub fn run() {
             commands::app_info,
             commands::open_workspace,
             commands::list_recent_workspaces,
+            commands::workspace_hash,
             commands::cockpit_view,
             commands::dashboard_view,
             commands::board_view,

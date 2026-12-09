@@ -329,6 +329,19 @@ file = "control/absent.md"
     }
 
     #[test]
+    fn a_listed_project_is_recognised_when_its_folder_is_picked_again() {
+        let root = fixture();
+        let other = tempfile::tempdir().expect("temp dir").keep();
+        let data = tempfile::tempdir().expect("temp dir").keep();
+        record_recent(&data, &root, "Synthetic Project").expect("record");
+        let listed = read_recent(&data).remove(0).hash;
+        // The same folder through a non-canonical spelling still matches.
+        let respelled = root.join(".");
+        assert_eq!(path_hash(&respelled).expect("hash"), listed);
+        assert_ne!(path_hash(&other).expect("hash"), listed);
+    }
+
+    #[test]
     fn path_hash_and_kernel_workspace_id_resolve_the_same_profile() {
         let root = fixture();
         let data = tempfile::tempdir().expect("temp dir").keep();

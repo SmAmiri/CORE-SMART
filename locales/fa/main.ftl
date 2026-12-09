@@ -228,10 +228,21 @@ search-no-results-stale = نتیجه‌ای پیدا نشد. فهرست جستج
 search-no-results-failed = نتیجه‌ای پیدا نشد. ساخت فهرست جستجو ناموفق بود. دوباره بسازید.
 
 # راهنمای شروع کار (واژه‌های ساده، بدون اصطلاحات داخلی)
-firstuse-title = برای شروع، یک پوشه انتخاب کنید
+firstuse-title = پروژه‌ها
 firstuse-help = پوشه‌ای را انتخاب کنید که فایل‌های مارکداون شما در آن است.
 firstuse-zero = با باز کردن پوشه، هیچ تغییری در آن ایجاد نمی‌شود.
-firstuse-next = قدم بعدی: «بورد کارها» را باز کنید و بعد «تنظیم بورد کارها» را بزنید.
+firstuse-next = پوشه‌ای که تنظیمات CORE-SMART ندارد با مرحلهٔ تنظیم باز می‌شود؛ پس از تنظیم، در فهرست پروژه‌ها می‌آید.
+projects-open-help = باز کردن یا افزودن پروژهٔ موجود: پوشهٔ آن را انتخاب کنید.
+projects-list = پروژه‌های شما
+projects-empty = هنوز پروژه‌ای در فهرست نیست.
+projects-reopen-help = مسیر پوشه‌ها ذخیره نمی‌شود. با انتخاب یک پروژه، پوشهٔ آن دوباره پرسیده می‌شود و برنامه بررسی می‌کند که همان پروژه باشد.
+projects-open-item = باز کردن { $name }
+projects-last-opened = آخرین بازکردن { $date }
+projects-current = باز است
+projects-mismatch = پوشهٔ انتخاب‌شده پروژهٔ { $name } نیست. چیزی باز نشد.
+project-current = پروژهٔ فعلی: { $name }
+project-folder = پوشهٔ بدون تنظیمات CORE-SMART: { $folder }
+action-switch-project = تغییر پروژه
 action-open-folder = باز کردن پوشه
 language-label = زبان
 language-fa = فارسی

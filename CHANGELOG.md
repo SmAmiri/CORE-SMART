@@ -6,6 +6,14 @@ All notable changes to CORE-SMART are recorded here.
 
 ### Added
 
+- Projects screen whenever no project is open: open or add an existing
+  project by its folder, and a list of known projects. A listed project is
+  re-opened by picking its folder again; it opens only when the folder's path
+  hash matches (ADR-0016 unchanged; options in ADR-0029, Proposed).
+- The open project's name is always shown with a "Change project" action;
+  switching re-mounts every per-project screen so no data carries over.
+- Desktop command `workspace_hash`.
+
 - Project dashboard: plan in force, other valid plans, sections of the plan
   with the current one marked, tasks and current task of the current section,
   current point, related files and a freshness summary. Opening a folder with a

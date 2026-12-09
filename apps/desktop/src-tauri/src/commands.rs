@@ -68,6 +68,14 @@ pub fn list_recent_workspaces() -> std::result::Result<Vec<RecentWorkspace>, Str
     Ok(workspace::read_recent(&workspace::data_dir()))
 }
 
+/// Identity of a folder the user picked again: the same path hash the recent
+/// list keeps, so a listed project can be re-opened without storing its path
+/// (ADR-0016). Reads only.
+#[tauri::command]
+pub fn workspace_hash(path: String) -> std::result::Result<String, String> {
+    workspace::path_hash(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
 /// Seven-slot cockpit projection; reads only.
 #[tauri::command]
 pub fn cockpit_view(path: String) -> std::result::Result<CockpitView, String> {

@@ -66,6 +66,44 @@ describe("first-use experience", () => {
   });
 });
 
+describe("projects screen", () => {
+  const listed = [
+    { hash: "a".repeat(64), name: "پروژه نمونه", opened_at: 1765267200000n },
+    { hash: "b".repeat(64), name: "Second Synthetic", opened_at: 1765180800000n },
+  ];
+
+  it("offers opening or adding an existing project and lists known projects", () => {
+    const fa = renderToStaticMarkup(
+      <FirstUse locale="fa" recent={listed} onOpen={vi.fn()} onReopen={vi.fn()} onLocale={vi.fn()} />
+    );
+    expect(fa).toContain("پروژه‌ها");
+    expect(fa).toContain("باز کردن یا افزودن پروژهٔ موجود");
+    expect(fa).toContain("پروژه‌های شما");
+    expect(fa).toContain("پروژه نمونه");
+    expect(fa).toContain("Second Synthetic");
+    expect(fa).toContain("مسیر پوشه‌ها ذخیره نمی‌شود");
+    // One open button per listed project plus the folder picker.
+    expect(fa.match(/<button/g)?.length).toBe(listed.length + 1);
+  });
+
+  it("says plainly when the list is empty", () => {
+    const en = renderToStaticMarkup(
+      <FirstUse locale="en" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} />
+    );
+    expect(en).toContain("No projects in the list yet.");
+    expect(en).not.toContain("Folder paths are not stored");
+  });
+
+  it("reports a folder that is not the chosen project without opening it", () => {
+    const fa = renderToStaticMarkup(
+      <FirstUse locale="fa" recent={listed} onOpen={vi.fn()} onLocale={vi.fn()} mismatch="پروژه نمونه" />
+    );
+    expect(fa).toContain('role="alert"');
+    expect(fa).toContain("پروژه نمونه");
+    expect(fa).toContain("چیزی باز نشد");
+  });
+});
+
 describe("empty board guidance", () => {
   it("tells a first-time user what to do when no board exists", async () => {
     const { BoardPanel } = await import("./BoardPanel");

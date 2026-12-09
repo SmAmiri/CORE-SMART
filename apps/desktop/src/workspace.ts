@@ -15,3 +15,23 @@ export function openWorkspace(path: string): Promise<HubView> {
 export function listRecentWorkspaces(): Promise<RecentWorkspace[]> {
   return invoke<RecentWorkspace[]>("list_recent_workspaces");
 }
+
+/** Path hash of a folder, the identity the recent list keeps (ADR-0016). */
+export function workspaceHash(path: string): Promise<string> {
+  return invoke<string>("workspace_hash", { path });
+}
+
+/**
+ * A listed project is re-opened only when the folder picked again has the
+ * listed hash: the list never stores a path, so the match is the check.
+ */
+export function matchesListed(listedHash: string, pickedHash: string): boolean {
+  return listedHash.length > 0 && listedHash === pickedHash;
+}
+
+/** Local calendar date of a recent entry, `YYYY-MM-DD`. */
+export function openedDate(openedAt: bigint | number): string {
+  const value = new Date(Number(openedAt));
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+}

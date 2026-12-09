@@ -62,14 +62,51 @@ import {
 } from "./i18n";
 import { AutoValue, BidiText, CodeValue, PathValue } from "./bidi";
 import { getAppInfo } from "./ipc";
-import { listRecentWorkspaces, openWorkspace, pickDirectory } from "./workspace";
+import { listRecentWorkspaces, matchesListed, openWorkspace, pickDirectory, workspaceHash } from "./workspace";
 import { searchOpen, searchRebuild, searchView } from "./search";
 import { SearchPanel } from "./SearchPanel";
 import type { SearchView } from "./generated/SearchView";
 import type { SearchHitView } from "./generated/SearchHitView";
 
+/**
+ * One open project at a time. Every per-project state lives in `Workspace`,
+ * which is mounted under a key that changes with each open or switch: nothing
+ * from the previous project survives, and a late answer from its commands
+ * lands on an unmounted component instead of the new project's screen.
+ */
 export function App() {
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
+  const [session, setSession] = useState<{ key: number; path: string | null }>({ key: 0, path: null });
+  const openProject = (path: string | null) =>
+    setSession((current) => ({ key: current.key + 1, path }));
+  return (
+    <Workspace
+      key={session.key}
+      locale={locale}
+      setLocale={setLocale}
+      initialPath={session.path}
+      onOpenProject={(path) => openProject(path)}
+      onLeaveProject={() => openProject(null)}
+    />
+  );
+}
+
+function Workspace({
+  locale,
+  setLocale,
+  initialPath,
+  onOpenProject,
+  onLeaveProject,
+}: {
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
+  initialPath: string | null;
+  onOpenProject: (path: string) => void;
+  onLeaveProject: () => void;
+}) {
+  const [mismatch, setMismatch] = useState<string | null>(null);
+  // StrictMode runs mount effects twice in development; open the project once.
+  const openedInitial = useRef(false);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [view, setView] = useState<HubView | null>(null);
   const [recent, setRecent] = useState<RecentWorkspace[]>([]);
@@ -142,6 +179,10 @@ export function App() {
         if (mounted) setRecent(items);
       })
       .catch(() => undefined);
+    if (initialPath && !openedInitial.current) {
+      openedInitial.current = true;
+      void openPath(initialPath);
+    }
     return () => {
       mounted = false;
     };
@@ -249,8 +290,12 @@ export function App() {
     if (!rootPath || !manifestDraft) return;
     try {
       await saveWizardManifest(rootPath, manifestDraft.text);
-      setView(await openWorkspace(rootPath));
+      const opened = await openWorkspace(rootPath);
+      setView(opened);
       setWizardError(null);
+      // A folder set up here joins the project list and opens on its dashboard.
+      setRecent(await listRecentWorkspaces());
+      if (opened.has_manifest) void loadDashboard(rootPath);
     } catch {
       setWizardError("failed");
     }
@@ -260,8 +305,11 @@ export function App() {
     if (!rootPath || !manifestDraft) return;
     try {
       await exportWizardManifest(rootPath, manifestDraft.text);
-      setView(await openWorkspace(rootPath));
+      const opened = await openWorkspace(rootPath);
+      setView(opened);
       setWizardError(null);
+      setRecent(await listRecentWorkspaces());
+      if (opened.has_manifest) void loadDashboard(rootPath);
     } catch {
       setWizardError("failed");
     }
@@ -398,11 +446,30 @@ export function App() {
     }
   }
 
+  /** Pick a folder: an existing project is opened, or added once set up. */
   async function handleOpen(): Promise<void> {
+    setMismatch(null);
+    const path = await pickDirectory();
+    if (path) onOpenProject(path);
+  }
+
+  /** Re-open a listed project: the folder picked again must have its hash. */
+  async function handleReopen(item: RecentWorkspace): Promise<void> {
+    setMismatch(null);
     setFailed(false);
-    setApproval(null);
     const path = await pickDirectory();
     if (!path) return;
+    try {
+      if (matchesListed(item.hash, await workspaceHash(path))) onOpenProject(path);
+      else setMismatch(item.name);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  async function openPath(path: string): Promise<void> {
+    setFailed(false);
+    setApproval(null);
     try {
       const opened = await openWorkspace(path);
       setRootPath(path);
@@ -672,7 +739,9 @@ export function App() {
             locale={locale}
             recent={recent}
             onOpen={() => void handleOpen()}
+            onReopen={(item) => void handleReopen(item)}
             onLocale={setLocale}
+            mismatch={mismatch}
           />
           {info ? (
             <p>
@@ -682,20 +751,25 @@ export function App() {
         </div>
       ) : (
         <section className="shell-status">
-          <h2>
+          <h2 className="project-current">
             {view.has_manifest ? (
-              <AutoValue>{view.name}</AutoValue>
+              <BidiText locale={locale} id="project-current" args={{ name: view.name }} />
             ) : (
+              <BidiText locale={locale} id="project-folder" args={{ folder: folderName(rootPath) }} />
+            )}
+          </h2>
+          {view.has_manifest ? null : (
+            <p>
               <BidiText
                 locale={locale}
                 id="error-manifest-not-found"
                 args={{ file: "coresmart.toml" }}
                 dirs={{ file: "ltr" }}
               />
-            )}
-          </h2>
-          <button type="button" onClick={() => { setView(null); setScreen("hub"); }}>
-            {translate(locale, "hub-back")}
+            </p>
+          )}
+          <button type="button" onClick={onLeaveProject}>
+            {translate(locale, "action-switch-project")}
           </button>
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleReview()}>
@@ -1374,4 +1448,11 @@ export function App() {
       )}
     </main>
   );
+}
+
+/** Last segment of a folder path, shown for a folder not yet set up; never stored. */
+function folderName(path: string | null): string {
+  if (!path) return "";
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] ?? path;
 }

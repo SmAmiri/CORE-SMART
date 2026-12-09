@@ -58,3 +58,6 @@ supersedes no accepted decision.
 
 ADR-0028 (project dashboard over the plan → section → task chain) was
 proposed on 2026-12-09 and awaits the maintainer.
+
+ADR-0029 (project list, re-opening a listed project and creating a new
+project) was proposed on 2026-12-09 and awaits the maintainer.

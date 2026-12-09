@@ -462,3 +462,28 @@ ul {
   cursor: pointer;
   padding: 0;
 }
+
+/* Projects screen: open or add an existing project, re-open a listed one. */
+.projects-list {
+  list-style: none;
+  padding-inline-start: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.projects-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.projects-meta,
+.projects-note {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.project-current {
+  margin-block-end: 0.5rem;
+}
