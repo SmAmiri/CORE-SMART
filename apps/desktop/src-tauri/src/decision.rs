@@ -9,9 +9,7 @@ use std::path::Path;
 
 use coresmart_cli::workflow;
 use coresmart_core::proposal::{Origin, Proposal, ProposedEdit};
-use coresmart_core::{
-    parse_tables, replace_cell, resolve_bindings, Error, Manifest, Result, STATUS_FIELD,
-};
+use coresmart_core::{parse_tables, replace_cell, resolve_bindings, Error, Result, STATUS_FIELD};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -101,7 +99,8 @@ fn writable(kind: &str, binding: &str) -> Result<()> {
 
 /// Read the region a human would edit. This never writes into the workspace.
 pub fn target(root: &Path, binding_id: &str) -> Result<DecisionTarget> {
-    let manifest = Manifest::load(root)?;
+    let manifest = crate::workspace::manifest_in_force(root, &crate::workspace::data_dir())?
+        .ok_or_else(|| Error::ManifestNotFound("coresmart.toml or saved profile".to_string()))?;
     let binding = manifest
         .bindings
         .get(binding_id)
@@ -124,20 +123,8 @@ pub fn target(root: &Path, binding_id: &str) -> Result<DecisionTarget> {
             .clone()
             .ok_or_else(|| Error::TargetRegionNotFound("field label".to_string()))?;
         let prefix_mode = binding.match_.as_deref() == Some("prefix");
-        text.lines()
-            .find(|line| {
-                let Some((left, _)) = line.split_once(':') else {
-                    return false;
-                };
-                let left = left.trim();
-                if prefix_mode {
-                    left.starts_with(&label)
-                } else {
-                    left == label
-                }
-            })
-            .and_then(|line| line.split_once(':'))
-            .map(|(_, value)| value.trim().to_string())
+        // Shared reader: tolerates list markers and `**Label:**` emphasis.
+        coresmart_core::field::read(text, &label, prefix_mode)
             .ok_or_else(|| Error::TargetRegionNotFound(format!("field `{label}`")))?
     } else {
         let mut last_row = None;

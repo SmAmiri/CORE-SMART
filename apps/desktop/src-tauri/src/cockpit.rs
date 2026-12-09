@@ -5,7 +5,9 @@
 
 use std::path::Path;
 
-use coresmart_core::{build_cockpit, Manifest, Result};
+use coresmart_core::{build_cockpit, Result};
+
+use crate::workspace;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -32,7 +34,13 @@ pub struct CockpitView {
 
 /// Build a cockpit view without touching the workspace.
 pub fn view(root: &Path) -> Result<CockpitView> {
-    let Some(manifest) = Manifest::try_load(root)? else {
+    view_in(root, &workspace::data_dir())
+}
+
+/// Cockpit with an explicit application-data directory. A folder opened
+/// through a saved profile reads its bindings from that profile.
+pub fn view_in(root: &Path, data_dir: &Path) -> Result<CockpitView> {
+    let Some(manifest) = workspace::manifest_in_force(root, data_dir)? else {
         return Ok(CockpitView {
             has_manifest: false,
             slots: Vec::new(),
@@ -142,6 +150,24 @@ glob = "*.md"
         let view = view(&root).expect("cockpit view");
         assert!(!view.has_manifest);
         assert!(view.slots.is_empty());
+        assert_eq!(snapshot(&root), before);
+    }
+
+    #[test]
+    fn a_saved_profile_feeds_the_cockpit_without_a_project_manifest() {
+        let root = tempfile::tempdir().expect("root").keep();
+        let data = tempfile::tempdir().expect("data").keep();
+        fs::create_dir_all(root.join("control/reports")).expect("dirs");
+        fs::write(
+            root.join("control/current-plan.md"),
+            "**Current plan:** ship M7\n",
+        )
+        .expect("plan");
+        coresmart_core::profile::save(&root, &data, MANIFEST).expect("profile");
+        let before = snapshot(&root);
+        let view = super::view_in(&root, &data).expect("cockpit");
+        assert!(view.has_manifest);
+        assert_eq!(view.slots[0].freshness, "fresh");
         assert_eq!(snapshot(&root), before);
     }
 

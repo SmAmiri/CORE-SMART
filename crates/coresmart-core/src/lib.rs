@@ -20,6 +20,7 @@ pub mod board;
 pub mod cockpit;
 pub mod decision_memory;
 pub mod error;
+pub mod field;
 pub mod folder_board;
 pub mod frontmatter;
 pub mod listing;
