@@ -272,7 +272,23 @@ pub fn build(root: &Path, manifest: &Manifest) -> Result<BoardView> {
             Vec::new(),
         ));
     }
-    let candidates = with_status;
+    // Dashboard level lists (ADR-0028) map a status column too, but they are
+    // not task boards: `sections` and `plans` never compete for the board.
+    let level_lists = ["sections", "plans"];
+    let candidates: Vec<&ResolvedBinding> = if with_status.len() > 1 {
+        let rest: Vec<&ResolvedBinding> = with_status
+            .iter()
+            .copied()
+            .filter(|binding| !level_lists.contains(&binding.id.as_str()))
+            .collect();
+        if rest.is_empty() {
+            with_status
+        } else {
+            rest
+        }
+    } else {
+        with_status
+    };
     if candidates.len() > 1 {
         let ids: Vec<String> = candidates.iter().map(|item| item.id.clone()).collect();
         return Ok(BoardView::diagnostic(

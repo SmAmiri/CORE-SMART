@@ -18,6 +18,7 @@ pub mod ai;
 pub mod audit;
 pub mod board;
 pub mod cockpit;
+pub mod dashboard;
 pub mod decision_memory;
 pub mod error;
 pub mod field;
@@ -54,6 +55,9 @@ pub use board::{
 pub use cockpit::{
     build as build_cockpit, CockpitView, Freshness, Slot, EMPTY_SLOT, MISSING_BINDING,
     MISSING_FILE, SLOTS,
+};
+pub use dashboard::{
+    build as build_dashboard, DashboardView, FieldLevel, LevelList, LevelRow, RelatedFile,
 };
 pub use decision_memory::{build as build_decision_memory, DecisionMemoryView, DecisionRecord};
 pub use error::{Error, Result};
