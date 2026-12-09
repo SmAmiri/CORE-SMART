@@ -1,6 +1,7 @@
 mod board;
 mod cockpit;
 mod commands;
+mod dashboard;
 mod decision;
 mod m7;
 mod onboard;
@@ -24,6 +25,7 @@ pub fn run() {
             commands::forget_project_path,
             commands::create_project,
             commands::cockpit_view,
+            commands::dashboard_view,
             commands::board_view,
             commands::search_view,
             commands::search_rebuild,

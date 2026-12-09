@@ -75,6 +75,14 @@ pub fn cockpit_view(path: String) -> std::result::Result<CockpitView, String> {
     cockpit::view(&PathBuf::from(path)).map_err(|error| error.to_string())
 }
 
+/// Plan → section → task → point dashboard; reads only (ADR-0028).
+#[tauri::command]
+pub fn dashboard_view(
+    path: String,
+) -> std::result::Result<crate::dashboard::DashboardView, String> {
+    crate::dashboard::view(&PathBuf::from(path)).map_err(|error| error.to_string())
+}
+
 /// Read-only task board projection; reads only.
 #[tauri::command]
 pub fn board_view(path: String) -> std::result::Result<BoardView, String> {
