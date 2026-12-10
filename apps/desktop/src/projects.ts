@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { OpenedProject } from "./generated/OpenedProject";
 import type { ProjectSummary } from "./generated/ProjectSummary";
+import type { ProjectStart } from "./generated/ProjectStart";
+import type { StartRequest } from "./generated/StartRequest";
 
 export function listProjects(): Promise<ProjectSummary[]> {
   return invoke<ProjectSummary[]>("list_projects");
@@ -33,6 +35,26 @@ export function createProject(
   remember: boolean
 ): Promise<OpenedProject> {
   return invoke<OpenedProject>("create_project", { parent, name, lang, remember });
+}
+
+/** Create a project from the start screen (ADR-0030). */
+export function startProject(
+  parent: string,
+  request: StartRequest,
+  lang: string,
+  remember: boolean
+): Promise<OpenedProject> {
+  return invoke<OpenedProject>("start_project", { parent, request, lang, remember });
+}
+
+/** Rename inside CORE-SMART only; the folder keeps its name. */
+export function renameProject(id: string, name: string): Promise<ProjectSummary> {
+  return invoke<ProjectSummary>("rename_project", { id, name });
+}
+
+/** Complete or change the start answers later. */
+export function updateProjectStart(id: string, start: ProjectStart): Promise<ProjectSummary> {
+  return invoke<ProjectSummary>("update_project_start", { id, start });
 }
 
 /** Error codes the backend returns (projects.rs `ProjectError::code`). */

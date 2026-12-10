@@ -16,7 +16,14 @@ import type { PackChoice } from "./generated/PackChoice";
 import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
 import { BoardSetup } from "./BoardSetup";
-import { ActiveProject, ProjectsScreen, type ProjectRowError } from "./ProjectsScreen";
+import {
+  ActiveProject,
+  ProjectStartCard,
+  ProjectsScreen,
+  type ProjectRowError,
+} from "./ProjectsScreen";
+import type { ProjectStart } from "./generated/ProjectStart";
+import type { StartRequest } from "./generated/StartRequest";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -66,7 +73,9 @@ import { getAppInfo } from "./ipc";
 import { openWorkspace, pickDirectory } from "./workspace";
 import {
   addExistingProject,
-  createProject,
+  renameProject,
+  startProject,
+  updateProjectStart,
   createSessionGate,
   forgetProjectPath,
   listProjects,
@@ -92,13 +101,19 @@ function Dashboard({
   initialRoot,
   initialView,
   activeName,
+  project,
   onChangeProject,
+  onRename,
+  onUpdateStart,
 }: {
   locale: Locale;
   initialRoot: string;
   initialView: HubView;
   activeName: string;
+  project?: ProjectSummary;
   onChangeProject: () => void;
+  onRename?: (name: string) => void;
+  onUpdateStart?: (start: ProjectStart) => void;
 }) {
   const [view, setView] = useState<HubView>(initialView);
   const [rootPath] = useState<string | null>(initialRoot);
@@ -637,6 +652,14 @@ function Dashboard({
   return (
         <section className="shell-status">
           <ActiveProject locale={locale} name={activeName} />
+          {project && onRename && onUpdateStart ? (
+            <ProjectStartCard
+              locale={locale}
+              project={project}
+              onRename={onRename}
+              onUpdateStart={onUpdateStart}
+            />
+          ) : null}
           <h2>
             {view.has_manifest ? (
               <AutoValue>{view.name}</AutoValue>
@@ -1449,11 +1472,42 @@ export function App() {
       .catch(rowFailure(project));
   }
 
-  function handleCreate(name: string, parent: string, remember: boolean): void {
+  function handleStart(request: StartRequest, parent: string, remember: boolean): void {
     void run(
-      () => createProject(parent, name, locale, remember),
+      () => startProject(parent, request, locale, remember),
       (error) => setListError(projectErrorKey(error))
     );
+  }
+
+  /** Replace the open project's summary without remounting its dashboard. */
+  function updateActive(summary: ProjectSummary): void {
+    setActive((current) =>
+      current && current.opened.project.id === summary.id
+        ? { ...current, opened: { ...current.opened, project: summary } }
+        : current
+    );
+  }
+
+  function handleRename(project: ProjectSummary, name: string): void {
+    resetMessages();
+    void renameProject(project.id, name)
+      .then((summary) => {
+        updateActive(summary);
+        return refreshProjects();
+      })
+      .catch((error) => {
+        if (active) setNotice(translate(locale, projectErrorKey(error)));
+        else rowFailure(project)(error);
+      });
+  }
+
+  function handleUpdateStart(project: ProjectSummary, start: ProjectStart): void {
+    void updateProjectStart(project.id, start)
+      .then((summary) => {
+        updateActive(summary);
+        return refreshProjects();
+      })
+      .catch((error) => setNotice(translate(locale, projectErrorKey(error))));
   }
 
   function handleChangeProject(): void {
@@ -1491,8 +1545,9 @@ export function App() {
             onOpen={handleOpen}
             onReselect={handleReselect}
             onForget={handleForget}
+            onRename={handleRename}
             onPickLocation={pickDirectory}
-            onCreate={handleCreate}
+            onStart={handleStart}
           />
           {info ? (
             <p>
@@ -1507,7 +1562,10 @@ export function App() {
           initialRoot={active.opened.path}
           initialView={active.opened.view}
           activeName={active.opened.project.name}
+          project={active.opened.project}
           onChangeProject={handleChangeProject}
+          onRename={(name) => handleRename(active.opened.project, name)}
+          onUpdateStart={(start) => handleUpdateStart(active.opened.project, start)}
         />
       )}
     </main>

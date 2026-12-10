@@ -75,6 +75,49 @@ pub enum ProjectOrigin {
     Created,
 }
 
+/// Which way the user started (ADR-0030): the four answers of the start screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export, export_to = "../../src/generated/")]
+pub enum StartPath {
+    DefinedIdea,
+    PartialIdea,
+    NoIdea,
+    Existing,
+}
+
+/// Whether the project name is settled. Only `definite` names the folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export, export_to = "../../src/generated/")]
+pub enum NameStatus {
+    Definite,
+    Temporary,
+    None,
+}
+
+/// What the user already has; absent when the start path does not ask it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export, export_to = "../../src/generated/")]
+pub enum DocumentsStatus {
+    FromScratch,
+    Outline,
+    Files,
+    PartlyBuilt,
+}
+
+/// The start answers, kept in the registry (application data) only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct ProjectStart {
+    pub path: StartPath,
+    pub name_status: NameStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub documents: Option<DocumentsStatus>,
+}
+
 /// What the interface sees: never the raw path.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../src/generated/")]
@@ -85,6 +128,7 @@ pub struct ProjectSummary {
     pub path_saved: bool,
     #[ts(type = "number")]
     pub last_opened_at: u64,
+    pub start: Option<ProjectStart>,
 }
 
 /// A project opened in the dashboard. `path` is held in memory only.
@@ -106,6 +150,12 @@ struct StoredProject {
     origin: ProjectOrigin,
     added_at: u64,
     last_opened_at: u64,
+    /// A name the user gave in CORE-SMART; wins over the folder or profile
+    /// name and never renames the folder (ADR-0030).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    display_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    start: Option<ProjectStart>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,10 +177,14 @@ impl StoredProject {
     fn summary(&self) -> ProjectSummary {
         ProjectSummary {
             id: self.id.clone(),
-            name: self.name.clone(),
+            name: self
+                .display_name
+                .clone()
+                .unwrap_or_else(|| self.name.clone()),
             origin: self.origin,
             path_saved: self.saved_path.is_some(),
             last_opened_at: self.last_opened_at,
+            start: self.start,
         }
     }
 }
@@ -246,6 +300,8 @@ pub fn add_existing(data_dir: &Path, root: &Path, remember: bool) -> ProjectResu
                 origin: ProjectOrigin::Existing,
                 added_at: now,
                 last_opened_at: now,
+                display_name: None,
+                start: None,
             });
             registry.projects.len() - 1
         }
@@ -455,6 +511,8 @@ pub fn create_new(
         origin: ProjectOrigin::Created,
         added_at: now,
         last_opened_at: now,
+        display_name: None,
+        start: None,
     });
     if let Err(error) = write_registry(data_dir, &registry) {
         rollback(true);
@@ -466,6 +524,185 @@ pub fn create_new(
         path: target.display().to_string(),
         view,
     })
+}
+
+/// A name shown in CORE-SMART only: any text except control characters.
+fn valid_display_name(name: &str) -> ProjectResult<&str> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_NAME_BYTES || trimmed.chars().any(char::is_control)
+    {
+        Err(ProjectError::InvalidName)
+    } else {
+        Ok(trimmed)
+    }
+}
+
+/// Folder base used when the name is temporary or not chosen yet.
+pub fn default_folder_base(lang: &str) -> &'static str {
+    if lang == "en" {
+        "New project"
+    } else {
+        "پروژه جدید"
+    }
+}
+
+fn localized_number(value: usize, lang: &str) -> String {
+    if lang == "en" {
+        return value.to_string();
+    }
+    value
+        .to_string()
+        .chars()
+        .map(|c| match c.to_digit(10) {
+            Some(d) => char::from_u32(0x06F0 + d).unwrap_or(c),
+            None => c,
+        })
+        .collect()
+}
+
+/// First free folder name under `parent`: `base`, then `base 2`, `base 3`...
+fn free_folder_name(parent: &Path, base: &str, lang: &str) -> ProjectResult<String> {
+    for n in 1..=999usize {
+        let candidate = if n == 1 {
+            base.to_string()
+        } else {
+            format!("{base} {}", localized_number(n, lang))
+        };
+        if fs::symlink_metadata(parent.join(&candidate)).is_err() {
+            return Ok(candidate);
+        }
+    }
+    Err(ProjectError::FolderExists)
+}
+
+/// A new project from the start screen (ADR-0030).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct StartRequest {
+    /// The name the user typed; ignored when `start.name_status` is `none`.
+    pub name: String,
+    pub start: ProjectStart,
+}
+
+/// Create a project from the start screen. A definite name names the folder
+/// (and an existing folder of that name is refused, as in `create_new`); a
+/// temporary or missing name gets the first free default folder name, so a
+/// later rename never has to move the folder. The answers and the display
+/// name are kept in the registry only.
+pub fn start_new(
+    data_dir: &Path,
+    parent: &Path,
+    request: &StartRequest,
+    lang: &str,
+    remember: bool,
+) -> ProjectResult<OpenedProject> {
+    let mut start = request.start;
+    if start.path == StartPath::Existing {
+        return Err(ProjectError::InvalidName);
+    }
+    if start.path == StartPath::NoIdea {
+        start.documents = None;
+    }
+    let typed = request.name.trim();
+    let display = match start.name_status {
+        NameStatus::None => None,
+        _ if typed.is_empty() => {
+            // A name option without a name is treated as "no name yet".
+            start.name_status = NameStatus::None;
+            None
+        }
+        NameStatus::Definite => Some(valid_name(typed)?.to_string()),
+        NameStatus::Temporary => Some(valid_display_name(typed)?.to_string()),
+    };
+    let folder = match start.name_status {
+        NameStatus::Definite => display.clone().expect("definite name"),
+        _ => {
+            let parent_dir = parent
+                .canonicalize()
+                .map_err(|_| ProjectError::ParentMissing)?;
+            free_folder_name(&parent_dir, default_folder_base(lang), lang)?
+        }
+    };
+    let mut opened = create_new(data_dir, parent, &folder, lang, remember)?;
+    let shown = display.unwrap_or_else(|| folder.clone());
+    let mut registry = read_registry(data_dir)?;
+    let entry = registry
+        .projects
+        .iter_mut()
+        .find(|entry| entry.id == opened.project.id)
+        .ok_or(ProjectError::NotFound)?;
+    entry.start = Some(start);
+    if shown != folder {
+        entry.display_name = Some(shown.clone());
+        set_profile_name(data_dir, Path::new(&opened.path), &shown);
+        opened.view.name = shown;
+    }
+    opened.project = entry.summary();
+    write_registry(data_dir, &registry)?;
+    Ok(opened)
+}
+
+/// Keep the profile name in application data in step with the display name.
+/// Only a profile CORE-SMART saved itself is touched; nothing in the project.
+fn set_profile_name(data_dir: &Path, root: &Path, name: &str) {
+    let Ok(path) = coresmart_core::profile::profile_path(data_dir, root) else {
+        return;
+    };
+    let Ok(raw) = fs::read_to_string(&path) else {
+        return;
+    };
+    let Ok(mut value) = raw.parse::<toml::Value>() else {
+        return;
+    };
+    if let Some(project) = value.get_mut("project").and_then(toml::Value::as_table_mut) {
+        project.insert("name".into(), toml::Value::String(name.to_string()));
+        if let Ok(text) = toml::to_string_pretty(&value) {
+            let _ = coresmart_core::profile::save(root, data_dir, &text);
+        }
+    }
+}
+
+/// Rename a project in CORE-SMART only: the folder, its path and its files
+/// stay as they are. For a created project the saved profile follows, when
+/// the folder can be found.
+pub fn rename(data_dir: &Path, id: &str, name: &str) -> ProjectResult<ProjectSummary> {
+    let name = valid_display_name(name)?.to_string();
+    let mut registry = read_registry(data_dir)?;
+    let entry = registry
+        .projects
+        .iter_mut()
+        .find(|entry| entry.id == id)
+        .ok_or(ProjectError::NotFound)?;
+    entry.display_name = Some(name.clone());
+    if entry.origin == ProjectOrigin::Created {
+        if let Some(saved) = entry.saved_path.clone() {
+            let root = PathBuf::from(saved);
+            if workspace::path_hash(&root).ok().as_deref() == Some(entry.workspace_hash.as_str()) {
+                set_profile_name(data_dir, &root, &name);
+            }
+        }
+    }
+    let summary = entry.summary();
+    write_registry(data_dir, &registry)?;
+    Ok(summary)
+}
+
+/// Complete or change the start answers later; the project is not touched.
+pub fn update_start(
+    data_dir: &Path,
+    id: &str,
+    start: ProjectStart,
+) -> ProjectResult<ProjectSummary> {
+    let mut registry = read_registry(data_dir)?;
+    let entry = registry
+        .projects
+        .iter_mut()
+        .find(|entry| entry.id == id)
+        .ok_or(ProjectError::NotFound)?;
+    entry.start = Some(start);
+    let summary = entry.summary();
+    write_registry(data_dir, &registry)?;
+    Ok(summary)
 }
 
 #[cfg(test)]
@@ -782,5 +1019,198 @@ file = "control/tasks.md"
         assert_ne!(alpha.project.id, beta.project.id);
         assert_eq!(snapshot(&alpha_root), alpha_before);
         assert_eq!(snapshot(&beta_root), beta_before);
+    }
+
+    fn start(path: StartPath, name_status: NameStatus) -> StartRequest {
+        StartRequest {
+            name: String::new(),
+            start: ProjectStart {
+                path,
+                name_status,
+                documents: Some(DocumentsStatus::FromScratch),
+            },
+        }
+    }
+
+    #[test]
+    fn starting_without_a_name_makes_a_real_default_folder_and_lists_it() {
+        let data = temp();
+        let parent = temp();
+        let opened = start_new(
+            &data,
+            &parent,
+            &start(StartPath::NoIdea, NameStatus::None),
+            "fa",
+            true,
+        )
+        .expect("start");
+        assert!(parent.join("پروژه جدید").is_dir());
+        assert_eq!(opened.project.name, "پروژه جدید");
+        let saved = opened.project.start.expect("start answers");
+        assert_eq!(saved.name_status, NameStatus::None);
+        assert_eq!(
+            saved.documents, None,
+            "no-idea path does not keep documents"
+        );
+        assert_eq!(
+            fs::read_dir(parent.join("پروژه جدید"))
+                .expect("dir")
+                .count(),
+            0
+        );
+        let listed = list(&data).expect("list");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].start, Some(saved));
+    }
+
+    #[test]
+    fn a_second_unnamed_project_gets_the_next_free_folder() {
+        let data = temp();
+        let parent = temp();
+        let request = start(StartPath::NoIdea, NameStatus::None);
+        start_new(&data, &parent, &request, "fa", true).expect("first");
+        let second = start_new(&data, &parent, &request, "fa", true).expect("second");
+        assert!(parent.join("پروژه جدید ۲").is_dir());
+        assert_eq!(second.project.name, "پروژه جدید ۲");
+        let english = start_new(&data, &parent, &request, "en", true).expect("english");
+        assert_eq!(english.project.name, "New project");
+        assert_eq!(list(&data).expect("list").len(), 3);
+    }
+
+    #[test]
+    fn a_temporary_name_is_shown_but_does_not_name_the_folder() {
+        let data = temp();
+        let parent = temp();
+        let mut request = start(StartPath::PartialIdea, NameStatus::Temporary);
+        request.name = "باغ: نسخهٔ اول؟".into();
+        let opened = start_new(&data, &parent, &request, "fa", true).expect("start");
+        assert_eq!(opened.project.name, "باغ: نسخهٔ اول؟");
+        assert_eq!(opened.view.name, "باغ: نسخهٔ اول؟");
+        assert!(parent.join("پروژه جدید").is_dir());
+        // The registry and the profile survive a restart under the shown name.
+        let reopened = open_saved(&data, &opened.project.id).expect("reopen");
+        assert_eq!(reopened.project.name, "باغ: نسخهٔ اول؟");
+        assert_eq!(reopened.view.name, "باغ: نسخهٔ اول؟");
+        assert_eq!(
+            PathBuf::from(&reopened.path),
+            parent.join("پروژه جدید").canonicalize().expect("canonical")
+        );
+    }
+
+    #[test]
+    fn a_definite_name_names_the_folder_and_refuses_an_existing_one() {
+        let data = temp();
+        let parent = temp();
+        let mut request = start(StartPath::DefinedIdea, NameStatus::Definite);
+        request.name = "Delta".into();
+        let opened = start_new(&data, &parent, &request, "en", false).expect("start");
+        assert!(parent.join("Delta").is_dir());
+        assert_eq!(opened.project.name, "Delta");
+        assert!(!opened.project.path_saved);
+        assert_eq!(
+            start_new(&data, &parent, &request, "en", false).map(|_| ()),
+            Err(ProjectError::FolderExists)
+        );
+        request.name = "a/b".into();
+        assert_eq!(
+            start_new(&data, &parent, &request, "en", false).map(|_| ()),
+            Err(ProjectError::InvalidName)
+        );
+        assert_eq!(list(&data).expect("list").len(), 1);
+    }
+
+    #[test]
+    fn renaming_keeps_the_folder_path_and_files() {
+        let data = temp();
+        let parent = temp();
+        let opened = start_new(
+            &data,
+            &parent,
+            &start(StartPath::NoIdea, NameStatus::None),
+            "fa",
+            true,
+        )
+        .expect("start");
+        let folder = PathBuf::from(&opened.path);
+        let renamed = rename(&data, &opened.project.id, "  نهال  ").expect("rename");
+        assert_eq!(renamed.name, "نهال");
+        assert!(folder.is_dir());
+        let reopened = open_saved(&data, &opened.project.id).expect("reopen");
+        assert_eq!(reopened.project.name, "نهال");
+        assert_eq!(reopened.view.name, "نهال");
+        assert_eq!(PathBuf::from(&reopened.path), folder);
+        assert_eq!(
+            rename(&data, &opened.project.id, " \n ").map(|_| ()),
+            Err(ProjectError::InvalidName)
+        );
+        // An existing project keeps every file; only the registry changes.
+        let root = project("Alpha");
+        let before = snapshot(&root);
+        let added = add_existing(&data, &root, true).expect("add");
+        assert_eq!(
+            rename(&data, &added.project.id, "آلفا")
+                .expect("rename")
+                .name,
+            "آلفا"
+        );
+        assert_eq!(
+            open_saved(&data, &added.project.id)
+                .expect("reopen")
+                .project
+                .name,
+            "آلفا"
+        );
+        assert_eq!(snapshot(&root), before);
+    }
+
+    #[test]
+    fn start_answers_can_be_completed_later() {
+        let data = temp();
+        let root = project("Alpha");
+        let added = add_existing(&data, &root, false).expect("add");
+        assert_eq!(added.project.start, None);
+        let answers = ProjectStart {
+            path: StartPath::Existing,
+            name_status: NameStatus::Definite,
+            documents: Some(DocumentsStatus::PartlyBuilt),
+        };
+        assert_eq!(
+            update_start(&data, &added.project.id, answers)
+                .expect("update")
+                .start,
+            Some(answers)
+        );
+        assert_eq!(list(&data).expect("list")[0].start, Some(answers));
+    }
+
+    #[test]
+    fn a_registry_from_before_the_start_screen_still_loads() {
+        let data = temp();
+        fs::write(
+            registry_path(&data),
+            r#"{"version":1,"projects":[{"id":"x","name":"Old","workspace_hash":"h","origin":"existing","added_at":1,"last_opened_at":2}]}"#,
+        )
+        .expect("write");
+        let listed = list(&data).expect("list");
+        assert_eq!(listed[0].name, "Old");
+        assert_eq!(listed[0].start, None);
+    }
+
+    #[test]
+    fn the_existing_path_is_not_a_new_project() {
+        let data = temp();
+        let parent = temp();
+        assert_eq!(
+            start_new(
+                &data,
+                &parent,
+                &start(StartPath::Existing, NameStatus::None),
+                "fa",
+                true
+            )
+            .map(|_| ()),
+            Err(ProjectError::InvalidName)
+        );
+        assert_eq!(fs::read_dir(&parent).expect("dir").count(), 0);
     }
 }

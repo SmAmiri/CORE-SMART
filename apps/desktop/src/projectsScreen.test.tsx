@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ActiveProject, ProjectsScreen } from "./ProjectsScreen";
+import {
+  ActiveProject,
+  ProjectStartCard,
+  ProjectsScreen,
+  buildStartRequest,
+  defaultNameStatus,
+  asksDocuments,
+  type StartStep,
+} from "./ProjectsScreen";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { Locale } from "./i18n";
 
@@ -10,6 +18,7 @@ const saved: ProjectSummary = {
   origin: "existing",
   path_saved: true,
   last_opened_at: 2,
+  start: null,
 };
 const unsaved: ProjectSummary = {
   id: "b2",
@@ -17,6 +26,7 @@ const unsaved: ProjectSummary = {
   origin: "created",
   path_saved: false,
   last_opened_at: 1,
+  start: { path: "partial-idea", name_status: "temporary", documents: "outline" },
 };
 
 function render(
@@ -36,30 +46,38 @@ function render(
       onOpen={vi.fn()}
       onReselect={vi.fn()}
       onForget={vi.fn()}
+      onRename={vi.fn()}
       onPickLocation={vi.fn(async () => null)}
-      onCreate={vi.fn()}
+      onStart={vi.fn()}
       {...extra}
     />
   );
 }
 
 describe("project list screen", () => {
-  it("guides a first-time user in both languages", () => {
+  it("opens on the start question with four ways in, in both languages", () => {
     const en = render("en", []);
-    expect(en).toContain("Projects");
-    expect(en).toContain("No projects yet");
-    expect(en).toContain("Add existing project");
-    expect(en).toContain("New project");
+    expect(en).toContain("What do you want to bring to life?");
+    expect(en).toContain("I have a clear idea");
+    expect(en).toContain("I have an idea, but it isn");
+    expect(en).toContain("I don");
+    expect(en).toContain("I have a project or plan and want to continue it");
+    expect(en.match(/data-start=/g)?.length).toBe(4);
+    expect(en).toContain('class="sapling"');
     expect(en).toContain('dir="ltr"');
     const fa = render("fa", []);
-    expect(fa).toContain("پروژه‌ها");
-    expect(fa).toContain("افزودن پروژهٔ موجود");
-    expect(fa).toContain("پروژهٔ جدید");
+    expect(fa).toContain("می‌خواهی چه چیزی را به وجود بیاوری؟");
+    expect(fa).toContain("ایدهٔ مشخصی دارم");
+    expect(fa).toContain("پروژه یا طرحی دارم و می‌خواهم ادامه‌اش بدهم");
     expect(fa).toContain('dir="rtl"');
+    // No form, no required field on the first screen.
+    expect(fa).not.toContain("<form");
+    expect(fa).not.toContain("<input");
   });
 
   it("asks for consent before saving a location: the box starts unticked", () => {
-    const en = render("en", []);
+    const en = render("en", [], { initialStep: { kind: "existing" } });
+    expect(en).toContain("Add existing project");
     expect(en).toContain("Remember this folder&#x27;s location on this computer");
     expect(en).not.toMatch(/type="checkbox"[^>]*checked/);
     expect(en).toContain("never inside the project");
@@ -73,6 +91,7 @@ describe("project list screen", () => {
     expect(en).toContain("Location not saved");
     expect(en.match(/Forget location/g)?.length).toBe(1);
     expect(en.match(/>Open</g)?.length).toBe(2);
+    expect(en.match(/>Rename</g)?.length).toBe(2);
   });
 
   it("shows a clear error with Choose folder again for a moved folder", () => {
@@ -94,10 +113,62 @@ describe("project list screen", () => {
     expect(en).not.toContain("Choose folder again");
   });
 
-  it("keeps Create disabled until a name and location are given", () => {
-    const en = render("en", []);
-    expect(en).toMatch(/<button type="submit" disabled="">Create project<\/button>/);
+  it("keeps Create disabled until a location is chosen, never for a missing name", () => {
+    const step: StartStep = { kind: "new", path: "no-idea" };
+    const en = render("en", [], { initialStep: step });
+    expect(en).toMatch(/<button type="submit" class="start-create" disabled="">Create project<\/button>/);
     expect(en).toContain("No location chosen");
+    expect(en).toContain("Folder name:");
+    expect(en).toContain("New project");
+    // No idea yet: only the name and location are asked, not documents.
+    expect(en).not.toContain("What do you already have?");
+    expect(en).toMatch(/checked="" value="none"/);
+  });
+
+  it("asks what material exists only for an idea the user already has", () => {
+    const en = render("en", [], { initialStep: { kind: "new", path: "partial-idea" } });
+    expect(en).toContain("What do you already have?");
+    expect(en).toContain("Part of the project is already built or running");
+    expect(en).toMatch(/checked="" value="temporary"/);
+    const fa = render("fa", [], { initialStep: { kind: "new", path: "defined-idea" } });
+    expect(fa).toContain("چه چیزهایی از قبل داری؟");
+    expect(fa).toContain("نام پوشه:");
+  });
+});
+
+describe("start request", () => {
+  it("suggests a name answer per path and asks documents only with an idea", () => {
+    expect(defaultNameStatus("defined-idea")).toBe("definite");
+    expect(defaultNameStatus("partial-idea")).toBe("temporary");
+    expect(defaultNameStatus("no-idea")).toBe("none");
+    expect(asksDocuments("no-idea")).toBe(false);
+    expect(asksDocuments("partial-idea")).toBe(true);
+  });
+
+  it("turns an empty name into 'no name yet' and drops documents it did not ask", () => {
+    expect(buildStartRequest("defined-idea", "definite", "  ", "outline")).toEqual({
+      name: "",
+      start: { path: "defined-idea", name_status: "none", documents: "outline" },
+    });
+    expect(buildStartRequest("no-idea", "temporary", " Seed ", "files")).toEqual({
+      name: "Seed",
+      start: { path: "no-idea", name_status: "temporary" },
+    });
+  });
+});
+
+describe("start card", () => {
+  it("shows start answers open while the name is not settled, and nothing without answers", () => {
+    const html = renderToStaticMarkup(
+      <ProjectStartCard locale="fa" project={unsaved} onRename={vi.fn()} onUpdateStart={vi.fn()} />
+    );
+    expect(html).toContain("اطلاعات شروع پروژه");
+    expect(html).toContain("<details class=\"project-start\" open=\"\"");
+    expect(html).toContain("طرح یا مستندات اولیه دارم");
+    const none = renderToStaticMarkup(
+      <ProjectStartCard locale="fa" project={saved} onRename={vi.fn()} onUpdateStart={vi.fn()} />
+    );
+    expect(none).toBe("");
   });
 });
 

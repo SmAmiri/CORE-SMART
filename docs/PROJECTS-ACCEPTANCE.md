@@ -75,3 +75,20 @@ native GTK folder dialog through xdotool. Result: **30/30 checks passed**.
   component and its tests remain for now.
 - There is no "remove project from list" action; only "forget location".
 - The GUI run needs a D-Bus session and an X display; it is not wired into CI.
+
+## Start screen (ADR-0030, 2026-12-10)
+
+`scripts/e2e-projects.py` now starts on the start screen and covers the four
+paths. Result on a debug build under Xvfb: **43/43 checks passed** (first
+project: a read-only `/tmp` copy of a real project; all others synthetic).
+
+| Step | Checks | Result |
+|---|---|---|
+| First screen | asks "می‌خواهی چه چیزی را به وجود بیاوری؟"; four ways in; no input fields | pass |
+| Existing project | "continue a project" path opens the ADR-0028 add-existing flow unchanged | pass |
+| Definite name | folder named after the project; same name again refused, nothing changed | pass |
+| No idea, no name | documents not asked; real empty folder `پروژه جدید`; project opens; start card offered | pass |
+| Working name | shown as the project name; folder gets the next free default (`پروژه جدید ۲`); answers kept in `projects.json` | pass |
+| Restart | five projects listed; each reopens from its saved path, including the unnamed and working-name ones | pass |
+| Rename | folder name unchanged; renamed project reopens from its saved path | pass |
+| Existing flows | forget, unsaved path, moved folder, zero footprint all as before | pass |

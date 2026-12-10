@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Real-GUI acceptance run for project management (ADR-0028).
+"""Real-GUI acceptance run for the start screen and project management
+(ADR-0028, ADR-0030).
 
 Drives the built desktop binary through tauri-driver/WebKitWebDriver under a
 virtual X display, and answers the native GTK folder dialog with xdotool.
@@ -43,6 +44,15 @@ DATA = WORK / "data"
 SECOND = WORK / "existing" / "Synthetic Beta"
 NEW_PARENT = WORK / "new-projects"
 NEW_NAME = "Synthetic Gamma"
+QUESTION = "می‌خواهی چه چیزی را به وجود بیاوری؟"
+PATH_DEFINED = "ایدهٔ مشخصی دارم"
+PATH_PARTIAL = "ایده‌ای دارم، اما هنوز کامل نشده"
+PATH_NONE = "هنوز ایدهٔ مشخصی ندارم و می‌خواهم با کمک برنامه شکلش بدهم"
+PATH_EXISTING = "پروژه یا طرحی دارم و می‌خواهم ادامه‌اش بدهم"
+UNNAMED = "پروژه جدید"
+UNNAMED_2 = "پروژه جدید ۲"
+TEMP_NAME = "نهال موقت"
+RENAMED = "نهال"
 DISPLAY = ":97"
 
 results = []
@@ -206,11 +216,17 @@ def main():
     try:
         # ---- Session 1 ---------------------------------------------------
         d = start_driver()
-        wait_text(d, "پروژه‌ها")
-        shot(d, "projects-empty")
-        record("first screen is the project list", "افزودن پروژهٔ موجود" in text(d))
+        wait_text(d, QUESTION)
+        shot(d, "start-screen")
+        record("first screen asks the start question", QUESTION in text(d))
+        record("first screen offers the four ways in",
+               len(d.find_elements(By.CSS_SELECTOR, "button[data-start]")) == 4
+               and all(label in text(d) for label in [PATH_DEFINED, PATH_PARTIAL, PATH_NONE, PATH_EXISTING]))
+        record("first screen has no form to fill", not d.find_elements(By.CSS_SELECTOR, "input"))
 
         # 1. Open the first project and save its path.
+        click_button(d, PATH_EXISTING)
+        wait_text(d, "افزودن پروژهٔ موجود")
         tick_remember(d, ".projects-add")
         click_button(d, "افزودن پروژهٔ موجود")
         ok, title = answer_dialog(FIRST)
@@ -227,9 +243,11 @@ def main():
 
         # 2. Back to the list, add a second existing project.
         click_button(d, "تغییر پروژه")
-        wait_text(d, "پروژه‌ها")
-        record("Change project returns to the list", "افزودن پروژهٔ موجود" in text(d))
+        wait_text(d, QUESTION)
+        record("Change project returns to the start screen and the list", "پروژه‌ها" in text(d))
         record("first project listed with saved path", "مسیر ذخیره شده است" in row(d, first_name.split(":", 1)[-1].strip()).text)
+        click_button(d, PATH_EXISTING)
+        wait_text(d, "افزودن پروژهٔ موجود")
         tick_remember(d, ".projects-add")
         click_button(d, "افزودن پروژهٔ موجود")
         answer_dialog(SECOND)
@@ -247,9 +265,11 @@ def main():
                first_value not in board and (not marker or marker not in board),
                f"marker in first board: {bool(marker) and marker in first_board}")
 
-        # 4. Create a new project.
+        # 4. Create a new project with a definite name.
         click_button(d, "تغییر پروژه")
-        wait_text(d, "پروژهٔ جدید")
+        wait_text(d, QUESTION)
+        click_button(d, PATH_DEFINED)
+        wait_text(d, "نام پوشه")
         d.find_element(By.CSS_SELECTOR, "input[name=project-name]").send_keys(NEW_NAME)
         click_button(d, "انتخاب محل")
         answer_dialog(NEW_PARENT)
@@ -269,7 +289,9 @@ def main():
 
         # Creating over an existing folder is refused.
         click_button(d, "تغییر پروژه")
-        wait_text(d, "پروژهٔ جدید")
+        wait_text(d, QUESTION)
+        click_button(d, PATH_DEFINED)
+        wait_text(d, "نام پوشه")
         d.find_element(By.CSS_SELECTOR, "input[name=project-name]").send_keys(NEW_NAME)
         click_button(d, "انتخاب محل")
         answer_dialog(NEW_PARENT)
@@ -279,8 +301,52 @@ def main():
         shot(d, "create-existing-refused")
         record("creating over an existing folder shows a clear error", True)
         record("existing folder untouched", not any(new_folder.iterdir()))
+
+        # 4b. No idea and no name: a real default folder, then the project.
+        click_button(d, "بازگشت")
+        wait_text(d, QUESTION)
+        click_button(d, PATH_NONE)
+        wait_text(d, "نام پوشه")
+        record("no-idea path does not ask about documents", "چه چیزهایی از قبل داری؟" not in text(d))
+        click_button(d, "انتخاب محل")
+        answer_dialog(NEW_PARENT)
+        wait_text(d, str(NEW_PARENT))
+        tick_remember(d, ".projects-new")
+        shot(d, "no-idea-form")
+        click_button(d, "ساخت پروژه")
+        wait_text(d, "پروژهٔ فعال")
+        shot(d, "no-idea-dashboard")
+        unnamed = NEW_PARENT / UNNAMED
+        record("unnamed project gets a real default folder", unnamed.is_dir() and not any(unnamed.iterdir()))
+        record("unnamed project opens under its default name",
+               UNNAMED in d.find_element(By.CSS_SELECTOR, ".active-project").text)
+        record("start details card is offered inside the project",
+               bool(d.find_elements(By.CSS_SELECTOR, "details.project-start")))
+
+        # 4c. A temporary name: shown in the app, the folder keeps a default name.
+        click_button(d, "تغییر پروژه")
+        wait_text(d, QUESTION)
+        click_button(d, PATH_PARTIAL)
+        wait_text(d, "چه چیزهایی از قبل داری؟")
+        d.find_element(By.CSS_SELECTOR, "input[name=project-name]").send_keys(TEMP_NAME)
+        d.find_element(By.CSS_SELECTOR, "input[name=documents][value=outline]").click()
+        click_button(d, "انتخاب محل")
+        answer_dialog(NEW_PARENT)
+        wait_text(d, str(NEW_PARENT))
+        tick_remember(d, ".projects-new")
+        shot(d, "temporary-name-form")
+        click_button(d, "ساخت پروژه")
+        wait_text(d, "پروژهٔ فعال")
+        record("temporary name is the active project",
+               TEMP_NAME in d.find_element(By.CSS_SELECTOR, ".active-project").text)
+        record("temporary name does not name the folder",
+               (NEW_PARENT / UNNAMED_2).is_dir() and not (NEW_PARENT / TEMP_NAME).exists())
         reg = registry()
-        record("registry has three projects", reg and len(reg["projects"]) == 3)
+        temp_entry = next((p for p in reg["projects"] if p.get("display_name") == TEMP_NAME), None)
+        record("start answers kept in the registry",
+               temp_entry is not None and temp_entry.get("start", {}).get("documents") == "outline"
+               and temp_entry["start"]["name_status"] == "temporary")
+        record("registry has five projects", reg and len(reg["projects"]) == 5)
         d.quit()  # closes the app
 
         # 5. Restart and open saved projects without a dialog.
@@ -288,16 +354,32 @@ def main():
         wait_text(d, NEW_NAME)
         shot(d, "after-restart")
         listed = d.find_elements(By.CSS_SELECTOR, "li[data-project]")
-        record("after restart all three projects are listed", len(listed) == 3)
+        record("after restart all five projects are listed", len(listed) == 5)
         record("after restart saved-path state is kept",
                all("مسیر ذخیره شده است" in item.text for item in listed))
-        for name in [first_value, "Synthetic Beta", NEW_NAME]:
+        for name in [first_value, "Synthetic Beta", NEW_NAME, UNNAMED, TEMP_NAME]:
             click_button(d, "باز کردن", row(d, name))
             wait_text(d, "پروژهٔ فعال")
             record(f"reopened {name} without choosing a folder",
                    not dialog_windows() and name in d.find_element(By.CSS_SELECTOR, ".active-project").text)
             click_button(d, "تغییر پروژه")
             wait_text(d, "پروژه‌ها")
+
+        # 5b. Rename the unnamed project: the folder and its path stay.
+        click_button(d, "تغییر نام", row(d, UNNAMED))
+        field = d.find_element(By.CSS_SELECTOR, "input[name=project-display-name]")
+        field.clear()
+        field.send_keys(RENAMED)
+        click_button(d, "ذخیره", d.find_element(By.CSS_SELECTOR, "form.project-rename"))
+        wait_text(d, RENAMED)
+        shot(d, "after-rename")
+        record("rename keeps the folder name", (NEW_PARENT / UNNAMED).is_dir() and not (NEW_PARENT / RENAMED).exists())
+        click_button(d, "باز کردن", row(d, RENAMED))
+        wait_text(d, "پروژهٔ فعال")
+        record("renamed project reopens from its saved path",
+               not dialog_windows() and RENAMED in d.find_element(By.CSS_SELECTOR, ".active-project").text)
+        click_button(d, "تغییر پروژه")
+        wait_text(d, "پروژه‌ها")
 
         # 6. Forget one project's path.
         beta = row(d, "Synthetic Beta")
@@ -337,7 +419,7 @@ def main():
                NEW_NAME in d.find_element(By.CSS_SELECTOR, ".active-project").text)
         click_button(d, "تغییر پروژه")
         wait_text(d, "پروژه‌ها")
-        record("still exactly three projects", len(d.find_elements(By.CSS_SELECTOR, "li[data-project]")) == 3)
+        record("still exactly five projects", len(d.find_elements(By.CSS_SELECTOR, "li[data-project]")) == 5)
         d.quit()
     except Exception as error:  # noqa: BLE001
         record("run completed without exception", False, repr(error))

@@ -11,6 +11,9 @@ import {
   PROJECT_ERROR_CODES,
   projectErrorKey,
   reconnectProject,
+  renameProject,
+  startProject,
+  updateProjectStart,
 } from "./projects";
 import { translate } from "./i18n";
 
@@ -42,6 +45,24 @@ describe("project IPC", () => {
       name: "Gamma",
       lang: "fa",
       remember: false,
+    });
+    const request = {
+      name: "",
+      start: { path: "no-idea" as const, name_status: "none" as const },
+    };
+    await startProject("/synthetic", request, "fa", true);
+    expect(invoke).toHaveBeenLastCalledWith("start_project", {
+      parent: "/synthetic",
+      request,
+      lang: "fa",
+      remember: true,
+    });
+    await renameProject("p1", "Seed");
+    expect(invoke).toHaveBeenLastCalledWith("rename_project", { id: "p1", name: "Seed" });
+    await updateProjectStart("p1", request.start);
+    expect(invoke).toHaveBeenLastCalledWith("update_project_start", {
+      id: "p1",
+      start: request.start,
     });
   });
 });

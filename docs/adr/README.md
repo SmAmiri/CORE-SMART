@@ -63,3 +63,5 @@ with a profile in application data. If accepted it supersedes ADR-0016
 decision 3 only for paths the user explicitly chose to save.
 ADR-0029 (project dashboard over the plan → section → task chain) was
 proposed on 2026-12-09 and awaits the maintainer.
+ADR-0030 (start screen, start answers and display names) was proposed on
+2026-12-10 and awaits the maintainer.

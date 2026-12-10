@@ -12,7 +12,7 @@ use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{
     self, BoardProfileMapping, OnboardReport, ProfileSetupView, StatusPreview, TableSelection,
 };
-use crate::projects::{self, OpenedProject, ProjectSummary};
+use crate::projects::{self, OpenedProject, ProjectStart, ProjectSummary, StartRequest};
 use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
@@ -371,4 +371,39 @@ pub fn create_project(
         remember,
     )
     .map_err(|error| error.code().to_string())
+}
+
+/// Create a project from the start screen (ADR-0030): a real folder from the
+/// first moment, named by a definite name or a free default name.
+#[tauri::command]
+pub fn start_project(
+    parent: String,
+    request: StartRequest,
+    lang: String,
+    remember: bool,
+) -> std::result::Result<OpenedProject, String> {
+    projects::start_new(
+        &workspace::data_dir(),
+        &PathBuf::from(parent),
+        &request,
+        &lang,
+        remember,
+    )
+    .map_err(|error| error.code().to_string())
+}
+
+/// Rename a project inside CORE-SMART only; its folder is never renamed.
+#[tauri::command]
+pub fn rename_project(id: String, name: String) -> std::result::Result<ProjectSummary, String> {
+    projects::rename(&workspace::data_dir(), &id, &name).map_err(|error| error.code().to_string())
+}
+
+/// Complete or change a project's start answers; nothing is written into it.
+#[tauri::command]
+pub fn update_project_start(
+    id: String,
+    start: ProjectStart,
+) -> std::result::Result<ProjectSummary, String> {
+    projects::update_start(&workspace::data_dir(), &id, start)
+        .map_err(|error| error.code().to_string())
 }

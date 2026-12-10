@@ -2,6 +2,24 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## Start screen (ADR-0030, proposed) - 2026-12-10
+
+### Added
+
+- The desktop opens on "What do you want to bring to life?" with four ways
+  in: a clear idea, an incomplete idea, no idea yet, or an existing project.
+  A small sapling mark is the only decoration.
+- New projects ask only what the chosen path needs: the name status
+  (definite, working name, none) and, for the two idea paths, what material
+  already exists. Only a location is required.
+- Every new project gets a real folder at once. A definite name names the
+  folder; a working name or no name uses the first free default folder name
+  ("پروژه جدید", "پروژه جدید ۲", ...).
+- A display name kept apart from the folder: "Rename" in the list and in the
+  project changes only CORE-SMART's own data; the folder and its path stay.
+- Start answers are kept in `projects.json` and can be completed later from
+  a card inside the project.
+
 ## Project management (ADR-0028, proposed) - 2026-12-09
 
 ### Added
