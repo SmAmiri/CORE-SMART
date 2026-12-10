@@ -12,6 +12,7 @@ use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{
     self, BoardProfileMapping, OnboardReport, ProfileSetupView, StatusPreview, TableSelection,
 };
+use crate::projects::{self, OpenedProject, ProjectSummary};
 use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
@@ -305,4 +306,61 @@ pub fn save_wizard_manifest(root: String, text: String) -> std::result::Result<(
 #[tauri::command]
 pub fn export_wizard_manifest(root: String, text: String) -> std::result::Result<(), String> {
     wizard::export(&PathBuf::from(root), &text).map_err(|error| error.to_string())
+}
+
+/// Registered projects, newest first; paths are never returned (ADR-0028).
+#[tauri::command]
+pub fn list_projects() -> std::result::Result<Vec<ProjectSummary>, String> {
+    projects::list(&workspace::data_dir()).map_err(|error| error.code().to_string())
+}
+
+/// Open an existing folder and register it; its path is saved only on consent.
+#[tauri::command]
+pub fn add_existing_project(
+    path: String,
+    remember: bool,
+) -> std::result::Result<OpenedProject, String> {
+    projects::add_existing(&workspace::data_dir(), &PathBuf::from(path), remember)
+        .map_err(|error| error.code().to_string())
+}
+
+/// Open a registered project from its saved path.
+#[tauri::command]
+pub fn open_saved_project(id: String) -> std::result::Result<OpenedProject, String> {
+    projects::open_saved(&workspace::data_dir(), &id).map_err(|error| error.code().to_string())
+}
+
+/// Point a registered project at a folder the user chose again.
+#[tauri::command]
+pub fn reconnect_project(
+    id: String,
+    path: String,
+    remember: bool,
+) -> std::result::Result<OpenedProject, String> {
+    projects::reconnect(&workspace::data_dir(), &id, &PathBuf::from(path), remember)
+        .map_err(|error| error.code().to_string())
+}
+
+/// Clear one project's saved path; the entry and its files stay.
+#[tauri::command]
+pub fn forget_project_path(id: String) -> std::result::Result<ProjectSummary, String> {
+    projects::forget_path(&workspace::data_dir(), &id).map_err(|error| error.code().to_string())
+}
+
+/// Create one empty folder, save its profile in application data, register it.
+#[tauri::command]
+pub fn create_project(
+    parent: String,
+    name: String,
+    lang: String,
+    remember: bool,
+) -> std::result::Result<OpenedProject, String> {
+    projects::create_new(
+        &workspace::data_dir(),
+        &PathBuf::from(parent),
+        &name,
+        &lang,
+        remember,
+    )
+    .map_err(|error| error.code().to_string())
 }

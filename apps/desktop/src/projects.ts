@@ -1,0 +1,90 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { OpenedProject } from "./generated/OpenedProject";
+import type { ProjectSummary } from "./generated/ProjectSummary";
+
+export function listProjects(): Promise<ProjectSummary[]> {
+  return invoke<ProjectSummary[]>("list_projects");
+}
+
+export function addExistingProject(path: string, remember: boolean): Promise<OpenedProject> {
+  return invoke<OpenedProject>("add_existing_project", { path, remember });
+}
+
+export function openSavedProject(id: string): Promise<OpenedProject> {
+  return invoke<OpenedProject>("open_saved_project", { id });
+}
+
+export function reconnectProject(
+  id: string,
+  path: string,
+  remember: boolean
+): Promise<OpenedProject> {
+  return invoke<OpenedProject>("reconnect_project", { id, path, remember });
+}
+
+export function forgetProjectPath(id: string): Promise<ProjectSummary> {
+  return invoke<ProjectSummary>("forget_project_path", { id });
+}
+
+export function createProject(
+  parent: string,
+  name: string,
+  lang: string,
+  remember: boolean
+): Promise<OpenedProject> {
+  return invoke<OpenedProject>("create_project", { parent, name, lang, remember });
+}
+
+/** Error codes the backend returns (projects.rs `ProjectError::code`). */
+export const PROJECT_ERROR_CODES = [
+  "project-not-found",
+  "project-path-not-saved",
+  "project-folder-missing",
+  "project-not-a-directory",
+  "project-already-registered",
+  "project-invalid-name",
+  "project-parent-missing",
+  "project-folder-exists",
+  "project-create-failed",
+  "project-profile-failed",
+  "project-registry-corrupt",
+  "project-registry-write",
+  "project-open-failed",
+] as const;
+
+export type ProjectErrorCode = (typeof PROJECT_ERROR_CODES)[number];
+
+export function projectErrorCode(error: unknown): ProjectErrorCode {
+  return typeof error === "string" && (PROJECT_ERROR_CODES as readonly string[]).includes(error)
+    ? (error as ProjectErrorCode)
+    : "project-open-failed";
+}
+
+/** The localized message id for a backend error. */
+export function projectErrorKey(error: unknown): string {
+  return `error-${projectErrorCode(error)}`;
+}
+
+/** Errors the user resolves by choosing the project's folder again. */
+export function needsFolder(code: ProjectErrorCode): boolean {
+  return (
+    code === "project-path-not-saved" ||
+    code === "project-folder-missing" ||
+    code === "project-not-a-directory"
+  );
+}
+
+/**
+ * Guards against late responses: every project switch takes a new ticket, and
+ * a result is applied only while its ticket is still the current one.
+ */
+export function createSessionGate(): {
+  next: () => number;
+  isCurrent: (ticket: number) => boolean;
+} {
+  let current = 0;
+  return {
+    next: () => ++current,
+    isCurrent: (ticket) => ticket === current,
+  };
+}

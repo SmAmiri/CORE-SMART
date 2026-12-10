@@ -4,6 +4,7 @@ mod commands;
 mod decision;
 mod m7;
 mod onboard;
+mod projects;
 mod review;
 mod search;
 mod wizard;
@@ -16,6 +17,12 @@ pub fn run() {
             commands::app_info,
             commands::open_workspace,
             commands::list_recent_workspaces,
+            commands::list_projects,
+            commands::add_existing_project,
+            commands::open_saved_project,
+            commands::reconnect_project,
+            commands::forget_project_path,
+            commands::create_project,
             commands::cockpit_view,
             commands::board_view,
             commands::search_view,

@@ -29,6 +29,7 @@
 | [0025](0025-m9-task-status-change-through-reviewable-proposals.md) | M9 task status change through reviewable proposals; four-card slicing | Accepted |
 | [0026](0026-external-local-project-profiles-for-manifest-free-board-bindings.md) | Saved-manifest external profiles supply manifest-free board bindings; additive fingerprints | Accepted |
 | [0027](0027-front-matter-status-as-a-write-type.md) | Front-matter status as a reviewable write type | Accepted |
+| [0028](0028-project-registry-opt-in-paths-and-new-project-folders.md) | Project registry, opt-in saved paths and new project folders | Proposed |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
@@ -55,3 +56,8 @@ ADR-0027 was accepted on 2026-12-06: clauses 1 to 11 as written and clause 12
 with the amendment that its four cards are sub-cards of one combined card,
 each with its own commit and CI run. It adds one front-matter write type and
 supersedes no accepted decision.
+
+ADR-0028 is Proposed (2026-12-09): a project registry in application data,
+opt-in saved paths with per-project forget, and new projects as empty folders
+with a profile in application data. If accepted it supersedes ADR-0016
+decision 3 only for paths the user explicitly chose to save.

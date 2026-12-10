@@ -2,6 +2,29 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## Project management (ADR-0028, proposed) - 2026-12-09
+
+### Added
+
+- A project list is the desktop's first screen. Existing folders are added
+  with "Add existing project"; their location is saved only when the user
+  ticks "Remember this folder's location" (unticked by default) and kept in
+  `CORE-SMART Data/projects.json`, never in the project.
+- Saved projects reopen from the list without the folder dialog; projects
+  without a saved location ask for the folder again. "Forget location" clears
+  one project's path and keeps the project in the list.
+- A moved or deleted folder shows a clear error with "Choose folder again",
+  which re-points the same project (refused if the folder already belongs to
+  another project).
+- "New project" creates one empty folder at a chosen location and saves a
+  minimal profile in application data; nothing is written inside the folder.
+  An existing target or a failed step registers nothing and leaves no folder.
+- "Change project" returns to the list; the dashboard is rebuilt for each
+  project, the active project's name is always shown, and late responses of
+  a previous project are dropped.
+- Rust tests for the registry, the frontend IPC/state tests, and
+  `scripts/e2e-projects.py`, a real-GUI run through tauri-driver.
+
 ## Persian UX and localisation - 2026-12-07
 
 ### Changed
