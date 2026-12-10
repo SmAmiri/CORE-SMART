@@ -92,8 +92,13 @@ fn now_ms() -> u64 {
 
 /// Build the hub view from a workspace without touching the project.
 pub fn open(root: &Path) -> Result<HubView> {
+    open_in(root, &data_dir())
+}
+
+/// Same as [`open`], resolving saved profiles from an explicit data directory.
+pub fn open_in(root: &Path, data_dir: &Path) -> Result<HubView> {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let Some(resolution) = coresmart_core::profile::try_resolve(&root, &data_dir())? else {
+    let Some(resolution) = coresmart_core::profile::try_resolve(&root, data_dir)? else {
         return Ok(HubView {
             name: String::new(),
             lang: String::new(),

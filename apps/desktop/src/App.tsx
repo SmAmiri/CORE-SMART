@@ -7,7 +7,8 @@ import type { AppInfo } from "./generated/AppInfo";
 import type { DecisionTarget } from "./generated/DecisionTarget";
 import type { ProposalView } from "./generated/ProposalView";
 import type { HubView } from "./generated/HubView";
-import type { RecentWorkspace } from "./generated/RecentWorkspace";
+import type { ProjectSummary } from "./generated/ProjectSummary";
+import type { OpenedProject } from "./generated/OpenedProject";
 import type { ReviewQueue } from "./generated/ReviewQueue";
 import type { BindingInput } from "./generated/BindingInput";
 import type { ManifestDraft } from "./generated/ManifestDraft";
@@ -15,7 +16,7 @@ import type { PackChoice } from "./generated/PackChoice";
 import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
 import { BoardSetup } from "./BoardSetup";
-import { FirstUse } from "./FirstUse";
+import { ActiveProject, ProjectsScreen, type ProjectRowError } from "./ProjectsScreen";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -59,19 +60,45 @@ import {
 } from "./i18n";
 import { AutoValue, BidiText, CodeValue, PathValue } from "./bidi";
 import { getAppInfo } from "./ipc";
-import { listRecentWorkspaces, openWorkspace, pickDirectory } from "./workspace";
+import { openWorkspace, pickDirectory } from "./workspace";
+import {
+  addExistingProject,
+  createProject,
+  createSessionGate,
+  forgetProjectPath,
+  listProjects,
+  needsFolder,
+  openSavedProject,
+  projectErrorCode,
+  projectErrorKey,
+  reconnectProject,
+} from "./projects";
 import { searchOpen, searchRebuild, searchView } from "./search";
 import { SearchPanel } from "./SearchPanel";
 import type { SearchView } from "./generated/SearchView";
 import type { SearchHitView } from "./generated/SearchHitView";
 
-export function App() {
-  const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
-  const [info, setInfo] = useState<AppInfo | null>(null);
-  const [view, setView] = useState<HubView | null>(null);
-  const [recent, setRecent] = useState<RecentWorkspace[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [rootPath, setRootPath] = useState<string | null>(null);
+/**
+ * One project's dashboard. The shell mounts it with a fresh key for every
+ * project it opens, so no state of a previous project (search, board,
+ * selections, drafts) survives a switch, and a response that arrives after
+ * the switch lands on an unmounted component and changes nothing.
+ */
+function Dashboard({
+  locale,
+  initialRoot,
+  initialView,
+  activeName,
+  onChangeProject,
+}: {
+  locale: Locale;
+  initialRoot: string;
+  initialView: HubView;
+  activeName: string;
+  onChangeProject: () => void;
+}) {
+  const [view, setView] = useState<HubView>(initialView);
+  const [rootPath] = useState<string | null>(initialRoot);
   const [bindingId, setBindingId] = useState("");
   const [target, setTarget] = useState<DecisionTarget | null>(null);
   const [draft, setDraft] = useState("");
@@ -124,28 +151,6 @@ export function App() {
   const [searchFile, setSearchFile] = useState<{ relative: string; text: string; line: number } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    let mounted = true;
-    void getAppInfo()
-      .then((value) => {
-        if (mounted) setInfo(value);
-      })
-      .catch(() => undefined);
-    void listRecentWorkspaces()
-      .then((items) => {
-        if (mounted) setRecent(items);
-      })
-      .catch(() => undefined);
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  // The document root owns lang and dir, not only the app container: the
-  // browser, native controls and screen readers all read it from there.
-  useEffect(() => {
-    applyDocumentLocale(locale);
-  }, [locale]);
 
   useEffect(() => {
     function onShortcut(event: KeyboardEvent): void {
@@ -392,32 +397,6 @@ export function App() {
     }
   }
 
-  async function handleOpen(): Promise<void> {
-    setFailed(false);
-    setApproval(null);
-    const path = await pickDirectory();
-    if (!path) return;
-    try {
-      const opened = await openWorkspace(path);
-      setRootPath(path);
-      setView(opened);
-      setGitStates({});
-      setCockpit(null);
-      setCockpitError(null);
-      setBoard(null);
-      setBoardError(null);
-      setScreen("hub");
-      const writable = opened.bindings.find(
-        (binding) => binding.kind === "field" || binding.kind === "table"
-      );
-      setBindingId(writable?.id ?? "");
-      setTarget(null);
-      setRecent(await listRecentWorkspaces());
-    } catch {
-      setFailed(true);
-    }
-  }
-
   async function handleCockpit(): Promise<void> {
     if (!rootPath) return;
     try {
@@ -613,35 +592,8 @@ export function App() {
   }
 
   return (
-    <main className="shell" dir={textDirection(locale)} lang={locale}>
-      <header className="shell-header">
-        <h1>{translate(locale, "app-name")}</h1>
-        <p>{translate(locale, "app-tagline")}</p>
-        <label className="language-switch">
-          {translate(locale, "language-label")}
-          <select value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>
-            <option value="fa">{translate(locale, "language-fa")}</option>
-            <option value="en">{translate(locale, "language-en")}</option>
-          </select>
-        </label>
-      </header>
-      {failed ? <p role="alert">{translate(locale, "error-open-workspace")}</p> : null}
-      {view === null ? (
-        <div>
-          <FirstUse
-            locale={locale}
-            recent={recent}
-            onOpen={() => void handleOpen()}
-            onLocale={setLocale}
-          />
-          {info ? (
-            <p>
-              <CodeValue>{info.version}</CodeValue>
-            </p>
-          ) : null}
-        </div>
-      ) : (
         <section className="shell-status">
+          <ActiveProject locale={locale} name={activeName} />
           <h2>
             {view.has_manifest ? (
               <AutoValue>{view.name}</AutoValue>
@@ -654,8 +606,8 @@ export function App() {
               />
             )}
           </h2>
-          <button type="button" onClick={() => { setView(null); setScreen("hub"); }}>
-            {translate(locale, "hub-back")}
+          <button type="button" onClick={onChangeProject}>
+            {translate(locale, "action-change-project")}
           </button>
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleReview()}>
@@ -1298,6 +1250,189 @@ export function App() {
               </section>
             ) : null}
         </section>
+  );
+}
+
+type Active = { key: number; opened: OpenedProject };
+
+/**
+ * The shell: the project list, the language switch and the one dashboard of
+ * the active project. Every open or switch takes a ticket from the session
+ * gate; a result whose ticket is stale is dropped, so a slow response for one
+ * project can never replace the project the user chose after it.
+ */
+export function App() {
+  const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
+  const [info, setInfo] = useState<AppInfo | null>(null);
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [active, setActive] = useState<Active | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [rowError, setRowError] = useState<ProjectRowError | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const gate = useRef(createSessionGate());
+
+  async function refreshProjects(): Promise<void> {
+    try {
+      setProjects(await listProjects());
+    } catch (error) {
+      setListError(projectErrorKey(error));
+    }
+  }
+
+  useEffect(() => {
+    let mounted = true;
+    void getAppInfo()
+      .then((value) => {
+        if (mounted) setInfo(value);
+      })
+      .catch(() => undefined);
+    void listProjects()
+      .then((items) => {
+        if (mounted) setProjects(items);
+      })
+      .catch((error) => {
+        if (mounted) setListError(projectErrorKey(error));
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // The document root owns lang and dir, not only the app container: the
+  // browser, native controls and screen readers all read it from there.
+  useEffect(() => {
+    applyDocumentLocale(locale);
+  }, [locale]);
+
+  function resetMessages(): void {
+    setRowError(null);
+    setListError(null);
+    setNotice(null);
+  }
+
+  /** Run one project-opening call; apply it only if it is still current. */
+  async function run(
+    call: () => Promise<OpenedProject | null>,
+    onError: (error: unknown) => void
+  ): Promise<void> {
+    const ticket = gate.current.next();
+    resetMessages();
+    setBusy(true);
+    try {
+      const opened = await call();
+      if (!gate.current.isCurrent(ticket)) return;
+      if (opened) setActive({ key: ticket, opened });
+    } catch (error) {
+      if (gate.current.isCurrent(ticket)) onError(error);
+    } finally {
+      if (gate.current.isCurrent(ticket)) {
+        setBusy(false);
+        await refreshProjects();
+      }
+    }
+  }
+
+  function rowFailure(project: ProjectSummary) {
+    return (error: unknown) => {
+      const code = projectErrorCode(error);
+      setRowError({ id: project.id, key: projectErrorKey(error), reselect: needsFolder(code) });
+    };
+  }
+
+  function handleAddExisting(remember: boolean): void {
+    void run(async () => {
+      const path = await pickDirectory();
+      return path ? addExistingProject(path, remember) : null;
+    }, (error) => setListError(projectErrorKey(error)));
+  }
+
+  function handleReselect(project: ProjectSummary, remember: boolean): void {
+    void run(async () => {
+      const path = await pickDirectory();
+      return path ? reconnectProject(project.id, path, remember) : null;
+    }, rowFailure(project));
+  }
+
+  function handleOpen(project: ProjectSummary, remember: boolean): void {
+    if (!project.path_saved) {
+      // No saved location: ask for the folder, as the user chose.
+      handleReselect(project, remember);
+      return;
+    }
+    void run(() => openSavedProject(project.id), rowFailure(project));
+  }
+
+  function handleForget(project: ProjectSummary): void {
+    resetMessages();
+    void forgetProjectPath(project.id)
+      .then(() => {
+        setNotice(translate(locale, "projects-forgotten", { name: project.name }));
+        return refreshProjects();
+      })
+      .catch(rowFailure(project));
+  }
+
+  function handleCreate(name: string, parent: string, remember: boolean): void {
+    void run(
+      () => createProject(parent, name, locale, remember),
+      (error) => setListError(projectErrorKey(error))
+    );
+  }
+
+  function handleChangeProject(): void {
+    // A new ticket makes every pending open stale before the list returns.
+    gate.current.next();
+    setBusy(false);
+    setActive(null);
+    resetMessages();
+    void refreshProjects();
+  }
+
+  return (
+    <main className="shell" dir={textDirection(locale)} lang={locale}>
+      <header className="shell-header">
+        <h1>{translate(locale, "app-name")}</h1>
+        <p>{translate(locale, "app-tagline")}</p>
+        <label className="language-switch">
+          {translate(locale, "language-label")}
+          <select value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>
+            <option value="fa">{translate(locale, "language-fa")}</option>
+            <option value="en">{translate(locale, "language-en")}</option>
+          </select>
+        </label>
+      </header>
+      {active === null ? (
+        <div>
+          <ProjectsScreen
+            locale={locale}
+            projects={projects}
+            busy={busy}
+            rowError={rowError}
+            error={listError}
+            notice={notice}
+            onAddExisting={handleAddExisting}
+            onOpen={handleOpen}
+            onReselect={handleReselect}
+            onForget={handleForget}
+            onPickLocation={pickDirectory}
+            onCreate={handleCreate}
+          />
+          {info ? (
+            <p>
+              <CodeValue>{info.version}</CodeValue>
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <Dashboard
+          key={active.key}
+          locale={locale}
+          initialRoot={active.opened.path}
+          initialView={active.opened.view}
+          activeName={active.opened.project.name}
+          onChangeProject={handleChangeProject}
+        />
       )}
     </main>
   );
