@@ -1,11 +1,11 @@
 # ADR-0029: Project list, re-opening a listed project and creating a new project
 
-- Status: Proposed (2026-12-09)
+- Status: Accepted (2026-12-09, maintainer): option 1B for question 1 and
+  option 2A for question 2, with the maintainer's acceptance criteria below.
 - Date: 2026-12-09
 - Basis: ADR-0005, ADR-0006, ADR-0008, ADR-0016, ADR-0026, ADR-0028
-- Maintainer decision: pending. Questions 1 and 2 are open. The proposing
-  branch implements only what accepted decisions already allow (see "What the
-  branch does now"); nothing below is decided by that implementation.
+- Supersedes: ADR-0016 clause 3 for projects whose folder the person chose to
+  remember; amends ADR-0016 clause 4 for the explicit "create project" action.
 
 ## Context
 
@@ -80,6 +80,33 @@ opt-in keeps the default as private as today.
 
 Recommendation: 2A now, with 2C available as today's opt-in; 2B as its own
 ADR once the maintainer defines the template set.
+
+## Decision
+
+1. **Remembered folders (1B).** A listed project's folder path is stored only
+   after an explicit "remember" action (on the open project, or the checkbox
+   when creating one). Paths live in `CORE-SMART Data/project-paths.json`,
+   keyed by path hash; the recent list keeps hashes and names only. A
+   remembered project opens from the list without a folder dialog; any other
+   listed project asks for its folder and opens only on a hash match.
+2. **Forget.** "Forget folder" removes only the stored path. The list entry,
+   the saved profile and the project's files stay.
+3. **Moved or deleted folder.** A remembered path whose folder is gone or no
+   longer hashes to the project is reported in plain words; choosing the folder
+   again re-links the project: its saved profile and list entry move to the new
+   path hash. Re-linking is refused while the old folder still exists, and onto
+   a folder that is already listed or has its own profile.
+4. **New project (2A).** The person gives a name (a single folder name) and a
+   location. The app creates exactly one empty folder there and saves a profile
+   in `CORE-SMART Data` with the project name, the interface language and the
+   built-in packs, and no bindings. Nothing is written inside the folder. An
+   existing file or folder of that name is never reused or overwritten. If the
+   profile or the list entry cannot be saved, the profile and the empty folder
+   are removed and the project is not listed.
+5. **Switching.** Every per-project screen state is re-mounted on each open or
+   switch; a late answer from the previous project cannot reach the new one.
+6. **Bound.** The list keeps the 32 most recent projects; a remembered path of
+   a project that leaves the list is dropped with it.
 
 ## Consequences
 

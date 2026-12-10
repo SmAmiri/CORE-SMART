@@ -5,6 +5,7 @@ mod dashboard;
 mod decision;
 mod m7;
 mod onboard;
+mod projects;
 mod review;
 mod search;
 mod wizard;
@@ -18,6 +19,11 @@ pub fn run() {
             commands::open_workspace,
             commands::list_recent_workspaces,
             commands::workspace_hash,
+            commands::locate_project,
+            commands::remember_project,
+            commands::forget_project,
+            commands::relink_project,
+            commands::create_project,
             commands::cockpit_view,
             commands::dashboard_view,
             commands::board_view,

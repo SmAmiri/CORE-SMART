@@ -68,8 +68,8 @@ describe("first-use experience", () => {
 
 describe("projects screen", () => {
   const listed = [
-    { hash: "a".repeat(64), name: "پروژه نمونه", opened_at: 1765267200000n },
-    { hash: "b".repeat(64), name: "Second Synthetic", opened_at: 1765180800000n },
+    { hash: "a".repeat(64), name: "پروژه نمونه", opened_at: 1765267200000n, remembered: true },
+    { hash: "b".repeat(64), name: "Second Synthetic", opened_at: 1765180800000n, remembered: false },
   ];
 
   it("offers opening or adding an existing project and lists known projects", () => {
@@ -82,8 +82,12 @@ describe("projects screen", () => {
     expect(fa).toContain("پروژه نمونه");
     expect(fa).toContain("Second Synthetic");
     expect(fa).toContain("مسیر پوشه‌ها ذخیره نمی‌شود");
-    // One open button per listed project plus the folder picker.
-    expect(fa.match(/<button/g)?.length).toBe(listed.length + 1);
+    // Open per project, forget only for the remembered one, the folder picker,
+    // the location picker and the create button.
+    expect(fa.match(/باز کردن پروژه نمونه|باز کردن <bdi[^>]*>پروژه نمونه/g)?.length).toBe(1);
+    expect(fa.match(/فراموش کردن مسیر/g)?.length).toBe(1);
+    expect(fa).toContain("مسیر ذخیره شده");
+    expect(fa.match(/<button/g)?.length).toBe(listed.length + 1 + 1 + 2);
   });
 
   it("says plainly when the list is empty", () => {
@@ -96,11 +100,45 @@ describe("projects screen", () => {
 
   it("reports a folder that is not the chosen project without opening it", () => {
     const fa = renderToStaticMarkup(
-      <FirstUse locale="fa" recent={listed} onOpen={vi.fn()} onLocale={vi.fn()} mismatch="پروژه نمونه" />
+      <FirstUse locale="fa" recent={listed} onOpen={vi.fn()} onLocale={vi.fn()} problem={{ kind: "mismatch", item: listed[0] }} />
     );
     expect(fa).toContain('role="alert"');
     expect(fa).toContain("پروژه نمونه");
     expect(fa).toContain("چیزی باز نشد");
+  });
+
+  it("reports a moved or deleted folder and offers choosing it again", () => {
+    const fa = renderToStaticMarkup(
+      <FirstUse locale="fa" recent={listed} onOpen={vi.fn()} onLocale={vi.fn()} problem={{ kind: "missing", item: listed[0] }} />
+    );
+    expect(fa).toContain("پیدا نشد؛ شاید جابه‌جا یا حذف شده باشد");
+    expect(fa).toContain("انتخاب دوبارهٔ پوشه");
+  });
+
+  it("offers a new project with name, location and an explicit remember choice", () => {
+    const fa = renderToStaticMarkup(
+      <FirstUse locale="fa" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} parent="/synthetic/parent" />
+    );
+    expect(fa).toContain("پروژهٔ جدید");
+    expect(fa).toContain("نام پروژه");
+    expect(fa).toContain("انتخاب محل");
+    expect(fa).toContain("/synthetic/parent");
+    expect(fa).toContain("مسیر این پروژه ذخیره شود");
+    // The remember box starts unticked: a path is stored only on explicit choice.
+    expect(fa).not.toContain("checked");
+    // No name yet, so the create button is disabled.
+    expect(fa).toMatch(/<button type="submit" disabled="">ساخت پروژه<\/button>/);
+  });
+
+  it("shows each project error as a sentence in both locales", () => {
+    for (const code of ["exists", "bad-name", "parent-missing", "profile-failed", "already-listed", "failed"] as const) {
+      const en = renderToStaticMarkup(<FirstUse locale="en" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} error={code} />);
+      const fa = renderToStaticMarkup(<FirstUse locale="fa" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} error={code} />);
+      expect(en).not.toContain(`project-error-${code}`);
+      expect(fa).not.toContain(`project-error-${code}`);
+    }
+    const fa = renderToStaticMarkup(<FirstUse locale="fa" recent={[]} onOpen={vi.fn()} onLocale={vi.fn()} error="exists" />);
+    expect(fa).toContain("چیزی تغییر نکرد");
   });
 });
 

@@ -15,7 +15,7 @@ import type { PackChoice } from "./generated/PackChoice";
 import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
 import { BoardSetup } from "./BoardSetup";
-import { FirstUse } from "./FirstUse";
+import { FirstUse, type NewProjectRequest, type ProjectProblem } from "./FirstUse";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -62,7 +62,20 @@ import {
 } from "./i18n";
 import { AutoValue, BidiText, CodeValue, PathValue } from "./bidi";
 import { getAppInfo } from "./ipc";
-import { listRecentWorkspaces, matchesListed, openWorkspace, pickDirectory, workspaceHash } from "./workspace";
+import {
+  createProject,
+  forgetProject,
+  listRecentWorkspaces,
+  locateProject,
+  matchesListed,
+  openWorkspace,
+  pickDirectory,
+  projectErrorCode,
+  relinkProject,
+  rememberProject,
+  workspaceHash,
+  type ProjectErrorCode,
+} from "./workspace";
 import { searchOpen, searchRebuild, searchView } from "./search";
 import { SearchPanel } from "./SearchPanel";
 import type { SearchView } from "./generated/SearchView";
@@ -104,7 +117,11 @@ function Workspace({
   onOpenProject: (path: string) => void;
   onLeaveProject: () => void;
 }) {
-  const [mismatch, setMismatch] = useState<string | null>(null);
+  const [problem, setProblem] = useState<ProjectProblem | null>(null);
+  const [projectError, setProjectError] = useState<ProjectErrorCode | null>(null);
+  const [newParent, setNewParent] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [currentHash, setCurrentHash] = useState<string | null>(null);
   // StrictMode runs mount effects twice in development; open the project once.
   const openedInitial = useRef(false);
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -256,6 +273,8 @@ function Workspace({
       active = false;
     };
   }, [rootPath, bindingId]);
+
+  const currentEntry = recent.find((item) => item.hash === currentHash) ?? null;
 
   const writableBindings = view?.bindings.filter(
     (binding) => binding.kind === "field" || binding.kind === "table"
@@ -446,24 +465,99 @@ function Workspace({
     }
   }
 
+  function clearProjectMessages(): void {
+    setProblem(null);
+    setProjectError(null);
+    setFailed(false);
+  }
+
   /** Pick a folder: an existing project is opened, or added once set up. */
   async function handleOpen(): Promise<void> {
-    setMismatch(null);
+    clearProjectMessages();
     const path = await pickDirectory();
     if (path) onOpenProject(path);
   }
 
-  /** Re-open a listed project: the folder picked again must have its hash. */
+  /**
+   * Re-open a listed project: by its remembered folder when the person chose
+   * to remember it, otherwise by picking the folder again and checking its hash.
+   */
   async function handleReopen(item: RecentWorkspace): Promise<void> {
-    setMismatch(null);
-    setFailed(false);
-    const path = await pickDirectory();
-    if (!path) return;
+    clearProjectMessages();
     try {
+      const location = await locateProject(item.hash);
+      if (location.state === "ready") {
+        onOpenProject(location.path);
+        return;
+      }
+      if (location.state === "missing") {
+        setProblem({ kind: "missing", item });
+        return;
+      }
+      const path = await pickDirectory();
+      if (!path) return;
       if (matchesListed(item.hash, await workspaceHash(path))) onOpenProject(path);
-      else setMismatch(item.name);
-    } catch {
-      setFailed(true);
+      else setProblem({ kind: "mismatch", item });
+    } catch (error) {
+      setProjectError(projectErrorCode(error));
+    }
+  }
+
+  /** A moved project: the folder picked now takes over its profile and entry. */
+  async function handleRelink(item: RecentWorkspace): Promise<void> {
+    clearProjectMessages();
+    const path = await pickDirectory();
+    if (!path) {
+      setProblem({ kind: "missing", item });
+      return;
+    }
+    try {
+      await relinkProject(item.hash, path);
+      onOpenProject(path);
+    } catch (error) {
+      setProblem({ kind: "missing", item });
+      setProjectError(projectErrorCode(error));
+    }
+  }
+
+  async function handleForget(hash: string): Promise<void> {
+    setProjectError(null);
+    try {
+      await forgetProject(hash);
+      setRecent(await listRecentWorkspaces());
+    } catch (error) {
+      setProjectError(projectErrorCode(error));
+    }
+  }
+
+  async function handleRemember(): Promise<void> {
+    if (!rootPath) return;
+    setProjectError(null);
+    try {
+      await rememberProject(rootPath);
+      setRecent(await listRecentWorkspaces());
+    } catch (error) {
+      setProjectError(projectErrorCode(error));
+    }
+  }
+
+  async function handleChooseParent(): Promise<void> {
+    const path = await pickDirectory();
+    if (path) setNewParent(path);
+  }
+
+  /** New project: an empty folder plus its profile; then its dashboard opens. */
+  async function handleCreate(request: NewProjectRequest): Promise<void> {
+    clearProjectMessages();
+    setCreating(true);
+    try {
+      const path = await createProject(request.parent, request.name, locale, request.remember);
+      onOpenProject(path);
+    } catch (error) {
+      setProjectError(projectErrorCode(error));
+      setRecent(await listRecentWorkspaces().catch(() => recent));
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -473,6 +567,7 @@ function Workspace({
     try {
       const opened = await openWorkspace(path);
       setRootPath(path);
+      setCurrentHash(await workspaceHash(path).catch(() => null));
       setView(opened);
       setGitStates({});
       setCockpit(null);
@@ -740,8 +835,15 @@ function Workspace({
             recent={recent}
             onOpen={() => void handleOpen()}
             onReopen={(item) => void handleReopen(item)}
+            onForget={(item) => void handleForget(item.hash)}
+            onRelink={(item) => void handleRelink(item)}
+            onChooseParent={() => void handleChooseParent()}
+            onCreate={(request) => void handleCreate(request)}
             onLocale={setLocale}
-            mismatch={mismatch}
+            problem={problem}
+            error={projectError}
+            parent={newParent}
+            busy={creating}
           />
           {info ? (
             <p>
@@ -771,6 +873,18 @@ function Workspace({
           <button type="button" onClick={onLeaveProject}>
             {translate(locale, "action-switch-project")}
           </button>
+          {currentEntry ? (
+            currentEntry.remembered ? (
+              <button type="button" onClick={() => void handleForget(currentEntry.hash)}>
+                {translate(locale, "projects-forget")}
+              </button>
+            ) : (
+              <button type="button" onClick={() => void handleRemember()}>
+                {translate(locale, "projects-remember")}
+              </button>
+            )
+          ) : null}
+          {projectError ? <p role="alert">{translate(locale, `project-error-${projectError}`)}</p> : null}
           {view.has_manifest ? (
             <button type="button" onClick={() => void handleReview()}>
               {translate(locale, "action-review")}

@@ -35,3 +35,53 @@ export function openedDate(openedAt: bigint | number): string {
   const pad = (part: number) => String(part).padStart(2, "0");
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
+
+export type ListedLocation =
+  | { state: "ready"; path: string }
+  | { state: "not-remembered" }
+  | { state: "missing" };
+
+/** Where a listed project is: its remembered folder, or why it cannot open. */
+export function locateProject(hash: string): Promise<ListedLocation> {
+  return invoke<ListedLocation>("locate_project", { hash });
+}
+
+/** Remember the open project's folder in application data (explicit action). */
+export function rememberProject(path: string): Promise<void> {
+  return invoke<void>("remember_project", { path });
+}
+
+/** Forget a remembered folder; the project stays listed and untouched. */
+export function forgetProject(hash: string): Promise<void> {
+  return invoke<void>("forget_project", { hash });
+}
+
+/** Re-link a listed project whose folder is gone to a folder picked now. */
+export function relinkProject(hash: string, path: string): Promise<string> {
+  return invoke<string>("relink_project", { hash, path });
+}
+
+/** Create a new project: one empty folder plus its profile in application data. */
+export function createProject(parent: string, name: string, lang: string, remember: boolean): Promise<string> {
+  return invoke<string>("create_project", { parent, name, lang, remember });
+}
+
+/** Failure codes the shell shows as sentences; anything else is "failed". */
+export const PROJECT_ERRORS = [
+  "exists",
+  "bad-name",
+  "parent-missing",
+  "create-failed",
+  "profile-failed",
+  "folder-missing",
+  "not-listed",
+  "not-missing",
+  "already-listed",
+  "data-io",
+] as const;
+export type ProjectErrorCode = (typeof PROJECT_ERRORS)[number] | "failed";
+
+export function projectErrorCode(error: unknown): ProjectErrorCode {
+  const text = typeof error === "string" ? error : error instanceof Error ? error.message : "";
+  return (PROJECT_ERRORS as readonly string[]).includes(text) ? (text as ProjectErrorCode) : "failed";
+}

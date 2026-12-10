@@ -116,7 +116,7 @@ function firstUse(mode: Mode, locale: Locale): ReactElement {
         </header>
         <FirstUse
           locale={locale}
-          recent={[{ name: "پروژه نمونه", hash: "3f9a2c71a55b", opened_at: 0n }]}
+          recent={[{ name: "پروژه نمونه", hash: "3f9a2c71a55b", opened_at: 0n, remembered: false }]}
           onOpen={() => undefined}
           onLocale={() => undefined}
         />

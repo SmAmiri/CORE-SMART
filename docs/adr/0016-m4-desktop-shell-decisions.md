@@ -1,6 +1,8 @@
 # ADR-0016: M4 desktop-shell decisions
 
 - Status: Accepted (2026-12-02, maintainer)
+- Amended by: ADR-0029 (clause 3 superseded for remembered projects; clause 4
+  amended for the explicit create-project action).
 - Date: 2026-12-02
 
 ## Context

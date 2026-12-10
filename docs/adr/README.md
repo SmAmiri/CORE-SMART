@@ -60,4 +60,7 @@ ADR-0028 (project dashboard over the plan → section → task chain) was
 proposed on 2026-12-09 and awaits the maintainer.
 
 ADR-0029 (project list, re-opening a listed project and creating a new
-project) was proposed on 2026-12-09 and awaits the maintainer.
+project) was accepted on 2026-12-09 with options 1B (remembered folders,
+opt-in) and 2A (new project is an empty folder plus its profile). It
+supersedes ADR-0016 clause 3 for remembered projects and amends clause 4 for
+the explicit create action.

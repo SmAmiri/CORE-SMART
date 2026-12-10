@@ -12,6 +12,7 @@ use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{
     self, BoardProfileMapping, OnboardReport, ProfileSetupView, StatusPreview, TableSelection,
 };
+use crate::projects::{self, ListedLocation};
 use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
@@ -58,6 +59,7 @@ pub fn open_workspace(path: String) -> std::result::Result<HubView, String> {
     if view.has_manifest {
         workspace::record_recent(&workspace::data_dir(), &root, &view.name)
             .map_err(|error| error.to_string())?;
+        projects::prune(&workspace::data_dir()).map_err(|error| error.to_string())?;
     }
     Ok(view)
 }
@@ -65,7 +67,52 @@ pub fn open_workspace(path: String) -> std::result::Result<HubView, String> {
 /// Recent workspace names and path hashes, never raw paths.
 #[tauri::command]
 pub fn list_recent_workspaces() -> std::result::Result<Vec<RecentWorkspace>, String> {
-    Ok(workspace::read_recent(&workspace::data_dir()))
+    Ok(projects::list(&workspace::data_dir()))
+}
+
+/// Where a listed project is: its remembered folder, or why it cannot open.
+#[tauri::command]
+pub fn locate_project(hash: String) -> ListedLocation {
+    projects::locate(&workspace::data_dir(), &hash)
+}
+
+/// Remember the folder of the open, listed project (explicit action).
+#[tauri::command]
+pub fn remember_project(path: String) -> std::result::Result<(), String> {
+    projects::remember(&workspace::data_dir(), &PathBuf::from(path))
+        .map_err(|error| error.to_string())
+}
+
+/// Forget a remembered folder; the list entry and the project stay.
+#[tauri::command]
+pub fn forget_project(hash: String) -> std::result::Result<(), String> {
+    projects::forget(&workspace::data_dir(), &hash).map_err(|error| error.to_string())
+}
+
+/// Re-link a listed project whose folder is gone to the folder picked now.
+#[tauri::command]
+pub fn relink_project(hash: String, path: String) -> std::result::Result<String, String> {
+    projects::relink(&workspace::data_dir(), &hash, &PathBuf::from(path))
+        .map_err(|error| error.to_string())
+}
+
+/// Create a new project: an empty folder plus its profile in application data.
+#[tauri::command]
+pub fn create_project(
+    parent: String,
+    name: String,
+    lang: String,
+    remember: bool,
+) -> std::result::Result<String, String> {
+    projects::create(
+        &workspace::data_dir(),
+        &PathBuf::from(parent),
+        &name,
+        &lang,
+        remember,
+    )
+    .map(|path| path.to_string_lossy().into_owned())
+    .map_err(|error| error.to_string())
 }
 
 /// Identity of a folder the user picked again: the same path hash the recent

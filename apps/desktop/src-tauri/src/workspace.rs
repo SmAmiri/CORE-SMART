@@ -12,7 +12,7 @@ use coresmart_core::{list_folders, resolve_bindings, Error, Result};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-const MAX_RECENT: usize = 8;
+const MAX_RECENT: usize = 32;
 const RECENT_FILE: &str = "recent-workspaces.json";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -42,6 +42,10 @@ pub struct RecentWorkspace {
     pub hash: String,
     pub name: String,
     pub opened_at: u64,
+    /// Whether the person chose to remember this project's folder (ADR-0029).
+    /// Filled from the separate paths file; the list itself never holds a path.
+    #[serde(default)]
+    pub remembered: bool,
 }
 
 /// Application data directory, matching the CLI resolution order.
@@ -98,8 +102,13 @@ pub fn manifest_in_force(root: &Path, data_dir: &Path) -> Result<Option<coresmar
 
 /// Build the hub view from a workspace without touching the project.
 pub fn open(root: &Path) -> Result<HubView> {
+    open_in(root, &data_dir())
+}
+
+/// `open` against an explicit application data directory.
+pub fn open_in(root: &Path, data_dir: &Path) -> Result<HubView> {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let Some(resolution) = coresmart_core::profile::try_resolve(&root, &data_dir())? else {
+    let Some(resolution) = coresmart_core::profile::try_resolve(&root, data_dir)? else {
         return Ok(HubView {
             name: String::new(),
             lang: String::new(),
@@ -170,6 +179,7 @@ pub fn record_recent(data_dir: &Path, root: &Path, name: &str) -> Result<Vec<Rec
             hash,
             name: name.to_string(),
             opened_at: now_ms(),
+            remembered: false,
         },
     );
     recent.truncate(MAX_RECENT);
@@ -322,7 +332,8 @@ file = "control/absent.md"
         }
         let recent = read_recent(&data);
         assert_eq!(recent.len(), MAX_RECENT);
-        assert_eq!(recent.first().expect("newest").name, "Project 9");
+        let newest = format!("Project {}", MAX_RECENT + 1);
+        assert_eq!(recent.first().expect("newest").name, newest);
         assert!(recent
             .windows(2)
             .all(|pair| pair[0].opened_at >= pair[1].opened_at));

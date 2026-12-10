@@ -8,11 +8,16 @@ All notable changes to CORE-SMART are recorded here.
 
 - Projects screen whenever no project is open: open or add an existing
   project by its folder, and a list of known projects. A listed project is
-  re-opened by picking its folder again; it opens only when the folder's path
-  hash matches (ADR-0016 unchanged; options in ADR-0029, Proposed).
+  re-opened by its remembered folder (opt-in, ADR-0029) or by picking its
+  folder again, opening only when the folder's path hash matches.
+- Remember and forget a project's folder; re-link a moved project; clear
+  errors for a missing folder.
+- New project: a name and a location create one empty folder and a profile in
+  application data; nothing is written inside the folder (ADR-0029, 2A).
 - The open project's name is always shown with a "Change project" action;
   switching re-mounts every per-project screen so no data carries over.
-- Desktop command `workspace_hash`.
+- Desktop commands `workspace_hash`, `locate_project`, `remember_project`,
+  `forget_project`, `relink_project` and `create_project`.
 
 - Project dashboard: plan in force, other valid plans, sections of the plan
   with the current one marked, tasks and current task of the current section,
