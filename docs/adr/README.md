@@ -65,3 +65,5 @@ ADR-0029 (project dashboard over the plan → section → task chain) was
 proposed on 2026-12-09 and awaits the maintainer.
 ADR-0030 (start screen, start answers and display names) was proposed on
 2026-12-10 and awaits the maintainer.
+ADR-0031 (ideation space folders in every project) was proposed on
+2026-12-11 and awaits the maintainer.

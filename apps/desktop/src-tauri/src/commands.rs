@@ -12,7 +12,9 @@ use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{
     self, BoardProfileMapping, OnboardReport, ProfileSetupView, StatusPreview, TableSelection,
 };
-use crate::projects::{self, OpenedProject, ProjectStart, ProjectSummary, StartRequest};
+use crate::projects::{
+    self, IdeationView, OpenedProject, ProjectStart, ProjectSummary, StartRequest,
+};
 use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
@@ -406,4 +408,17 @@ pub fn update_project_start(
 ) -> std::result::Result<ProjectSummary, String> {
     projects::update_start(&workspace::data_dir(), &id, start)
         .map_err(|error| error.code().to_string())
+}
+
+/// Which ideation folders the open project has (ADR-0031); reads only.
+#[tauri::command]
+pub fn ideation_status(root: String) -> std::result::Result<IdeationView, String> {
+    projects::ideation_status(&PathBuf::from(root)).map_err(|error| error.code().to_string())
+}
+
+/// Create the missing ideation folders on the user's explicit request; keeps
+/// every existing file and folder.
+#[tauri::command]
+pub fn ensure_ideation(root: String) -> std::result::Result<IdeationView, String> {
+    projects::ensure_ideation(&PathBuf::from(root)).map_err(|error| error.code().to_string())
 }

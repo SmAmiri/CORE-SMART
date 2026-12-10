@@ -53,6 +53,15 @@ UNNAMED = "پروژه جدید"
 UNNAMED_2 = "پروژه جدید ۲"
 TEMP_NAME = "نهال موقت"
 RENAMED = "نهال"
+IDEATION = ["ایده‌پردازی"] + ["ایده‌پردازی/" + n for n in [
+    "ایده‌های خام", "الهامات و منابع", "توسعه و بررسی ایده‌ها",
+    "ایده‌های منتخب", "گفت‌وگوها"]]
+
+
+def only_ideation(folder: Path) -> bool:
+    """The folder holds exactly the empty ideation tree (ADR-0031)."""
+    found = sorted(str(p.relative_to(folder)) for p in folder.rglob("*"))
+    return found == sorted(IDEATION) and all((folder / rel).is_dir() for rel in IDEATION)
 DISPLAY = ":97"
 
 results = []
@@ -240,6 +249,8 @@ def main():
         first_board = text(d)
         shot(d, "first-board")
         record("first project board shows its own data", "Beta only task" not in first_board)
+        record("existing project is offered the ideation folders, nothing created",
+               "ساخت پوشه‌های ایده‌پردازی" in text(d) and not (FIRST / IDEATION[0]).exists())
 
         # 2. Back to the list, add a second existing project.
         click_button(d, "تغییر پروژه")
@@ -259,6 +270,17 @@ def main():
         board = text(d)
         shot(d, "second-board")
         record("second project's board shows its own tasks", "Beta only task" in board)
+
+        # 3b. Create the ideation space in the (synthetic) existing project.
+        click_button(d, "ساخت پوشه‌های ایده‌پردازی")
+        wait_text(d, "پوشه‌های ایده‌پردازی آماده است")
+        shot(d, "ideation-created-existing")
+        record("ideation folders created in the existing project with exact names",
+               all((SECOND / rel).is_dir() for rel in IDEATION))
+        after_ideation = snapshot(SECOND)
+        record("existing project's previous files unchanged",
+               all(after_ideation.get(k) == v for k, v in second_before.items()))
+        second_before = after_ideation
         first_value = first_name.split(":", 1)[-1].strip()
         marker = os.environ.get("CORESMART_E2E_FIRST_MARKER", "")
         record("no first-project data in second dashboard",
@@ -281,7 +303,8 @@ def main():
         shot(d, "new-project-dashboard")
         new_folder = NEW_PARENT / NEW_NAME
         record("new folder created", new_folder.is_dir())
-        record("new folder is empty", new_folder.is_dir() and not any(new_folder.iterdir()))
+        record("new folder holds only the ideation tree", new_folder.is_dir() and only_ideation(new_folder))
+        record("new project is not offered the folders again", "ساخت پوشه‌های ایده‌پردازی" not in text(d))
         profiles = list((DATA / "manifests").glob("*.toml"))
         record("profile saved in CORE-SMART data", any(NEW_NAME in p.read_text() for p in profiles))
         record("dashboard of the new project opened",
@@ -300,7 +323,7 @@ def main():
         wait_text(d, "پوشه‌ای با این نام")
         shot(d, "create-existing-refused")
         record("creating over an existing folder shows a clear error", True)
-        record("existing folder untouched", not any(new_folder.iterdir()))
+        record("existing folder untouched", only_ideation(new_folder))
 
         # 4b. No idea and no name: a real default folder, then the project.
         click_button(d, "بازگشت")
@@ -317,7 +340,7 @@ def main():
         wait_text(d, "پروژهٔ فعال")
         shot(d, "no-idea-dashboard")
         unnamed = NEW_PARENT / UNNAMED
-        record("unnamed project gets a real default folder", unnamed.is_dir() and not any(unnamed.iterdir()))
+        record("unnamed project gets a real default folder", unnamed.is_dir() and only_ideation(unnamed))
         record("unnamed project opens under its default name",
                UNNAMED in d.find_element(By.CSS_SELECTOR, ".active-project").text)
         record("start details card is offered inside the project",

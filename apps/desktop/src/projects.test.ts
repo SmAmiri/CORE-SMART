@@ -12,6 +12,9 @@ import {
   projectErrorKey,
   reconnectProject,
   renameProject,
+  ensureIdeation,
+  ideationStatus,
+  ideationComplete,
   startProject,
   updateProjectStart,
 } from "./projects";
@@ -59,6 +62,12 @@ describe("project IPC", () => {
     });
     await renameProject("p1", "Seed");
     expect(invoke).toHaveBeenLastCalledWith("rename_project", { id: "p1", name: "Seed" });
+    await ideationStatus("/synthetic/alpha");
+    expect(invoke).toHaveBeenLastCalledWith("ideation_status", { root: "/synthetic/alpha" });
+    await ensureIdeation("/synthetic/alpha");
+    expect(invoke).toHaveBeenLastCalledWith("ensure_ideation", { root: "/synthetic/alpha" });
+    expect(ideationComplete({ present: ["a"], missing: [], blocked: [], created: [] })).toBe(true);
+    expect(ideationComplete({ present: [], missing: ["a"], blocked: [], created: [] })).toBe(false);
     await updateProjectStart("p1", request.start);
     expect(invoke).toHaveBeenLastCalledWith("update_project_start", {
       id: "p1",

@@ -568,3 +568,10 @@ ul {
   cursor: pointer;
   font-weight: 600;
 }
+
+.ideation-notice {
+  border: 1px dashed #cfd8d3;
+  border-radius: 0.6rem;
+  padding: 0.3rem 0.9rem;
+  margin: 0.5rem 0;
+}

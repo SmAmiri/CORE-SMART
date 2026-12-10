@@ -474,10 +474,29 @@ pub fn create_new(
             ProjectError::CreateFailed
         }
     })?;
+    // Every new project starts with the ideation space (ADR-0031). The
+    // folder is brand new, so this only ever creates empty folders.
+    let ideation = match coresmart_core::ideation::ensure(&target) {
+        Ok(report) if report.complete() => report,
+        Ok(report) => {
+            coresmart_core::ideation::undo(&target, &report);
+            let _ = fs::remove_dir(&target);
+            return Err(ProjectError::CreateFailed);
+        }
+        Err(_) => {
+            // Brand-new folder: remove whatever empty folders got created.
+            for relative in coresmart_core::ideation::relative_paths().iter().rev() {
+                let _ = fs::remove_dir(target.join(relative));
+            }
+            let _ = fs::remove_dir(&target);
+            return Err(ProjectError::CreateFailed);
+        }
+    };
     let rollback = |profile_saved: bool| {
         if profile_saved {
             let _ = coresmart_core::profile::delete(&target, data_dir);
         }
+        coresmart_core::ideation::undo(&target, &ideation);
         let _ = fs::remove_dir(&target);
     };
 
@@ -705,6 +724,41 @@ pub fn update_start(
     Ok(summary)
 }
 
+/// The ideation space of an open project, for the interface (ADR-0031).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct IdeationView {
+    /// Folders present, missing or taken by a file or link, relative to the
+    /// project root.
+    pub present: Vec<String>,
+    pub missing: Vec<String>,
+    pub blocked: Vec<String>,
+    /// Folders the last action created (empty for a status read).
+    pub created: Vec<String>,
+}
+
+/// Read which ideation folders exist; writes nothing.
+pub fn ideation_status(root: &Path) -> ProjectResult<IdeationView> {
+    let root = canonical_dir(root)?;
+    let status = coresmart_core::ideation::inspect(&root).map_err(|_| ProjectError::OpenFailed)?;
+    Ok(IdeationView {
+        present: status.present,
+        missing: status.missing,
+        blocked: status.blocked,
+        created: Vec::new(),
+    })
+}
+
+/// Create the missing ideation folders of an existing project on the user's
+/// explicit request. Existing files and folders are never changed.
+pub fn ensure_ideation(root: &Path) -> ProjectResult<IdeationView> {
+    let root = canonical_dir(root)?;
+    let report = coresmart_core::ideation::ensure(&root).map_err(|_| ProjectError::CreateFailed)?;
+    let mut view = ideation_status(&root)?;
+    view.created = report.created;
+    Ok(view)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -917,7 +971,7 @@ file = "control/tasks.md"
         let opened = create_new(&data, &parent, "Gamma", "fa", true).expect("create");
         let folder = parent.join("Gamma");
         assert!(folder.is_dir());
-        assert_eq!(fs::read_dir(&folder).expect("read").count(), 0);
+        assert_only_ideation(&folder);
         assert!(opened.view.has_manifest);
         assert_eq!(opened.view.name, "Gamma");
         assert_eq!(opened.project.origin, ProjectOrigin::Created);
@@ -1052,12 +1106,7 @@ file = "control/tasks.md"
             saved.documents, None,
             "no-idea path does not keep documents"
         );
-        assert_eq!(
-            fs::read_dir(parent.join("پروژه جدید"))
-                .expect("dir")
-                .count(),
-            0
-        );
+        assert_only_ideation(&parent.join("پروژه جدید"));
         let listed = list(&data).expect("list");
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].start, Some(saved));
@@ -1212,5 +1261,78 @@ file = "control/tasks.md"
             Err(ProjectError::InvalidName)
         );
         assert_eq!(fs::read_dir(&parent).expect("dir").count(), 0);
+    }
+
+    fn assert_only_ideation(folder: &Path) {
+        let mut found: Vec<String> = Vec::new();
+        fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
+            for entry in fs::read_dir(dir).expect("read") {
+                let path = entry.expect("entry").path();
+                assert!(path.is_dir(), "only folders: {}", path.display());
+                out.push(
+                    path.strip_prefix(base)
+                        .expect("rel")
+                        .to_string_lossy()
+                        .to_string(),
+                );
+                walk(base, &path, out);
+            }
+        }
+        walk(folder, folder, &mut found);
+        found.sort();
+        let mut expected = coresmart_core::ideation::relative_paths();
+        expected.sort();
+        assert_eq!(found, expected);
+    }
+
+    #[test]
+    fn adding_an_existing_project_does_not_create_the_ideation_space() {
+        let data = temp();
+        let root = project("Alpha");
+        add_existing(&data, &root, true).expect("add");
+        assert!(!root.join(coresmart_core::ideation::ROOT).exists());
+        let status = ideation_status(&root).expect("status");
+        assert_eq!(status.missing.len(), 6);
+        assert!(status.present.is_empty());
+    }
+
+    #[test]
+    fn the_ideation_space_is_added_to_an_existing_project_on_request_only() {
+        let data = temp();
+        let root = project("Alpha");
+        let ideas = root.join(coresmart_core::ideation::ROOT);
+        fs::create_dir(&ideas).expect("partial root");
+        fs::write(ideas.join("old.md"), "keep").expect("old");
+        let before = snapshot(&root);
+        add_existing(&data, &root, false).expect("add");
+        assert_eq!(snapshot(&root), before, "opening writes nothing");
+        let view = ensure_ideation(&root).expect("ensure");
+        assert_eq!(view.created.len(), 5);
+        assert!(view.missing.is_empty() && view.blocked.is_empty());
+        assert_eq!(
+            fs::read_to_string(ideas.join("old.md")).expect("old"),
+            "keep"
+        );
+        // Everything that existed before is byte-identical.
+        let after = snapshot(&root);
+        for item in &before {
+            assert!(after.contains(item), "kept: {}", item.0);
+        }
+        // Running it again changes nothing.
+        let again = ensure_ideation(&root).expect("again");
+        assert!(again.created.is_empty());
+        assert_eq!(snapshot(&root), after);
+    }
+
+    #[test]
+    fn creating_over_an_existing_folder_adds_no_ideation_space_to_it() {
+        let data = temp();
+        let parent = temp();
+        fs::create_dir(parent.join("Gamma")).expect("existing");
+        assert_eq!(
+            create_new(&data, &parent, "Gamma", "fa", true).map(|_| ()),
+            Err(ProjectError::FolderExists)
+        );
+        assert_eq!(fs::read_dir(parent.join("Gamma")).expect("read").count(), 0);
     }
 }

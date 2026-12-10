@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   ActiveProject,
+  IdeationNotice,
   ProjectStartCard,
   ProjectsScreen,
   buildStartRequest,
@@ -179,5 +180,53 @@ describe("active project", () => {
     expect(en).toContain("Synthetic Alpha");
     const fa = renderToStaticMarkup(<ActiveProject locale="fa" name="Synthetic Alpha" />);
     expect(fa).toContain("پروژهٔ فعال:");
+  });
+});
+
+describe("ideation notice", () => {
+  const all = [
+    "ایده‌پردازی",
+    "ایده‌پردازی/ایده‌های خام",
+    "ایده‌پردازی/الهامات و منابع",
+    "ایده‌پردازی/توسعه و بررسی ایده‌ها",
+    "ایده‌پردازی/ایده‌های منتخب",
+    "ایده‌پردازی/گفت‌وگوها",
+  ];
+  const view = (present: string[], missing: string[], blocked: string[] = [], created: string[] = []) => ({
+    present,
+    missing,
+    blocked,
+    created,
+  });
+
+  it("offers to create the folders only when some are missing", () => {
+    const html = renderToStaticMarkup(
+      <IdeationNotice locale="fa" view={view([], all)} busy={false} onCreate={vi.fn()} />
+    );
+    expect(html).toContain("ساخت پوشه‌های ایده‌پردازی");
+    expect(html).toContain("هیچ فایل یا پوشهٔ موجودی حذف");
+    const none = renderToStaticMarkup(
+      <IdeationNotice locale="fa" view={view(all, [])} busy={false} onCreate={vi.fn()} />
+    );
+    expect(none).toBe("");
+  });
+
+  it("confirms what was created and reports names taken by a file", () => {
+    const created = renderToStaticMarkup(
+      <IdeationNotice locale="en" view={view(all, [], [], all.slice(1))} busy={false} onCreate={vi.fn()} />
+    );
+    expect(created).toContain("Ideation folders are ready");
+    expect(created).toContain("5");
+    const blocked = renderToStaticMarkup(
+      <IdeationNotice
+        locale="fa"
+        view={view([all[0]], [], [all[2]])}
+        busy={false}
+        onCreate={vi.fn()}
+      />
+    );
+    expect(blocked).toContain("دست‌نخورده");
+    expect(blocked).toContain("الهامات و منابع");
+    expect(blocked).not.toContain("ساخت پوشه‌های ایده‌پردازی");
   });
 });

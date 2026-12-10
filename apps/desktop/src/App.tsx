@@ -18,12 +18,14 @@ import { BoardPanel } from "./BoardPanel";
 import { BoardSetup } from "./BoardSetup";
 import {
   ActiveProject,
+  IdeationNotice,
   ProjectStartCard,
   ProjectsScreen,
   type ProjectRowError,
 } from "./ProjectsScreen";
 import type { ProjectStart } from "./generated/ProjectStart";
 import type { StartRequest } from "./generated/StartRequest";
+import type { IdeationView } from "./generated/IdeationView";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -73,6 +75,8 @@ import { getAppInfo } from "./ipc";
 import { openWorkspace, pickDirectory } from "./workspace";
 import {
   addExistingProject,
+  ensureIdeation,
+  ideationStatus,
   renameProject,
   startProject,
   updateProjectStart,
@@ -174,6 +178,25 @@ function Dashboard({
 
 
   // A set-up project opens on its dashboard (ADR-0029).
+  // Ideation space (ADR-0031): read on open; created only on request.
+  const [ideation, setIdeation] = useState<IdeationView | null>(null);
+  const [ideationBusy, setIdeationBusy] = useState(false);
+  useEffect(() => {
+    if (!rootPath) return;
+    void ideationStatus(rootPath)
+      .then(setIdeation)
+      .catch(() => setIdeation(null));
+  }, [rootPath]);
+
+  function handleCreateIdeation(): void {
+    if (!rootPath) return;
+    setIdeationBusy(true);
+    void ensureIdeation(rootPath)
+      .then(setIdeation)
+      .catch(() => undefined)
+      .finally(() => setIdeationBusy(false));
+  }
+
   useEffect(() => {
     if (rootPath && initialView.has_manifest) void loadDashboard(rootPath);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -660,6 +683,12 @@ function Dashboard({
               onUpdateStart={onUpdateStart}
             />
           ) : null}
+          <IdeationNotice
+            locale={locale}
+            view={ideation}
+            busy={ideationBusy}
+            onCreate={handleCreateIdeation}
+          />
           <h2>
             {view.has_manifest ? (
               <AutoValue>{view.name}</AutoValue>

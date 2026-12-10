@@ -92,3 +92,12 @@ project: a read-only `/tmp` copy of a real project; all others synthetic).
 | Restart | five projects listed; each reopens from its saved path, including the unnamed and working-name ones | pass |
 | Rename | folder name unchanged; renamed project reopens from its saved path | pass |
 | Existing flows | forget, unsaved path, moved folder, zero footprint all as before | pass |
+
+## Ideation space (ADR-0031, proposed)
+
+| Check | How |
+| --- | --- |
+| A new project folder holds exactly the empty `ایده‌پردازی/` tree (5 sub-folders, exact names) | `e2e-projects.py`: "new folder holds only the ideation tree", "unnamed project gets a real default folder" |
+| Opening an existing project writes nothing; it offers "ساخت پوشه‌های ایده‌پردازی" | "existing project is offered the ideation folders, nothing created"; first project byte-identical |
+| Pressing it creates only missing folders and keeps every existing file | "ideation folders created in the existing project with exact names", "existing project's previous files unchanged" |
+| Running it again or creating over an existing folder harms nothing | Rust: `ideation::tests`, `projects::tests` |

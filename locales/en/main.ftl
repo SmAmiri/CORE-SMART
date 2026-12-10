@@ -362,3 +362,10 @@ projects-rename = Rename
 projects-rename-label = Display name
 projects-rename-save = Save
 projects-rename-cancel = Cancel
+
+## Ideation space (ADR-0031)
+ideation-missing = This project has no "ایده‌پردازی" (ideation) folder yet.
+ideation-create = Create ideation folders
+ideation-help = Only missing, empty folders are created. No existing file or folder is deleted, moved or overwritten.
+ideation-blocked = These names are taken by something that is not a folder and were left untouched:
+ideation-created = Ideation folders are ready ({ $count } created).

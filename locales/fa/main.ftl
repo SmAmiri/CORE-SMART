@@ -363,3 +363,10 @@ projects-rename = تغییر نام
 projects-rename-label = نام نمایشی
 projects-rename-save = ذخیره
 projects-rename-cancel = انصراف
+
+## Ideation space (ADR-0031)
+ideation-missing = این پروژه هنوز پوشهٔ «ایده‌پردازی» ندارد.
+ideation-create = ساخت پوشه‌های ایده‌پردازی
+ideation-help = فقط پوشه‌های خالیِ ناموجود ساخته می‌شوند. هیچ فایل یا پوشهٔ موجودی حذف، جابه‌جا یا بازنویسی نمی‌شود.
+ideation-blocked = این نام‌ها را چیزی غیر از پوشه گرفته است و دست‌نخورده ماندند:
+ideation-created = پوشه‌های ایده‌پردازی آماده است ({ $count } پوشه ساخته شد).

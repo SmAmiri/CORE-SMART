@@ -27,6 +27,8 @@ pub fn run() {
             commands::start_project,
             commands::rename_project,
             commands::update_project_start,
+            commands::ideation_status,
+            commands::ensure_ideation,
             commands::cockpit_view,
             commands::dashboard_view,
             commands::board_view,

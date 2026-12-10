@@ -5,6 +5,7 @@ import type { StartPath } from "./generated/StartPath";
 import type { NameStatus } from "./generated/NameStatus";
 import type { DocumentsStatus } from "./generated/DocumentsStatus";
 import type { StartRequest } from "./generated/StartRequest";
+import type { IdeationView } from "./generated/IdeationView";
 import { textDirection, translate, type Locale } from "./i18n";
 import { AutoValue, BidiText, PathValue } from "./bidi";
 
@@ -510,5 +511,53 @@ export function ProjectStartCard({
       </form>
       <p className="start-hint">{t("start-card-help")}</p>
     </details>
+  );
+}
+
+/**
+ * Offers the ideation folders (ADR-0031) in a project that lacks them. Shows
+ * nothing once they all exist; creating them never changes existing files.
+ */
+export function IdeationNotice({
+  locale,
+  view,
+  busy,
+  onCreate,
+}: {
+  locale: Locale;
+  view: IdeationView | null;
+  busy: boolean;
+  onCreate: () => void;
+}) {
+  const t = (id: string, args?: Record<string, string | number>) => translate(locale, id, args);
+  if (!view) return null;
+  const done = view.created.length > 0;
+  if (view.missing.length === 0 && view.blocked.length === 0) {
+    return done ? (
+      <p className="ideation-notice" role="status">
+        {t("ideation-created", { count: view.created.length })}
+      </p>
+    ) : null;
+  }
+  return (
+    <div className="ideation-notice">
+      {view.missing.length > 0 ? (
+        <p>
+          {t("ideation-missing")}{" "}
+          <button type="button" disabled={busy} onClick={onCreate}>
+            {t("ideation-create")}
+          </button>
+        </p>
+      ) : null}
+      {view.blocked.length > 0 ? (
+        <p role="alert">
+          {t("ideation-blocked")}{" "}
+          {view.blocked.map((item) => (
+            <AutoValue key={item}>{item}</AutoValue>
+          ))}
+        </p>
+      ) : null}
+      <p className="start-hint">{t("ideation-help")}</p>
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import type { OpenedProject } from "./generated/OpenedProject";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { ProjectStart } from "./generated/ProjectStart";
 import type { StartRequest } from "./generated/StartRequest";
+import type { IdeationView } from "./generated/IdeationView";
 
 export function listProjects(): Promise<ProjectSummary[]> {
   return invoke<ProjectSummary[]>("list_projects");
@@ -55,6 +56,21 @@ export function renameProject(id: string, name: string): Promise<ProjectSummary>
 /** Complete or change the start answers later. */
 export function updateProjectStart(id: string, start: ProjectStart): Promise<ProjectSummary> {
   return invoke<ProjectSummary>("update_project_start", { id, start });
+}
+
+/** Which ideation folders the open project has (ADR-0031); reads only. */
+export function ideationStatus(root: string): Promise<IdeationView> {
+  return invoke<IdeationView>("ideation_status", { root });
+}
+
+/** Create the missing ideation folders; existing files are never changed. */
+export function ensureIdeation(root: string): Promise<IdeationView> {
+  return invoke<IdeationView>("ensure_ideation", { root });
+}
+
+/** True when every ideation folder exists as a plain folder. */
+export function ideationComplete(view: IdeationView): boolean {
+  return view.missing.length === 0 && view.blocked.length === 0;
 }
 
 /** Error codes the backend returns (projects.rs `ProjectError::code`). */

@@ -2,6 +2,16 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## Ideation space (ADR-0031, proposed) - 2026-12-11
+
+### Added
+
+- Every new project starts with an empty `ایده‌پردازی/` tree: `ایده‌های خام`,
+  `الهامات و منابع`, `توسعه و بررسی ایده‌ها`, `ایده‌های منتخب`, `گفت‌وگوها`.
+- An existing project without the tree shows "Create ideation folders"; only
+  missing folders are created, nothing existing is changed, and running it
+  again is harmless. Opening a project still writes nothing.
+
 ## Start screen (ADR-0030, proposed) - 2026-12-10
 
 ### Added

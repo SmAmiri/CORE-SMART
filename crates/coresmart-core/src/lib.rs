@@ -24,6 +24,7 @@ pub mod error;
 pub mod field;
 pub mod folder_board;
 pub mod frontmatter;
+pub mod ideation;
 pub mod listing;
 pub mod manifest;
 pub mod onboard;
