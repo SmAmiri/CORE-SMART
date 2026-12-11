@@ -53,10 +53,10 @@ creates anything inside a project folder.
   unchanged. Two explicit actions now write into a project folder: creating a
   new project (the empty ideation tree) and the user's own request in an
   existing project (only the missing empty folders).
-- ADR-0028 (still Proposed) decisions 6 and 8: a new project folder is no
-  longer empty; it holds the empty ideation tree and nothing else. When
-  ADR-0028 is decided, it is read together with this amendment.
-- ADR-0030 (still Proposed): projects created from the start screen use the
+- ADR-0028 (Accepted 2026-12-11 together with this amendment) decisions 6
+  and 8: a new project folder is no longer empty; it holds the empty ideation
+  tree and nothing else.
+- ADR-0030 (Accepted 2026-12-11): projects created from the start screen use the
   same creation path, so they get the tree too.
 
 ## Maintainer decisions (2026-12-11)

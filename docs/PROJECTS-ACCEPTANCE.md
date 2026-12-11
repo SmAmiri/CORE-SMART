@@ -1,8 +1,8 @@
 # Project management acceptance evidence (ADR-0028)
 
 - Date: 2026-12-09
-- Status: implemented on a local branch; ADR-0028 is **Proposed** and the gate
-  is for the maintainer to accept.
+- Status: ADR-0028 **Accepted** (2026-12-11, maintainer, as amended by
+  ADR-0031); ADR-0030 **Accepted** (2026-12-11).
 - Environment: Linux aarch64, Xvfb, WebKitWebDriver + tauri-driver, debug
   build of `coresmart-desktop`. The first project was a local clone of a real
   project opened read-only; the second project and the new-project location
@@ -68,15 +68,13 @@ native GTK folder dialog through xdotool. Result: **30/30 checks passed**.
 
 ## Remaining issues
 
-- ADR-0028 must be accepted by the maintainer; it relaxes ADR-0016 decision 3
-  only for paths the user chose to save.
 - The project list is functional but unstyled (plain list and buttons).
 - `FirstUse` and the recent-workspaces list are no longer shown; the
   component and its tests remain for now.
 - There is no "remove project from list" action; only "forget location".
 - The GUI run needs a D-Bus session and an X display; it is not wired into CI.
 
-## Start screen (ADR-0030, 2026-12-10)
+## Start screen (ADR-0030, accepted 2026-12-11)
 
 `scripts/e2e-projects.py` now starts on the start screen and covers the four
 paths. Result on a debug build under Xvfb: **43/43 checks passed** (first

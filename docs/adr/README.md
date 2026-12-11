@@ -29,9 +29,9 @@
 | [0025](0025-m9-task-status-change-through-reviewable-proposals.md) | M9 task status change through reviewable proposals; four-card slicing | Accepted |
 | [0026](0026-external-local-project-profiles-for-manifest-free-board-bindings.md) | Saved-manifest external profiles supply manifest-free board bindings; additive fingerprints | Accepted |
 | [0027](0027-front-matter-status-as-a-write-type.md) | Front-matter status as a reviewable write type | Accepted |
-| [0028](0028-project-registry-opt-in-paths-and-new-project-folders.md) | Project registry, opt-in saved paths and new project folders | Proposed |
+| [0028](0028-project-registry-opt-in-paths-and-new-project-folders.md) | Project registry, opt-in saved paths and new project folders | Accepted |
 | [0029](0029-project-dashboard-plan-section-task-chain.md) | Project dashboard over the plan → section → task chain | Proposed |
-| [0030](0030-start-screen-start-answers-and-display-names.md) | Start screen, start answers and display names | Proposed |
+| [0030](0030-start-screen-start-answers-and-display-names.md) | Start screen, start answers and display names | Accepted |
 | [0031](0031-ideation-space-folders.md) | Ideation space folders in every project | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
@@ -60,16 +60,19 @@ with the amendment that its four cards are sub-cards of one combined card,
 each with its own commit and CI run. It adds one front-matter write type and
 supersedes no accepted decision.
 
-ADR-0028 is Proposed (2026-12-09): a project registry in application data,
-opt-in saved paths with per-project forget, and new projects as empty folders
-with a profile in application data. If accepted it supersedes ADR-0016
-decision 3 only for paths the user explicitly chose to save.
+ADR-0028 was accepted on 2026-12-11 as amended by ADR-0031: a project
+registry in application data, opt-in saved paths with per-project forget, and
+new projects as new folders (holding only the empty ideation tree) with a
+profile in application data. It supersedes ADR-0016 decision 3 only for
+paths the user explicitly chose to save.
 ADR-0029 (project dashboard over the plan → section → task chain) was
 proposed on 2026-12-09 and awaits the maintainer.
-ADR-0030 (start screen, start answers and display names) was proposed on
-2026-12-10 and awaits the maintainer.
+ADR-0030 (start screen, start answers and display names) was accepted on
+2026-12-11 with three decisions: saved locations stay opt-in and unticked,
+a temporary name is only a display name and never names or renames the
+folder, and the "no idea yet" path opens no guided session.
 ADR-0031 (ideation space folders in every project) was accepted on
 2026-12-11 with its scope as implemented: the offer in existing projects is
 not hideable for now, opening still writes nothing, and dashboard, search and
-profile bindings stay out of scope. It amends ADR-0006 and the still-Proposed
+profile bindings stay out of scope. It amends ADR-0006 and
 ADR-0028 decisions 6 and 8.

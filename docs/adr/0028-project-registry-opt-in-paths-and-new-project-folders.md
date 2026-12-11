@@ -1,11 +1,11 @@
 # ADR-0028: Project registry, opt-in saved paths and new project folders
 
-- Status: Proposed (2026-12-09, AI draft; awaiting maintainer decision)
+- Status: Accepted (2026-12-11, maintainer), as amended by ADR-0031
 - Amended by: ADR-0031 (Accepted 2026-12-11) for decisions 6 and 8: a new
   project folder holds the empty ideation tree and nothing else.
 - Date: 2026-12-09
 - Basis: ADR-0006, ADR-0016 decision 3, ADR-0026, the maintainer's project-management acceptance criteria (options 1B and 2A)
-- Partly supersedes, if accepted: ADR-0016 decision 3 ("raw local paths are never written to settings")
+- Partly supersedes: ADR-0016 decision 3 ("raw local paths are never written to settings")
 
 ## Context
 
@@ -61,6 +61,13 @@ The maintainer's acceptance criteria choose:
 8. **Zero footprint is unchanged.** Adding, opening, switching and forgetting
    write nothing into any project folder. Creating a project writes only the
    new empty folder itself.
+
+## Acceptance note (2026-12-11)
+
+Accepted by the maintainer together with ADR-0031: the registry and the
+opt-in saved path (decisions 1 to 5 and 7) stand as written; decisions 6 and
+8 are read with ADR-0031, so a new project folder holds the empty ideation
+tree and nothing else. ADR-0030 builds the start screen on this registry.
 
 ## Consequences
 

@@ -1,6 +1,6 @@
 # ADR-0030: Start screen, start answers and display names
 
-- Status: Proposed (2026-12-10, AI draft; awaiting maintainer decision)
+- Status: Accepted (2026-12-11, maintainer)
 - Date: 2026-12-10
 - Basis: ADR-0006, ADR-0028, the maintainer's start-screen brief of 2026-12-10
 
@@ -48,16 +48,17 @@ of the folder so a later rename harms nothing.
    switching, the dashboard and every proposal/review path are untouched.
    Nothing is written into any project folder.
 
-## Open questions for the maintainer
+## Maintainer decisions (2026-12-11)
 
-1. Should "remember this folder's location" start ticked for projects created
-   on the start screen? Today it is unticked (ADR-0028), so a new project
-   reopens after a restart only when the user ticks it.
-2. Should a temporary name name the folder instead of the default folder name?
-   This ADR keeps temporary names out of the folder because they are expected
-   to change.
-3. Should the "no idea yet" path later open a guided session (ADR thinking
-   flow) right after creation? Not built here.
+1. **Saved location stays opt-in.** "Remember this folder's location" stays
+   unticked by default, also for projects created on the start screen
+   (ADR-0028 decision 2 unchanged).
+2. **A temporary name is only a display name.** It is stored as
+   `display_name`; the folder keeps its own stable name (decision 3 and 4 as
+   written) and is never renamed.
+3. **"No idea yet" opens no guided session.** After creation the project
+   simply opens; entering ideation is the user's own later choice (the
+   ideation folders of ADR-0031 are there, nothing is started for them).
 
 ## Consequences
 

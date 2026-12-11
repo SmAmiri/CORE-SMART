@@ -12,7 +12,7 @@ All notable changes to CORE-SMART are recorded here.
   missing folders are created, nothing existing is changed, and running it
   again is harmless. Opening a project still writes nothing.
 
-## Start screen (ADR-0030, proposed) - 2026-12-10
+## Start screen (ADR-0030, accepted) - 2026-12-10
 
 ### Added
 
@@ -30,7 +30,7 @@ All notable changes to CORE-SMART are recorded here.
 - Start answers are kept in `projects.json` and can be completed later from
   a card inside the project.
 
-## Project management (ADR-0028, proposed) - 2026-12-09
+## Project management (ADR-0028, accepted) - 2026-12-09
 
 ### Added
 

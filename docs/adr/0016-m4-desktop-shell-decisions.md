@@ -1,6 +1,8 @@
 # ADR-0016: M4 desktop-shell decisions
 
 - Status: Accepted (2026-12-02, maintainer)
+- Partly superseded by: ADR-0028 (Accepted 2026-12-11) for decision 3, only
+  for paths the user explicitly chose to save
 - Date: 2026-12-02
 
 ## Context
