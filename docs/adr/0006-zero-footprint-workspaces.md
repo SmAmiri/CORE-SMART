@@ -14,6 +14,13 @@ by workspace path. Exporting the manifest into the project (`coresmart.toml`)
 is an explicit opt-in. No project name or path is hard-coded anywhere in the
 application; tests use synthetic, neutral fixtures.
 
+## Amendments
+
+- ADR-0031 (Accepted 2026-12-11): opening still writes nothing. Creating a
+  new project writes the new folder with an empty `ایده‌پردازی/` tree, and in
+  an existing project the user may explicitly ask for the missing empty
+  folders of that tree. Nothing existing is ever changed.
+
 ## Consequences
 Safe to open any folder. Moving a workspace folder requires re-linking it
 (the app detects and offers this).

@@ -1,6 +1,6 @@
 # ADR-0031: Ideation space folders in every project
 
-- Status: Proposed (2026-12-11, AI draft from the maintainer's brief; awaiting maintainer decision)
+- Status: Accepted (2026-12-11, maintainer)
 - Date: 2026-12-11
 - Basis: the maintainer's brief of 2026-12-11 ("ایجاد بخش ایده‌پردازی"), ADR-0006, ADR-0028, ADR-0030
 
@@ -49,18 +49,24 @@ creates anything inside a project folder.
 
 ## Amends
 
-ADR-0006: "opening writes nothing" stays; creating a project now writes the
-empty ideation tree, and the user may ask for it in an existing project.
-ADR-0028 decision 6: a new project folder is no longer empty; it holds the
-empty ideation tree and nothing else.
+- ADR-0006 (Accepted): "opening a workspace writes nothing into it" is
+  unchanged. Two explicit actions now write into a project folder: creating a
+  new project (the empty ideation tree) and the user's own request in an
+  existing project (only the missing empty folders).
+- ADR-0028 (still Proposed) decisions 6 and 8: a new project folder is no
+  longer empty; it holds the empty ideation tree and nothing else. When
+  ADR-0028 is decided, it is read together with this amendment.
+- ADR-0030 (still Proposed): projects created from the start screen use the
+  same creation path, so they get the tree too.
 
-## Open questions for the maintainer
+## Maintainer decisions (2026-12-11)
 
-1. Should the profile or a pack bind these folders (for example for search
-   filters or the dashboard) later? Not done here.
-2. Projects whose own rules forbid tool-created files (such as a pilot whose
-   `AGENTS.md` restricts writes) only get the tree when the user presses the
-   button; is that enough, or should the button be hidden per project?
+1. Accepted with the scope and behaviour above, as implemented.
+2. The "Create ideation folders" offer in an existing project cannot be
+   hidden for now, for any project. It never acts by itself.
+3. Opening a project still changes nothing in its files.
+4. Binding the tree to the dashboard, search or the profile stays out of
+   scope; a later change needs its own ADR.
 
 ## Alternatives considered
 

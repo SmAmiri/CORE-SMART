@@ -357,7 +357,8 @@ pub fn forget_project_path(id: String) -> std::result::Result<ProjectSummary, St
     projects::forget_path(&workspace::data_dir(), &id).map_err(|error| error.code().to_string())
 }
 
-/// Create one empty folder, save its profile in application data, register it.
+/// Create one new folder with its empty ideation tree (ADR-0031), save its
+/// profile in application data, register it.
 #[tauri::command]
 pub fn create_project(
     parent: String,

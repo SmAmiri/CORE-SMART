@@ -6,7 +6,9 @@ A project is described by a TOML manifest. By default the manifest is stored in
 CORE-SMART's own data directory — **`CORE-SMART Data`** in the per-user data
 location (ADR-0013) — and **nothing is written into the project**
 (ADR-0006). A user may choose to export it into the project as
-`coresmart.toml` so that it travels with the repository.
+`coresmart.toml` so that it travels with the repository. The only folders
+CORE-SMART creates in a project are the empty ideation tree (ADR-0031): in a
+new project at creation, in an existing one only on the user's request.
 
 ## Example manifest (neutral English project)
 

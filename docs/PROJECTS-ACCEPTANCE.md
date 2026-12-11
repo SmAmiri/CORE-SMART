@@ -18,7 +18,7 @@ native GTK folder dialog through xdotool. Result: **30/30 checks passed**.
 | 1. Open the first project and save its path | dialog opened; dashboard names the active project; board shows its data; listed with "location saved" | pass |
 | 2. Back to the list, add another existing project | "Change project" returns to the list; second project added with consent | pass |
 | 3. Second dashboard belongs to the second project | its board shows its tasks; a first-project task title and name are absent | pass |
-| 4. Create a new project | folder created; folder empty; profile in CORE-SMART data; its dashboard opens; creating the same name again shows a clear error and changes nothing | pass |
+| 4. Create a new project | folder created; folder holds only the empty ideation tree (ADR-0031); profile in CORE-SMART data; its dashboard opens; creating the same name again shows a clear error and changes nothing | pass |
 | 5. Close and relaunch | three projects listed; saved-path state kept; all three reopen without a dialog | pass |
 | 6. Forget one project's path | only that entry loses its path; it stays listed; no path left in the registry; its files unchanged; opening it asks for the folder again | pass |
 | Extra: moved folder | clear error with "Choose folder again"; re-chosen folder opens the same entry; still three projects | pass |
@@ -87,13 +87,13 @@ project: a read-only `/tmp` copy of a real project; all others synthetic).
 | First screen | asks "می‌خواهی چه چیزی را به وجود بیاوری؟"; four ways in; no input fields | pass |
 | Existing project | "continue a project" path opens the ADR-0028 add-existing flow unchanged | pass |
 | Definite name | folder named after the project; same name again refused, nothing changed | pass |
-| No idea, no name | documents not asked; real empty folder `پروژه جدید`; project opens; start card offered | pass |
+| No idea, no name | documents not asked; real folder `پروژه جدید` holding only the empty ideation tree; project opens; start card offered | pass |
 | Working name | shown as the project name; folder gets the next free default (`پروژه جدید ۲`); answers kept in `projects.json` | pass |
 | Restart | five projects listed; each reopens from its saved path, including the unnamed and working-name ones | pass |
 | Rename | folder name unchanged; renamed project reopens from its saved path | pass |
 | Existing flows | forget, unsaved path, moved folder, zero footprint all as before | pass |
 
-## Ideation space (ADR-0031, proposed)
+## Ideation space (ADR-0031, accepted 2026-12-11)
 
 | Check | How |
 | --- | --- |

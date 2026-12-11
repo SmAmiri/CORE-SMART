@@ -2,7 +2,7 @@
 
 All notable changes to CORE-SMART are recorded here.
 
-## Ideation space (ADR-0031, proposed) - 2026-12-11
+## Ideation space (ADR-0031, accepted) - 2026-12-11
 
 ### Added
 

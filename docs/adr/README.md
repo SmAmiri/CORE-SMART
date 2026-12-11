@@ -30,6 +30,9 @@
 | [0026](0026-external-local-project-profiles-for-manifest-free-board-bindings.md) | Saved-manifest external profiles supply manifest-free board bindings; additive fingerprints | Accepted |
 | [0027](0027-front-matter-status-as-a-write-type.md) | Front-matter status as a reviewable write type | Accepted |
 | [0028](0028-project-registry-opt-in-paths-and-new-project-folders.md) | Project registry, opt-in saved paths and new project folders | Proposed |
+| [0029](0029-project-dashboard-plan-section-task-chain.md) | Project dashboard over the plan → section → task chain | Proposed |
+| [0030](0030-start-screen-start-answers-and-display-names.md) | Start screen, start answers and display names | Proposed |
+| [0031](0031-ideation-space-folders.md) | Ideation space folders in every project | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
@@ -65,5 +68,8 @@ ADR-0029 (project dashboard over the plan → section → task chain) was
 proposed on 2026-12-09 and awaits the maintainer.
 ADR-0030 (start screen, start answers and display names) was proposed on
 2026-12-10 and awaits the maintainer.
-ADR-0031 (ideation space folders in every project) was proposed on
-2026-12-11 and awaits the maintainer.
+ADR-0031 (ideation space folders in every project) was accepted on
+2026-12-11 with its scope as implemented: the offer in existing projects is
+not hideable for now, opening still writes nothing, and dashboard, search and
+profile bindings stay out of scope. It amends ADR-0006 and the still-Proposed
+ADR-0028 decisions 6 and 8.

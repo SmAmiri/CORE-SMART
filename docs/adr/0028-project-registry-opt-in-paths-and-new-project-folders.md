@@ -1,6 +1,8 @@
 # ADR-0028: Project registry, opt-in saved paths and new project folders
 
 - Status: Proposed (2026-12-09, AI draft; awaiting maintainer decision)
+- Amended by: ADR-0031 (Accepted 2026-12-11) for decisions 6 and 8: a new
+  project folder holds the empty ideation tree and nothing else.
 - Date: 2026-12-09
 - Basis: ADR-0006, ADR-0016 decision 3, ADR-0026, the maintainer's project-management acceptance criteria (options 1B and 2A)
 - Partly supersedes, if accepted: ADR-0016 decision 3 ("raw local paths are never written to settings")

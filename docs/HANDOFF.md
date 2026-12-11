@@ -27,6 +27,9 @@ GitHub. See `docs/VISION.md` and `docs/ARCHITECTURE.md` for depth.
 3. **Zero footprint** (ADR-0006). Opening a workspace writes nothing into it.
    Manifests, settings, indexes and audit logs live in CORE-SMART's data
    directory; exporting `coresmart.toml` into a project is explicit opt-in.
+   Creating a new project writes only the new folder and its empty
+   `ایده‌پردازی/` tree; an existing project gets the missing empty folders of
+   that tree only on the user's explicit request (ADR-0031).
 4. **Files are the source of truth** (ADR-0005). Plain Markdown (+ front
    matter, tables, JSON Canvas later). Any index/cache is disposable.
 5. **Every non-human write is a proposal** (ADR-0008): review queue →

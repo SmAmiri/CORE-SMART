@@ -4,8 +4,9 @@
 //! into a project. Each entry keeps the workspace hash and a display name; the
 //! raw folder path is stored only when the user explicitly chose to remember
 //! it, and "forget" clears that path without removing the entry. Creating a
-//! new project makes one empty folder and saves its profile in application
-//! data; no file is written inside the new folder.
+//! new project makes one new folder holding only the empty ideation tree
+//! (ADR-0031) and saves its profile in application data; no file is written
+//! inside the new folder.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -442,7 +443,7 @@ fn empty_profile(name: &str, lang: &str) -> String {
     toml::to_string_pretty(&toml::Value::Table(table)).expect("serialise empty profile")
 }
 
-/// Create `parent/name` as one empty folder, save its profile in application
+/// Create `parent/name` with its empty ideation tree, save its profile in application
 /// data and register it. On any failure nothing is left registered and the
 /// folder this call created is removed again.
 pub fn create_new(
