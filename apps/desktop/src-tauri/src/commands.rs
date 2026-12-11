@@ -16,6 +16,7 @@ use crate::onboard::{
 use crate::projects::{
     self, IdeationView, OpenedProject, ProjectStart, ProjectSummary, StartRequest,
 };
+use crate::resources::{self, ResourceContent, ResourceView};
 use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
@@ -461,4 +462,63 @@ pub fn ideation_canvas_image(
     relative: String,
 ) -> std::result::Result<String, String> {
     canvas::image(&PathBuf::from(root), &relative).map_err(|error| error.code().to_string())
+}
+
+/// Every resource file of the ideation space (ADR-0033, proposed); writes
+/// nothing.
+#[tauri::command]
+pub fn ideation_resources_list(root: String) -> std::result::Result<Vec<ResourceView>, String> {
+    resources::list(&PathBuf::from(root)).map_err(|error| error.code().to_string())
+}
+
+/// Copy a file the user chose into `الهامات و منابع` under a free name.
+#[tauri::command]
+pub fn ideation_resource_add(
+    root: String,
+    source: String,
+) -> std::result::Result<ResourceView, String> {
+    resources::add(&PathBuf::from(root), &PathBuf::from(source))
+        .map_err(|error| error.code().to_string())
+}
+
+/// A resource's content for viewing inside the application.
+#[tauri::command]
+pub fn ideation_resource_content(
+    root: String,
+    relative: String,
+) -> std::result::Result<ResourceContent, String> {
+    resources::content(&PathBuf::from(root), &relative).map_err(|error| error.code().to_string())
+}
+
+/// Delete a resource file at the user's explicit request. While the board
+/// refers to it, `confirmed` must say the user agreed.
+#[tauri::command]
+pub fn ideation_resource_delete(
+    root: String,
+    relative: String,
+    confirmed: bool,
+) -> std::result::Result<(), String> {
+    resources::delete(&PathBuf::from(root), &relative, confirmed).map_err(|error| match error {
+        coresmart_core::ideation_resources::ResourceError::InUse(count) => {
+            format!("resource-in-use:{count}")
+        }
+        other => other.code().to_string(),
+    })
+}
+
+/// Open a resource with the system's own application.
+#[tauri::command]
+pub fn ideation_resource_open(root: String, relative: String) -> std::result::Result<(), String> {
+    resources::open_external(&PathBuf::from(root), &relative)
+        .map_err(|error| error.code().to_string())
+}
+
+/// Show the folder holding a resource in the system's file manager.
+#[tauri::command]
+pub fn ideation_resource_show_folder(
+    root: String,
+    relative: String,
+) -> std::result::Result<(), String> {
+    resources::show_folder(&PathBuf::from(root), &relative)
+        .map_err(|error| error.code().to_string())
 }

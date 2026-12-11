@@ -2,6 +2,26 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## Ideation resources (ADR-0033, proposed) - 2026-12-11
+
+### Added
+
+- A "Resources" tab in the ideation space lists every file in
+  `الهامات و منابع`, with kind, size and uses, searchable by name or note;
+  files the board refers to but that are missing are marked.
+- Images, PDF, text, Markdown, Word (.docx), HTML and other files can be
+  added (copied under a free name; the source and existing files are never
+  changed; program files are refused).
+- A viewer inside the space: images with fit, 100 % and zoom; PDF with pages
+  and zoom; text, Markdown and Word as readable text; HTML sandboxed with no
+  scripts and no network. Any resource can be opened with the system's own
+  application or shown in its folder.
+- Resources can be attached to one or more cards (shown as chips that open
+  them), placed on the board as their own cards, annotated, replaced or
+  re-linked when missing. Removing a resource from a card never deletes the
+  file; deleting a file is a separate, confirmed action that first removes
+  its references.
+
 ## Ideation canvas (ADR-0032, proposed) - 2026-12-11
 
 ### Added

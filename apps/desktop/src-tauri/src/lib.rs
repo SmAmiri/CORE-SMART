@@ -7,6 +7,7 @@ mod decision;
 mod m7;
 mod onboard;
 mod projects;
+mod resources;
 mod review;
 mod search;
 mod wizard;
@@ -34,6 +35,12 @@ pub fn run() {
             commands::ideation_canvas_save,
             commands::ideation_canvas_add_image,
             commands::ideation_canvas_image,
+            commands::ideation_resources_list,
+            commands::ideation_resource_add,
+            commands::ideation_resource_content,
+            commands::ideation_resource_delete,
+            commands::ideation_resource_open,
+            commands::ideation_resource_show_folder,
             commands::cockpit_view,
             commands::dashboard_view,
             commands::board_view,
