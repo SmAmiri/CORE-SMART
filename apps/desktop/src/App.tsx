@@ -26,6 +26,7 @@ import {
 import type { ProjectStart } from "./generated/ProjectStart";
 import type { StartRequest } from "./generated/StartRequest";
 import type { IdeationView } from "./generated/IdeationView";
+import { IdeationSpace } from "./IdeationSpace";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -100,6 +101,15 @@ import type { SearchHitView } from "./generated/SearchHitView";
  * selections, drafts) survives a switch, and a response that arrives after
  * the switch lands on an unmounted component and changes nothing.
  */
+/**
+ * Projects CORE-SMART created, and folders without a manifest, open on the
+ * ideation space (ADR-0032, proposed); other set-up projects keep opening on
+ * their dashboard (ADR-0029).
+ */
+export function opensOnIdeation(view: HubView, project?: ProjectSummary): boolean {
+  return !view.has_manifest || project?.origin === "created";
+}
+
 function Dashboard({
   locale,
   initialRoot,
@@ -137,7 +147,9 @@ function Dashboard({
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("hub");
+  const [screen, setScreen] = useState<
+    "hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search" | "ideation"
+  >(opensOnIdeation(initialView, project) ? "ideation" : "hub");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -198,7 +210,7 @@ function Dashboard({
   }
 
   useEffect(() => {
-    if (rootPath && initialView.has_manifest) void loadDashboard(rootPath);
+    if (rootPath && initialView.has_manifest && !opensOnIdeation(initialView, project)) void loadDashboard(rootPath);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -719,6 +731,14 @@ function Dashboard({
               {translate(locale, "action-cockpit")}
             </button>
           ) : null}
+          {/* Always reachable: the project's ideation board (ADR-0032, proposed). */}
+          <button
+            type="button"
+            className={screen === "ideation" ? "is-current" : undefined}
+            onClick={() => setScreen("ideation")}
+          >
+            {translate(locale, "action-ideation")}
+          </button>
           {/* Always reachable: a folder without a manifest sets up a board here. */}
           <button type="button" onClick={() => void handleBoard()}>
             {translate(locale, "action-board")}
@@ -742,7 +762,7 @@ function Dashboard({
           <button type="button" onClick={() => void handleOnboard()}>
             {translate(locale, "action-onboard")}
           </button>
-          {view.has_manifest && screen !== "dashboard" ? (
+          {view.has_manifest && screen !== "dashboard" && screen !== "ideation" ? (
             <div>
               <p>
                 <BidiText
@@ -1240,6 +1260,15 @@ function Dashboard({
                   </div>
                 ) : null}
               </section>
+            ) : null}
+            {screen === "ideation" && rootPath ? (
+              <IdeationSpace
+                locale={locale}
+                root={rootPath}
+                ideation={ideation}
+                ideationBusy={ideationBusy}
+                onCreateFolders={handleCreateIdeation}
+              />
             ) : null}
             {screen === "search" ? (
               <section className="board">

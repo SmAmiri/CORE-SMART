@@ -575,3 +575,430 @@ ul {
   padding: 0.3rem 0.9rem;
   margin: 0.5rem 0;
 }
+
+/* Ideation space (ADR-0032, proposed): a calm, open board. */
+.ideation-space {
+  --idea-ink: #24312c;
+  --idea-muted: #66756e;
+  --idea-paper: #fbfaf6;
+  --idea-line: #d9e1dc;
+  --idea-accent: #2f7d62;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+  color: var(--idea-ink);
+}
+
+.ideation-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ideation-head h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.ideation-lead {
+  margin: 0.2rem 0 0;
+  color: var(--idea-muted);
+  max-width: 46rem;
+}
+
+.ideation-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.ideation-tools button {
+  min-width: 2rem;
+}
+
+.ideation-save {
+  color: var(--idea-muted);
+  font-size: 0.9rem;
+  margin-inline-end: 0.5rem;
+}
+
+.ideation-zoom {
+  min-width: 3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--idea-muted);
+}
+
+.ideation-alert,
+.ideation-banner {
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.6rem;
+  background: #fff6e5;
+  border: 1px solid #f0d9a8;
+}
+
+.ideation-banner {
+  background: #e9f5ef;
+  border-color: #b9dcc9;
+}
+
+.ideation-layout {
+  display: grid;
+  grid-template-columns: minmax(13rem, 16rem) 1fr;
+  gap: 0.8rem;
+  min-height: 34rem;
+}
+
+.ideation-suggestions {
+  border: 1px solid var(--idea-line);
+  border-radius: 0.9rem;
+  padding: 0.8rem;
+  background: #ffffff;
+  align-self: start;
+  position: sticky;
+  top: 0.5rem;
+}
+
+.ideation-suggestions h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+}
+
+.ideation-suggestions ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.suggestion button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  text-align: start;
+  line-height: 1.45;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--idea-line);
+  border-radius: 0.65rem;
+  background: var(--idea-paper);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-inline-start: 4px solid var(--suggest-color, var(--idea-line));
+}
+
+.suggestion button:hover:not(:disabled) {
+  background: #f1f6f3;
+}
+
+.suggestion button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.suggestion-title {
+  font-weight: 600;
+}
+
+.suggestion-status {
+  font-size: 0.8rem;
+  color: var(--idea-muted);
+}
+
+.suggestion-main-idea { --suggest-color: #4f9d69; }
+.suggestion-vision { --suggest-color: #3c9aa8; }
+.suggestion-scope { --suggest-color: #d9a520; }
+.suggestion-idea { --suggest-color: #e08a3c; }
+.suggestion-question { --suggest-color: #8d67c7; }
+.suggestion-group { --suggest-color: #9aa7a1; }
+.suggestion-connect { --suggest-color: #6b8f80; }
+.suggestion-image { --suggest-color: #c46f8c; }
+.suggestion-ai { --suggest-color: #b7c0bc; }
+
+.ideation-stage {
+  position: relative;
+  min-width: 0;
+}
+
+.ideation-board {
+  position: relative;
+  overflow: auto;
+  border: 1px solid var(--idea-line);
+  border-radius: 0.9rem;
+  height: min(72vh, 46rem);
+  background-color: var(--idea-paper);
+  background-image: radial-gradient(circle, #d6ddd8 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  cursor: default;
+}
+
+.ideation-world {
+  position: relative;
+}
+
+.ideation-plane {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.ideation-edges {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  /* Empty board space stays clickable; only the edge lines take clicks. */
+  pointer-events: none;
+}
+
+.idea-edge {
+  stroke: #7c938a;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.idea-edge.is-selected {
+  stroke: var(--idea-accent);
+  stroke-width: 3.5;
+}
+
+.idea-edge-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.idea-edge-remove {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 0.8rem;
+  border-radius: 1rem;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid #e0b4b4;
+  background: #fff;
+  color: #a33;
+  z-index: 3;
+}
+
+.idea-node {
+  position: absolute;
+  border-radius: 0.8rem;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.idea-node:active {
+  cursor: grabbing;
+}
+
+.idea-text,
+.idea-file,
+.idea-link {
+  background: #ffffff;
+  border: 1px solid #dfe5e1;
+  border-top: 5px solid var(--card-color, #c9d3ce);
+  box-shadow: 0 1px 2px rgba(36, 49, 44, 0.06), 0 6px 18px rgba(36, 49, 44, 0.07);
+  padding: 0.55rem 0.75rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.idea-group {
+  border: 2px dashed #b9c6bf;
+  background: rgba(233, 240, 236, 0.55);
+  padding: 0.4rem 0.7rem;
+}
+
+.idea-group-label {
+  display: inline-block;
+  font-weight: 600;
+  color: #4d5f57;
+  background: #ffffffcc;
+  border-radius: 0.5rem;
+  padding: 0.05rem 0.5rem;
+}
+
+.idea-group-input {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--idea-accent);
+}
+
+.idea-color-1 { --card-color: #e06c6c; }
+.idea-color-2 { --card-color: #e08a3c; }
+.idea-color-3 { --card-color: #d9a520; }
+.idea-color-4 { --card-color: #4f9d69; }
+.idea-color-5 { --card-color: #3c9aa8; }
+.idea-color-6 { --card-color: #8d67c7; }
+
+.idea-node.is-selected {
+  outline: 2px solid var(--idea-accent);
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+.idea-node.is-connect-source {
+  outline: 3px dashed var(--idea-accent);
+  outline-offset: 3px;
+}
+
+.idea-role-tag {
+  align-self: flex-start;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #3e4c46;
+  background: color-mix(in srgb, var(--card-color, #c9d3ce) 22%, white);
+  border-radius: 0.5rem;
+  padding: 0 0.45rem;
+}
+
+.idea-role {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.idea-node.idea-text {
+  overflow: visible;
+}
+
+.idea-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  line-height: 1.55;
+}
+
+.idea-placeholder {
+  color: #9aa7a1;
+}
+
+.idea-text-input {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  font: inherit;
+  border: 1px solid var(--idea-line);
+  border-radius: 0.4rem;
+  padding: 0.3rem;
+  user-select: text;
+}
+
+.idea-image {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  height: 100%;
+}
+
+.idea-image img {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: 0.45rem;
+}
+
+.idea-image figcaption {
+  font-size: 0.75rem;
+  color: var(--idea-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.idea-actions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  z-index: 4;
+}
+
+.idea-actions button {
+  font-size: 0.8rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 1rem;
+  border: 1px solid var(--idea-line);
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(36, 49, 44, 0.12);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.idea-actions .idea-danger {
+  color: #a33;
+}
+
+.ideation-empty {
+  position: absolute;
+  inset-inline: 0;
+  top: 18%;
+  margin-inline: auto;
+  max-width: 30rem;
+  text-align: center;
+  background: #ffffffe6;
+  border: 1px solid var(--idea-line);
+  border-radius: 1rem;
+  padding: 1rem 1.2rem;
+  box-shadow: 0 8px 28px rgba(36, 49, 44, 0.08);
+}
+
+.ideation-empty-title {
+  font-weight: 700;
+  font-size: 1.1rem;
+  margin: 0 0 0.3rem;
+}
+
+.ideation-quick {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.ideation-quick input {
+  flex: 1;
+  font: inherit;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--idea-line);
+}
+
+.ideation-foot {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--idea-muted);
+}
+
+button.is-current {
+  font-weight: 700;
+  border-bottom: 2px solid #2f7d62;
+}
+
+@media (max-width: 760px) {
+  .ideation-layout {
+    grid-template-columns: 1fr;
+  }
+  .ideation-suggestions {
+    position: static;
+  }
+}

@@ -6,6 +6,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::board::{self, BoardView};
+use crate::canvas::{self, CanvasView};
 use crate::cockpit::{self, CockpitView};
 use crate::decision::{self, CellDiffView, DecisionTarget, ProposalView};
 use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
@@ -422,4 +423,42 @@ pub fn ideation_status(root: String) -> std::result::Result<IdeationView, String
 #[tauri::command]
 pub fn ensure_ideation(root: String) -> std::result::Result<IdeationView, String> {
     projects::ensure_ideation(&PathBuf::from(root)).map_err(|error| error.code().to_string())
+}
+
+/// Read the ideation canvas (ADR-0032, proposed); writes nothing.
+#[tauri::command]
+pub fn ideation_canvas_load(root: String) -> std::result::Result<CanvasView, String> {
+    canvas::load(&PathBuf::from(root)).map_err(|error| error.code().to_string())
+}
+
+/// Save the ideation canvas after an edit by the user. Refused when the
+/// board changed on disk since `expected` was read.
+#[tauri::command]
+pub fn ideation_canvas_save(
+    root: String,
+    text: String,
+    expected: Option<String>,
+) -> std::result::Result<CanvasView, String> {
+    canvas::save(&PathBuf::from(root), &text, expected.as_deref())
+        .map_err(|error| error.code().to_string())
+}
+
+/// Copy an image the user chose into the ideation folder; returns its
+/// project-relative path.
+#[tauri::command]
+pub fn ideation_canvas_add_image(
+    root: String,
+    source: String,
+) -> std::result::Result<String, String> {
+    canvas::add_image(&PathBuf::from(root), &PathBuf::from(source))
+        .map_err(|error| error.code().to_string())
+}
+
+/// An image on the canvas as a data URL.
+#[tauri::command]
+pub fn ideation_canvas_image(
+    root: String,
+    relative: String,
+) -> std::result::Result<String, String> {
+    canvas::image(&PathBuf::from(root), &relative).map_err(|error| error.code().to_string())
 }

@@ -33,6 +33,7 @@
 | [0029](0029-project-dashboard-plan-section-task-chain.md) | Project dashboard over the plan → section → task chain | Proposed |
 | [0030](0030-start-screen-start-answers-and-display-names.md) | Start screen, start answers and display names | Accepted |
 | [0031](0031-ideation-space-folders.md) | Ideation space folders in every project | Accepted |
+| [0032](0032-ideation-canvas.md) | Ideation canvas: free board of idea cards with visible suggestions | Proposed |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).

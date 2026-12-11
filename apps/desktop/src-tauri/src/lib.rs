@@ -1,4 +1,5 @@
 mod board;
+mod canvas;
 mod cockpit;
 mod commands;
 mod dashboard;
@@ -29,6 +30,10 @@ pub fn run() {
             commands::update_project_start,
             commands::ideation_status,
             commands::ensure_ideation,
+            commands::ideation_canvas_load,
+            commands::ideation_canvas_save,
+            commands::ideation_canvas_add_image,
+            commands::ideation_canvas_image,
             commands::cockpit_view,
             commands::dashboard_view,
             commands::board_view,

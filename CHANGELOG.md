@@ -2,6 +2,21 @@
 
 All notable changes to CORE-SMART are recorded here.
 
+## Ideation canvas (ADR-0032, proposed) - 2026-12-11
+
+### Added
+
+- "Ideation" in every project opens a free board of idea cards next to an
+  always-visible panel of optional suggestions (main idea, vision, scope, new
+  idea, question, group, connect, image, AI help - the last shown but not
+  active yet). New projects open on it.
+- Cards can be written, labelled or left free, dragged, branched, connected,
+  grouped in frames and removed (with undo); the board grows with its
+  content and can be zoomed.
+- The board is one JSON Canvas file, `ایده‌پردازی/بوم ایده‌ها.canvas`,
+  written only after an edit by the user; an outside change is never
+  overwritten. Chosen images are copied into `الهامات و منابع`.
+
 ## Ideation space (ADR-0031, accepted) - 2026-12-11
 
 ### Added
