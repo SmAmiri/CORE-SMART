@@ -26,6 +26,7 @@ pub mod folder_board;
 pub mod frontmatter;
 pub mod ideation;
 pub mod ideation_canvas;
+pub mod ideation_resources;
 pub mod listing;
 pub mod manifest;
 pub mod onboard;

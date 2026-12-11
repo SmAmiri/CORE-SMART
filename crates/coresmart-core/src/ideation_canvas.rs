@@ -42,6 +42,14 @@ const MAX_NODES: usize = 2000;
 const MAX_EDGES: usize = 4000;
 const MAX_TEXT_CHARS: usize = 20_000;
 
+/// Field of a card listing the resources attached to it (ADR-0033): an
+/// array of project-relative paths inside the ideation folder.
+pub const RESOURCES_FIELD: &str = "coresmartResources";
+/// Top-level field holding the user's note about each resource, by path.
+pub const NOTES_FIELD: &str = "coresmartResourceNotes";
+const MAX_ATTACHED: usize = 200;
+const MAX_NOTES: usize = 5000;
+
 /// Image types the board shows. Vector images are left out on purpose: they
 /// can carry scripts.
 pub const IMAGE_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
@@ -314,6 +322,20 @@ pub fn validate(canvas: &Canvas) -> Result<(), CanvasError> {
                 return Err(invalid("text too long"));
             }
         }
+        if let Some(value) = node.extra.get(RESOURCES_FIELD) {
+            let items = value
+                .as_array()
+                .ok_or_else(|| invalid("attached resources must be a list"))?;
+            if items.len() > MAX_ATTACHED
+                || !items
+                    .iter()
+                    .all(|item| item.as_str().is_some_and(safe_ideation_path))
+            {
+                return Err(invalid(
+                    "attached resources must be paths inside the ideation folder",
+                ));
+            }
+        }
         match node.node_type.as_str() {
             "text" => {
                 if node.text.is_none() {
@@ -331,6 +353,23 @@ pub fn validate(canvas: &Canvas) -> Result<(), CanvasError> {
             }
             "group" => {}
             _ => return Err(invalid("unknown node type")),
+        }
+    }
+    if let Some(value) = canvas.extra.get(NOTES_FIELD) {
+        let notes = value
+            .as_object()
+            .ok_or_else(|| invalid("resource notes must be an object"))?;
+        if notes.len() > MAX_NOTES {
+            return Err(invalid("too many resource notes"));
+        }
+        for (path, note) in notes {
+            let ok = safe_ideation_path(path)
+                && note
+                    .as_str()
+                    .is_some_and(|text| text.chars().count() <= MAX_TEXT_CHARS);
+            if !ok {
+                return Err(invalid("resource notes must be text by resource path"));
+            }
         }
     }
     let mut edge_ids = HashSet::new();
@@ -648,6 +687,18 @@ mod tests {
             import_image(dir.path(), &svg).unwrap_err(),
             CanvasError::Unsupported
         );
+    }
+
+    #[test]
+    fn attached_resources_and_notes_are_checked() {
+        let ok = r#"{"nodes":[{"id":"a","type":"text","x":0,"y":0,"width":3,"height":4,"text":"t","coresmartResources":["ایده‌پردازی/الهامات و منابع/a.pdf"]}],"edges":[],"coresmartResourceNotes":{"ایده‌پردازی/الهامات و منابع/a.pdf":"یادداشت"}}"#;
+        assert!(parse(ok).is_ok());
+        let outside = ok.replace("ایده‌پردازی/الهامات و منابع/a.pdf\"]", "../etc/passwd\"]");
+        assert!(parse(&outside).is_err());
+        let not_list = r#"{"nodes":[{"id":"a","type":"text","x":0,"y":0,"width":3,"height":4,"text":"t","coresmartResources":"x"}],"edges":[]}"#;
+        assert!(parse(not_list).is_err());
+        let bad_note = r#"{"nodes":[],"edges":[],"coresmartResourceNotes":{"/etc/x":"n"}}"#;
+        assert!(parse(bad_note).is_err());
     }
 
     #[test]

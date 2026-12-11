@@ -12,9 +12,7 @@ import { textDirection, translate, type Locale } from "./i18n";
 import {
   ROLES,
   addBranch,
-  addCanvasImage,
   addGroup,
-  addImage,
   addText,
   bounds,
   canvasImage,
@@ -38,8 +36,27 @@ import {
   type Suggestion,
 } from "./ideationCanvas";
 import { IdeationNotice } from "./ProjectsScreen";
+import type { ResourceView } from "./generated/ResourceView";
+import {
+  PICKER_GROUPS,
+  addResource,
+  addResourceCard,
+  attach,
+  attachedTo,
+  deleteResource,
+  detach,
+  errorCode,
+  fileName,
+  kindOf,
+  listResources,
+  openResourceExternally,
+  removeReferences,
+  replacePath,
+  setNote,
+  showResourceFolder,
+} from "./ideationResources";
+import { ResourceLibrary, ResourceViewer, kindIcon } from "./ResourcePanel";
 
-const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp"];
 const ZOOMS = [0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5];
 
 type SaveState = "idle" | "pending" | "saving" | "saved" | "error" | "conflict";
@@ -82,6 +99,11 @@ export function IdeationSpace({
   const [images, setImages] = useState<Record<string, string>>({});
   const [quick, setQuick] = useState("");
   const [revision, setRevision] = useState(0);
+  const [files, setFiles] = useState<ResourceView[]>([]);
+  const [asideTab, setAsideTab] = useState<"suggestions" | "resources">("suggestions");
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [attachTarget, setAttachTarget] = useState<string | null>(null);
+  const [resourceBusy, setResourceBusy] = useState(false);
 
   const hashRef = useRef<string | null>(null);
   const canvasRef = useRef<Canvas>(canvas);
@@ -117,6 +139,19 @@ export function IdeationSpace({
     reload();
   }, [reload, folderReady]);
 
+  const refreshFiles = useCallback(async () => {
+    try {
+      setFiles(await listResources(root));
+    } catch {
+      setFiles([]);
+    }
+  }, [root]);
+
+  // Listing the resources writes nothing.
+  useEffect(() => {
+    void refreshFiles();
+  }, [refreshFiles, folderReady]);
+
   // Start the view at the board's origin.
   const area = useMemo(() => world(canvas), [canvas]);
   const firstView = useRef(true);
@@ -131,7 +166,7 @@ export function IdeationSpace({
   // Load the images shown on the board.
   useEffect(() => {
     for (const node of canvas.nodes) {
-      if (node.type !== "file" || !node.file || images[node.file] !== undefined) continue;
+      if (node.type !== "file" || !node.file || kindOf(node.file) !== "image" || images[node.file] !== undefined) continue;
       const file = node.file;
       setImages((current) => ({ ...current, [file]: "" }));
       void canvasImage(root, file)
@@ -163,6 +198,27 @@ export function IdeationSpace({
       void persist();
     }
   }, [root]);
+
+  /** Save `next` right away and wait for the result (used before a file is deleted). */
+  async function saveNow(next: Canvas): Promise<boolean> {
+    setCanvas(next);
+    canvasRef.current = next;
+    while (savingRef.current) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    savingRef.current = true;
+    setSaveState("saving");
+    try {
+      const view = await saveCanvas(root, serializeCanvas(next), hashRef.current);
+      hashRef.current = view.hash;
+      setDoc((current) => (current ? { ...current, state: "ready", hash: view.hash } : view));
+      setSaveState("saved");
+      return true;
+    } catch (code) {
+      setSaveState(String(code) === "canvas-conflict" ? "conflict" : "error");
+      return false;
+    } finally {
+      savingRef.current = false;
+    }
+  }
 
   // Save shortly after each change made by the user.
   useEffect(() => {
@@ -227,23 +283,84 @@ export function IdeationSpace({
     window.setTimeout(() => reveal(added.id), 0);
   }
 
-  async function handleImage(): Promise<void> {
-    setActionError(null);
+  /** Ask the user for a file and copy it into the resources folder. */
+  async function pickResource(): Promise<ResourceView | null> {
     const picked = await openDialog({
       multiple: false,
       directory: false,
-      filters: [{ name: t("canvas-image-filter"), extensions: IMAGE_EXTENSIONS }],
+      filters: [
+        ...PICKER_GROUPS.map((group) => ({ name: t("resource-filter-" + group.id), extensions: group.extensions })),
+        { name: t("resource-filter-any"), extensions: ["*"] },
+      ],
     });
-    if (typeof picked !== "string") return;
+    if (typeof picked !== "string") return null;
+    setResourceBusy(true);
     try {
-      const relative = await addCanvasImage(root, picked);
-      const added = addImage(canvasRef.current, relative);
-      change(added.canvas);
-      setSelected(added.id);
-      window.setTimeout(() => reveal(added.id), 0);
-    } catch (code) {
-      setActionError(String(code));
+      const added = await addResource(root, picked);
+      await refreshFiles();
+      return added;
+    } finally {
+      setResourceBusy(false);
     }
+  }
+
+  /** Add a resource: to the card being chosen for, or as its own card on the board. */
+  async function handleAddResource(): Promise<void> {
+    setActionError(null);
+    const target = attachTarget;
+    try {
+      const added = await pickResource();
+      if (!added) return;
+      if (target) {
+        change(attach(canvasRef.current, target, added.path));
+        setAttachTarget(null);
+        setSelected(target);
+        window.setTimeout(() => reveal(target), 0);
+      } else {
+        const card = addResourceCard(canvasRef.current, added.path);
+        change(card.canvas);
+        setSelected(card.id);
+        window.setTimeout(() => reveal(card.id), 0);
+      }
+    } catch (code) {
+      setActionError(errorCode(code));
+    }
+  }
+
+  function cardLabel(id: string): string {
+    const node = canvasRef.current.nodes.find((item) => item.id === id);
+    const text = (node?.text ?? node?.label ?? "").trim().split("\n")[0];
+    return text.length > 40 ? text.slice(0, 40) + "…" : text;
+  }
+
+  function startAttach(id: string): void {
+    setAttachTarget(id);
+    setAsideTab("resources");
+  }
+
+  async function replaceResource(path: string): Promise<void> {
+    const added = await pickResource();
+    if (!added) return;
+    change(replacePath(canvasRef.current, path, added.path));
+    setViewing(added.path);
+  }
+
+  async function removeResource(path: string): Promise<void> {
+    const refs = attachedOrShown(path);
+    if (refs > 0) {
+      const ok = await saveNow(removeReferences(canvasRef.current, path));
+      if (!ok) throw "canvas-conflict";
+    }
+    await deleteResource(root, path, refs > 0);
+    setUndo(null);
+    setViewing(null);
+    await refreshFiles();
+  }
+
+  function attachedOrShown(path: string): number {
+    return canvasRef.current.nodes.filter(
+      (node) => (node.type === "file" && node.file === path) || attachedTo(node).includes(path)
+    ).length;
   }
 
   function handleSuggestion(item: Suggestion): void {
@@ -264,7 +381,8 @@ export function IdeationSpace({
       return;
     }
     if (item.id === "image") {
-      void handleImage();
+      setAttachTarget(null);
+      void handleAddResource();
       return;
     }
     const role = item.id as Role;
@@ -397,7 +515,8 @@ export function IdeationSpace({
         onPointerUp={() => onNodePointerUp(node)}
         onDoubleClick={(event) => {
           event.stopPropagation();
-          if (editable && (node.type === "text" || node.type === "group")) startEditing(node);
+          if (node.type === "file" && node.file) setViewing(node.file);
+          else if (editable && (node.type === "text" || node.type === "group")) startEditing(node);
         }}
       >
         {node.type === "group" ? (
@@ -459,9 +578,49 @@ export function IdeationSpace({
                 {node.text ? node.text : <span className="idea-placeholder">{t("canvas-card-empty")}</span>}
               </div>
             )}
+            {attachedTo(node).length ? (
+              <ul className="idea-attachments" aria-label={t("resource-attached")}>
+                {attachedTo(node).map((path) => (
+                  <li key={path} className={files.some((file) => file.path === path) ? "" : "is-missing"}>
+                    <button type="button" className="idea-chip" title={path} onClick={() => setViewing(path)}>
+                      <span className="chip-kind" aria-hidden="true">{kindIcon(kindOf(path))}</span> <bdi>{fileName(path)}</bdi>
+                    </button>
+                    {editable && isSelected ? (
+                      <button
+                        type="button"
+                        className="idea-chip-remove"
+                        aria-label={t("resource-detach")}
+                        title={t("resource-detach")}
+                        onClick={() => change(detach(canvas, node.id, path))}
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </>
         ) : null}
-        {node.type === "file" ? (
+        {node.type === "file" && node.file && kindOf(node.file) !== "image" ? (
+          <button
+            type="button"
+            className={"idea-resource" + (files.some((file) => file.path === node.file) ? "" : " is-missing")}
+            onClick={() => setViewing(node.file as string)}
+            onDoubleClick={(event) => event.stopPropagation()}
+          >
+            <span className={"idea-resource-icon resource-icon kind-" + kindOf(node.file)} aria-hidden="true">
+              {kindIcon(kindOf(node.file))}
+            </span>
+            <span className="idea-resource-name" dir="auto">
+              {fileName(node.file)}
+            </span>
+            <span className="idea-resource-kind">
+              {files.some((file) => file.path === node.file) ? t("resource-kind-" + kindOf(node.file)) : t("resource-missing-short")}
+            </span>
+          </button>
+        ) : null}
+        {node.type === "file" && (!node.file || kindOf(node.file) === "image") ? (
           <figure className="idea-image">
             {node.file && images[node.file] && images[node.file] !== "!" ? (
               <img src={images[node.file]} alt={node.file.split("/").pop() ?? ""} draggable={false} />
@@ -502,6 +661,16 @@ export function IdeationSpace({
             {node.type !== "group" ? (
               <button type="button" onClick={() => setConnectFrom(node.id)}>
                 {t("canvas-action-connect")}
+              </button>
+            ) : null}
+            {node.type === "text" ? (
+              <button type="button" onClick={() => startAttach(node.id)}>
+                {t("resource-action-attach")}
+              </button>
+            ) : null}
+            {node.type === "file" && node.file ? (
+              <button type="button" onClick={() => setViewing(node.file as string)}>
+                {t("resource-action-open")}
               </button>
             ) : null}
             <button
@@ -612,7 +781,50 @@ export function IdeationSpace({
 
       <div className="ideation-layout">
         <aside className="ideation-suggestions" aria-label={t("canvas-suggestions")}>
-          <h3>{t("canvas-suggestions")}</h3>
+          <div className="ideation-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={asideTab === "suggestions"}
+              className={asideTab === "suggestions" ? "is-current" : ""}
+              onClick={() => {
+                setAsideTab("suggestions");
+                setAttachTarget(null);
+              }}
+            >
+              {t("canvas-suggestions")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={asideTab === "resources"}
+              className={asideTab === "resources" ? "is-current" : ""}
+              onClick={() => setAsideTab("resources")}
+            >
+              {t("resource-tab")}
+            </button>
+          </div>
+          {asideTab === "resources" ? (
+            <ResourceLibrary
+              locale={locale}
+              canvas={canvas}
+              files={files}
+              editable={editable && saveState !== "conflict"}
+              attachLabel={attachTarget ? cardLabel(attachTarget) : null}
+              busy={resourceBusy}
+              onAdd={() => void handleAddResource()}
+              onOpen={(path) => setViewing(path)}
+              onPick={(path) => {
+                if (!attachTarget) return;
+                change(attach(canvas, attachTarget, path));
+                setSelected(attachTarget);
+                reveal(attachTarget);
+                setAttachTarget(null);
+              }}
+              onCancelAttach={() => setAttachTarget(null)}
+            />
+          ) : (
+          <>
           <p className="start-hint">{t("canvas-suggestions-help")}</p>
           <ul>
             {items.map((item) => (
@@ -628,6 +840,8 @@ export function IdeationSpace({
               </li>
             ))}
           </ul>
+          </>
+          )}
         </aside>
 
         <div className="ideation-stage">
@@ -739,6 +953,40 @@ export function IdeationSpace({
           ) : null}
         </div>
       </div>
+      {viewing ? (
+        <ResourceViewer
+          locale={locale}
+          root={root}
+          path={viewing}
+          canvas={canvas}
+          present={files.some((file) => file.path === viewing)}
+          editable={editable && saveState !== "conflict"}
+          selectedCard={selected && canvas.nodes.some((node) => node.id === selected && node.type === "text") ? selected : null}
+          cardLabel={cardLabel}
+          onClose={() => setViewing(null)}
+          onNote={(note) => change(setNote(canvasRef.current, viewing, note))}
+          onAddCard={() => {
+            const near = selected ? canvas.nodes.find((node) => node.id === selected) : undefined;
+            const added = addResourceCard(canvas, viewing, { near });
+            let next = added.canvas;
+            if (near && near.type === "text") next = connect(next, near.id, added.id);
+            change(next);
+            setViewing(null);
+            setSelected(added.id);
+            window.setTimeout(() => reveal(added.id), 0);
+          }}
+          onAttach={(cardId) => change(attach(canvasRef.current, cardId, viewing))}
+          onReveal={(cardId) => {
+            setViewing(null);
+            setSelected(cardId);
+            window.setTimeout(() => reveal(cardId), 0);
+          }}
+          onOpenExternal={() => openResourceExternally(root, viewing)}
+          onShowFolder={() => showResourceFolder(root, viewing)}
+          onReplace={() => replaceResource(viewing)}
+          onDelete={() => removeResource(viewing)}
+        />
+      ) : null}
       <p className="ideation-foot">
         {t("canvas-file-note")} <PathValue>{doc?.file ?? "ایده‌پردازی/بوم ایده‌ها.canvas"}</PathValue>
       </p>
