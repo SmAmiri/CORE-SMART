@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CORE-SMART — ایده‌پردازی (ماکت)</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}
+body{margin:0;background:#f2f5ee;color:#1f2a24;font-family:Vazirmatn,Tahoma,sans-serif;font-size:14px;line-height:1.8}
+button,input,textarea,select{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px}
+h1{font-size:18px;margin:0;margin-inline-end:auto;color:#2f5d3a}
+h3{margin:0 0 8px;color:#2f5d3a;font-size:15px}
+.btn{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid #2f5d3a;background:#fff;color:#2f5d3a;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.pri{background:#2f5d3a;color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:0 20px 20px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.scroll{overflow:auto}
+#stage{position:relative;width:860px;margin:auto}
+#stage svg{position:absolute;inset:0;pointer-events:none}
+.node{position:absolute;transform:translate(-50%,-50%);width:170px;min-height:44px;padding:4px 10px;border:2px solid #a9cc58;border-radius:22px;background:#fff;cursor:pointer;line-height:1.5}
+.node small{display:block;font-size:11px;color:#4d5c52}
+.core{width:190px;height:110px;border-radius:55px;background:#2f5d3a;color:#fff;border:0}.core small{color:#e4efd9}
+.done{background:#e6f0d4}.sel{outline:3px solid #9a4d06}.park{border-style:dashed;opacity:.7}
+aside{background:#fff;border:1px solid #d5ddd0;border-radius:16px;padding:16px;align-self:start}
+input:not([type=checkbox]):not([type=range]),textarea,select{width:100%;border:1px solid #d5ddd0;border-radius:10px;padding:8px;margin-bottom:8px;background:#fff}
+textarea{min-height:90px}
+.chk{display:block}
+#over{display:none;position:fixed;inset:0;background:#0007;padding:24px;overflow:auto;z-index:5}
+#box{background:#fff;border-radius:16px;padding:20px;max-width:720px;margin:auto}
+table{border-collapse:collapse;width:100%;margin-bottom:12px}td,th{border:1px solid #d5ddd0;padding:6px;text-align:right}
+</style>
+</head>
+<body>
+<header>
+<h1>ایده‌پردازی پروژه</h1>
+<a class="btn" href="../main-page/index.html">صفحهٔ اصلی</a>
+<button class="btn" data-a="compare">مقایسه</button>
+<button class="btn" data-a="report">گزارش</button>
+<button class="btn" data-a="build">دستور ساخت</button>
+<button class="btn" data-a="md">دانلود Markdown</button>
+<button class="btn pri" data-a="convert">تبدیل به طرح</button>
+</header>
+<main><div class="scroll"><div id="stage"></div></div><aside id="panel"></aside></main>
+<div id="over"><div id="box"></div></div>
+<script>
+const SEC=[['مسئله و هدف','چه مشکلی حل می‌شود و موفقیت یعنی چه؟'],['مخاطب و سناریو','چه کسی، کجا و چطور از آن استفاده می‌کند؟'],['محدوده','چه چیزی داخل نسخهٔ اول است و چه چیزی نیست؟'],['قطعه‌ها','پروژه از چه بخش‌هایی ساخته می‌شود؟'],['سؤال‌ها و تصمیم‌ها','چه چیزی هنوز باز است و چه تصمیمی گرفته‌ای؟'],['نقشهٔ راه','مرحله‌ها به ترتیب چیست؟'],['ریسک‌ها','چه چیزی ممکن است خراب شود و راه مقابله چیست؟']];
+const S={name:'پروژهٔ من',desc:'',sec:SEC.map(()=>''),parts:[],designs:[],ideas:[
+{t:'ایدهٔ نمونه: یادآور هوشمند',tag:'ویژگی',v:4,d:2,park:false,links:[1]},
+{t:'ایدهٔ نمونه: گزارش هفتگی',tag:'خروجی',v:3,d:3,park:false,links:[]}]};
+let sel={k:'core'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const filled=i=>i==3?S.parts.length>0:S.sec[i].trim()!=='';
+const POS=[[710,60],[710,160],[710,260],[710,360],[150,60],[150,160],[150,260]];
+
+function draw(){
+ const n=S.ideas.length,H=520+Math.ceil(n/4)*80,ip=i=>[755-(i%4)*215,490+Math.floor(i/4)*80];
+ const line=(a,b,x='')=>`<path d="M${a} Q${(a[0]+b[0])/2} ${b[1]} ${b}" fill="none" stroke="#a9cc58" stroke-width="3" ${x}/>`;
+ const C=[430,210];let l='',h='';
+ POS.forEach((p,i)=>{l+=line(C,p);h+=`<button class="node ${filled(i)?'done':''} ${sel.k=='sec'&&sel.i==i?'sel':''}" style="left:${p[0]}px;top:${p[1]}px" data-k="sec" data-i="${i}">${SEC[i][0]}<small>${filled(i)?'تکمیل شده':'خالی'}</small></button>`});
+ S.ideas.forEach((x,i)=>{l+=line(C,ip(i),'opacity=".35"');x.links.forEach(j=>l+=line(ip(i),ip(j),'style="stroke:#9a4d06" stroke-dasharray="6 5"'));
+  h+=`<button class="node ${x.park?'park':''} ${sel.k=='idea'&&sel.i==i?'sel':''}" style="left:${ip(i)[0]}px;top:${ip(i)[1]}px;width:200px" data-k="idea" data-i="${i}">${esc(x.t)}<small>${esc(x.tag||'بدون دسته')} · ارزش ${x.v} · سختی ${x.d}${x.park?' · بعداً':''}</small></button>`});
+ h+=`<button class="node core ${sel.k=='core'?'sel':''}" style="left:430px;top:210px" data-k="core"><b>${esc(S.name)}</b><small>شروع و ثبت ایده</small></button>`;
+ $('stage').style.height=H+'px';
+ $('stage').innerHTML=`<svg width="860" height="${H}">${l}</svg>${h}`;
+}
+
+function panel(){
+ let h='';
+ if(sel.k=='core'){
+  h=`<h3>شروع</h3><input data-f="name" value="${esc(S.name)}" aria-label="نام پروژه">
+  <textarea data-f="desc" placeholder="آزاد بنویس: چه چیزی در ذهنت است؟">${esc(S.desc)}</textarea>
+  <h3>ثبت سریع ایده</h3><input id="q" placeholder="ایده را بنویس و Enter بزن"><button class="btn pri" data-a="add">افزودن</button>
+  <h3 style="margin-top:16px">سؤال‌های راهنما</h3>${SEC.map((s,i)=>filled(i)?'':`<p style="margin:0"><button class="btn" style="border:0;text-align:right" data-k="sec" data-i="${i}">• ${s[1]}</button></p>`).join('')}
+  <h3 style="margin-top:16px">وارد کردن</h3><input id="url" placeholder="لینک"><button class="btn" data-a="link">افزودن لینک</button>
+  <p>فایل متنی: <input type="file" id="file" accept=".txt,.md"></p>`;
+ }else if(sel.k=='sec'){
+  const i=sel.i;h=`<h3>${SEC[i][0]}</h3><p>${SEC[i][1]}</p>`;
+  if(i==3)h+=S.parts.map((p,j)=>`<p>${esc(p.t)} — ${p.sh?'<b style="color:#9a4d06">مشترک</b>':'اختصاصی'} <button class="btn" data-a="rmpart" data-i="${j}">حذف</button></p>`).join('')+`<input id="part" placeholder="نام قطعه"><label class="chk"><input type="checkbox" id="sh"> مشترک بین طرح‌ها</label><button class="btn pri" data-a="part">افزودن قطعه</button>`;
+  else h+=`<textarea data-f="sec" style="min-height:220px">${esc(S.sec[i])}</textarea>`;
+ }else{
+  const x=S.ideas[sel.i];
+  h=`<h3>ایده</h3><input data-f="t" value="${esc(x.t)}"><input data-f="tag" value="${esc(x.tag)}" placeholder="برچسب / دسته">
+  <label>ارزش: ${x.v}<input type="range" min="1" max="5" data-f="v" value="${x.v}" style="width:100%"></label>
+  <label>سختی: ${x.d}<input type="range" min="1" max="5" data-f="d" value="${x.d}" style="width:100%"></label>
+  <label class="chk"><input type="checkbox" data-f="park" ${x.park?'checked':''}> پارکینگ (برای بعد)</label>
+  <h3>وصل به</h3>${S.ideas.map((y,j)=>j==sel.i?'':`<label class="chk"><input type="checkbox" data-l="${j}" ${x.links.includes(j)||y.links.includes(sel.i)?'checked':''}> ${esc(y.t)}</label>`).join('')}
+  <button class="btn" data-a="del">حذف ایده</button>`;
+ }
+ $('panel').innerHTML=h;
+}
+const render=()=>{draw();panel()};
+function addIdea(t){if(!t.trim())return;S.ideas.push({t:t.trim(),tag:'',v:3,d:3,park:false,links:[]});render()}
+const show=h=>{$('box').innerHTML=h+' <button class="btn" data-a="close">بستن</button>';$('over').style.display='block'};
+
+function report(){
+ const li=x=>`- ${x.t} [${x.tag||'بدون دسته'}] ارزش ${x.v}، سختی ${x.d}${x.links.length?'، وصل به: '+x.links.map(j=>S.ideas[j].t).join('، '):''}`;
+ return `# ${S.name}\n\n${S.desc||'—'}\n\n`+SEC.map((s,i)=>`## ${s[0]}\n${i==3?S.parts.map(p=>`- ${p.t} (${p.sh?'مشترک':'اختصاصی'})`).join('\n')||'—':S.sec[i]||'—'}`).join('\n\n')
+ +`\n\n## ایده‌های فعال\n${S.ideas.filter(x=>!x.park).map(li).join('\n')||'—'}\n\n## پارکینگ\n${S.ideas.filter(x=>x.park).map(li).join('\n')||'—'}\n`;
+}
+const textBox=(title,t)=>show(`<h3>${title}</h3><textarea id="out" readonly dir="auto" style="min-height:320px">${esc(t)}</textarea><button class="btn pri" data-a="copy">کپی</button>`);
+const acts={
+ add:()=>addIdea($('q').value),
+ link:()=>addIdea($('url').value&&'لینک: '+$('url').value),
+ part:()=>{const t=$('part').value.trim();if(t){S.parts.push({t,sh:$('sh').checked});render()}},
+ rmpart:b=>{S.parts.splice(+b.dataset.i,1);render()},
+ del:()=>{const k=sel.i;S.ideas.splice(k,1);S.ideas.forEach(x=>x.links=x.links.filter(j=>j!=k).map(j=>j>k?j-1:j));sel={k:'core'};render()},
+ compare:()=>show(`<h3>مقایسهٔ کنار هم</h3><div class="scroll"><table><tr><th>ایده<th>دسته<th>ارزش<th>سختی<th>ارزش − سختی</tr>${[...S.ideas].sort((a,b)=>(b.v-b.d)-(a.v-a.d)).map(x=>`<tr><td>${esc(x.t)}<td>${esc(x.tag)}<td>${x.v}<td>${x.d}<td dir="ltr">${x.v-x.d}</tr>`).join('')}</table></div>`),
+ report:()=>textBox('گزارش کامل',report()),
+ build:()=>textBox('دستور ساخت برای مدل کدنویس',`تو مدل کدنویس این پروژه‌ای. بر اساس طرح زیر کار کن.\n- فقط موارد داخل محدوده را بساز؛ موارد پارکینگ را نساز.\n- اگر چیزی مبهم است، پیش از کدنویسی بپرس.\n- اول برنامهٔ مرحله‌ای بده و منتظر تأیید بمان.\n\n${report()}`),
+ md:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report()],{type:'text/markdown'}));a.download='ideation.md';a.click()},
+ copy:b=>{const t=$('out');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(()=>document.execCommand('copy'));b.textContent='کپی شد'},
+ convert:()=>{const empty=SEC.filter((s,i)=>!filled(i)).map(s=>s[0]);
+  show(`<h3>پیش‌نمایش طرح</h3><input id="dn" value="${esc(S.name)}"><p>${esc(S.desc||'بدون توضیح')}</p><p>قطعه‌ها: ${esc(S.parts.map(p=>p.t).join('، ')||'ندارد')}</p>${empty.length?`<p style="color:#9a4d06">بخش‌های خالی: ${empty.join('، ')}</p>`:''}<label class="chk"><input type="checkbox" id="ok"> پیش‌نمایش را دیدم و تأیید می‌کنم</label><p id="err" style="color:#a32d2d"></p><button class="btn pri" data-a="make">ساخت طرح</button>`)},
+ make:()=>{if(!$('ok').checked){$('err').textContent='اول تأیید را بزن';return}S.designs.push($('dn').value);show(`<h3>طرح «${esc($('dn').value)}» ساخته شد</h3><p>در نسخهٔ واقعی، این طرح به‌صورت دایرهٔ جدید روی صفحهٔ اصلی دیده می‌شود. تعداد طرح‌ها: ${S.designs.length}</p>`)},
+ close:()=>$('over').style.display='none'
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-k]');if(!b)return;
+ if(b.dataset.a)acts[b.dataset.a](b);else{sel={k:b.dataset.k,i:+b.dataset.i};render()}});
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f||f=='park')return;const v=e.target.value;
+ if(f=='name'||f=='desc')S[f]=v;else if(f=='sec')S.sec[sel.i]=v;else S.ideas[sel.i][f]=(f=='v'||f=='d')?+v:v;draw()});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id=='file'&&t.files[0]){const f=t.files[0];f.text().then(x=>{S.desc+=(S.desc?'\n':'')+x;render()})}
+ else if(t.dataset.f=='park'){S.ideas[sel.i].park=t.checked;draw()}
+ else if(t.dataset.f=='v'||t.dataset.f=='d')panel();
+ else if(t.dataset.l!==undefined){const j=+t.dataset.l,x=S.ideas[sel.i],y=S.ideas[j];x.links=x.links.filter(k=>k!=j);y.links=y.links.filter(k=>k!=sel.i);if(t.checked)x.links.push(j);draw()}});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='q'){addIdea(e.target.value);$('q').focus()}});
+render();
+</script>
+</body>
+</html>
