@@ -41,6 +41,27 @@ if [ ! -f "$source_icon" ]; then
 fi
 
 mkdir -p "$bin_dir" "$app_dir" "$icon_dir"
+
+# The copy in the launcher is the version the user opens, so replacing it
+# retires a version. Archive that copy first, and keep only the newest
+# ${CORESMART_ARCHIVE_KEEP:-5}; an identical binary is the same version and is
+# not archived again.
+archive_dir="${CORESMART_ARCHIVE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/coresmart-archives}"
+archive_keep="${CORESMART_ARCHIVE_KEEP:-5}"
+case "$archive_keep" in '' | *[!0-9]*) archive_keep=5 ;; esac
+if [ -x "$bin_dir/$desktop_name" ] && ! cmp -s "$source_binary" "$bin_dir/$desktop_name"; then
+  mkdir -p "$archive_dir"
+  stamp=$(date +%Y%m%d-%H%M%S)
+  archive="$archive_dir/$desktop_name.$stamp"
+  suffix=2
+  while [ -e "$archive" ]; do
+    archive="$archive_dir/$desktop_name.$stamp-$suffix"
+    suffix=$((suffix + 1))
+  done
+  cp -p "$bin_dir/$desktop_name" "$archive"
+  echo "previous version archived: $archive"
+fi
+
 install -m 755 "$source_binary" "$bin_dir/$desktop_name"
 install -m 644 "$source_icon" "$icon_dir/$desktop_name.png"
 cat > "$desktop_file" <<'DESKTOP'
@@ -58,6 +79,16 @@ DESKTOP
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$app_dir" >/dev/null 2>&1 || true
+fi
+
+# Newest archives first; everything past the keep count is an old version.
+if [ -d "$archive_dir" ] && [ "$archive_keep" -gt 0 ]; then
+  find "$archive_dir" -maxdepth 1 -type f \
+    \( -name "$desktop_name" -o -name "$desktop_name.*" \) -printf '%T@\t%p\n' \
+    | sort -rn -k1,1 \
+    | cut -f2- \
+    | tail -n +"$((archive_keep + 1))" \
+    | while IFS= read -r old; do rm -f -- "$old"; done
 fi
 
 echo "CORE-SMART installed for this user: $bin_dir/$desktop_name"

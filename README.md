@@ -121,7 +121,11 @@ bash scripts/install-desktop-local.sh
 
 The script copies the release binary to `~/.local/bin`, adds an icon and a
 `CORE-SMART` entry under `~/.local/share/applications`, and refreshes the
-launcher database. Open the app from the application menu (super key, then type
+launcher database. Before replacing the binary it archives the previous
+installed copy under `~/.local/share/coresmart-archives` and keeps only the
+newest five (`CORESMART_ARCHIVE_KEEP=<n>` and `CORESMART_ARCHIVE_DIR=<dir>`
+override that). Re-installing the same binary is not a new version and is not
+archived. Open the app from the application menu (super key, then type
 "CORE-SMART"). To remove it, run `bash scripts/install-desktop-local.sh --uninstall`.
 The script contains no personal paths and never writes into a project folder.
 
