@@ -59,6 +59,11 @@ A real pilot showed three facts the design must respect:
    saved profile, ADR-0026), like the hub and the board already do.
 9. **Landing screen**: opening a folder with a manifest or profile lands on the
    dashboard; the hub stays one click away and keeps the editing form.
+   *(Amended by proposed ADR-0032: a project opens on its quiet home —
+   project overview and ideation space only — and the dashboard stays one
+   click away in the collapsed tools area. Further amended by proposed
+   ADR-0034: the home is the graph of `docs/design/main-page-mockup.html`,
+   still the landing view, with the dashboard under Tools.)*
 10. **Read-only**: building the dashboard writes nothing into the project.
     Every change still goes through the existing proposal → review → apply
     path (board status cells, field and table proposals).

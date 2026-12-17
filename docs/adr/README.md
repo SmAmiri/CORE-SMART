@@ -33,6 +33,12 @@
 | [0029](0029-project-dashboard-plan-section-task-chain.md) | Project dashboard over the plan → section → task chain | Proposed |
 | [0030](0030-start-screen-start-answers-and-display-names.md) | Start screen, start answers and display names | Accepted |
 | [0031](0031-ideation-space-folders.md) | Ideation space folders in every project | Accepted |
+| [0032](0032-project-home-overview-and-ideation.md) | Project home: overview and ideation only; tools below | Proposed |
+| [0033](0033-project-home-outline-plans-and-shared-sections.md) | Project home outline: plans and shared sections in application data | Proposed |
+| [0034](0034-project-home-graph.md) | Project home graph: core, plan buds, one circle grows; home is the landing view | Proposed |
+| [0035](0035-start-page-simple-form-and-created-paths.md) | Start page: simple form and saved project paths | Proposed |
+| [0036](0036-ideation-workshop.md) | Project ideation workshop: structured ideas in application data | Proposed |
+| [0037](0037-two-themes-and-theme-switch.md) | Two themes (light/dark) with system default and manual switch | Proposed |
 
 New ADRs: copy [0000-template.md](0000-template.md). Accepted ADRs are
 immutable; supersede them with a new ADR (see ADR-0001).
@@ -76,3 +82,21 @@ ADR-0031 (ideation space folders in every project) was accepted on
 not hideable for now, opening still writes nothing, and dashboard, search and
 profile bindings stay out of scope. It amends ADR-0006 and
 ADR-0028 decisions 6 and 8.
+ADR-0032 (project home: overview and ideation only) was proposed on
+2026-12-13 and awaits the maintainer. It amends ADR-0029 clause 9: a project
+opens on its quiet two-section home, and every other view plus the project
+start answers move to a collapsed tools area below it. The first screen
+(ADR-0030) is unchanged.
+ADR-0033 (project home outline: plans and shared sections) was proposed on
+2026-12-13 and awaits the maintainer. It proposes storing the home's
+plans, sections and their many-to-many links in application data
+(`outlines/<workspace-hash>.json`), separate from the ADR-0029 dashboard
+chain, and amends ADR-0032 clause 1 if that ADR is accepted as written.
+ADR-0034 (project home graph) was proposed on 2026-12-13 and awaits the
+maintainer. It implements the approved home mockup
+(`docs/design/main-page-mockup.html`): the core circle with the overview and
+ideation halves, plan buds on tendrils, one circle growing in place, tools
+behind one button; sections are left for their own later page. It makes the
+home the landing view of every opened project (amending ADR-0029 clause 9)
+and replaces the two plain sections of ADR-0032 clause 1 while keeping its
+tools placement.

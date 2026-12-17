@@ -377,3 +377,43 @@ setup lists both kinds and the status form reuses the M9.3 reason, diff,
 approve and reject flow. MCP `create_proposal` accepts `file` with
 `Origin::Ai` and a required reason and still advertises no apply tool. The M10
 gate is pending the maintainer; see [M10-ACCEPTANCE.md](M10-ACCEPTANCE.md).
+
+## 12. Project home graph (ADR-0032, ADR-0033, ADR-0034 — all proposed)
+
+ADR-0032, ADR-0033 and ADR-0034 were all proposed on 2026-12-13 and await
+the maintainer. A project opens on its home (`ProjectHome.tsx`,
+ADR-0034): a 1200×680 graph with the project core in the centre — the
+overview above the centre line (title, summary, edit/save/cancel) and the
+ideation space below it (ADR-0031, still disabled until its workshop
+exists, with the create-folders offer shown there when folders are missing
+or blocked). Each plan is a bud circle on a wavy tendril from the core;
+the first five buds take the mockup's slots and later plans are pushed
+radially outward, so buds never overlap. The dashed "+" in the first free
+slot creates one new plan and opens it in edit mode. Clicking a bud does
+not leave the page: the same circle grows in place from that bud (0.5 s,
+transform/opacity only, off under `prefers-reduced-motion`), and the
+project name in the path goes back to the core. The canvas scales down to
+the window width, so a 1200×800 window shows it full size with no
+horizontal scrolling.
+
+Plan titles and summaries and the project summary live in the home outline
+in application data (`CORE-SMART Data/outlines/<workspace-hash>.json`),
+never in the project folder; the core title is the registry display name,
+edited through the existing rename path. Reading the outline writes
+nothing — a missing file is an empty outline — and writes happen only on
+save or on "+". Opening a project only updates the registry (last_opened_at and the name). It never touches the project folder or the outline. Writing happens only on an explicit user action.
+Sections are not connected to this page yet: no section pill, button or
+link is drawn here, and the section API (`add_section`, `rename_section`,
+`delete_section`, `connect_section`, `disconnect_section`) stays in the
+kernel for its own later page (ADR-0033's model stands).
+
+Every existing view stays reachable from the "ابزارها" panel in the top
+bar: project hub, review, dashboard (ADR-0029), cockpit, task board,
+folder board, guided session, new manifest wizard, search and onboard,
+plus the project start answers, with the same handlers as before; each of
+those screens keeps its way back to the home. Opening a project no longer
+auto-loads the dashboard. `projectHome.test.tsx` pins the graph home.
+Keep the boundary that still holds: only the top-bar triggers (change
+project, tools) live in `ProjectHome`; the tool bodies and the start
+answers stay in the `toolsArea` in `App.tsx` passed into it — do not
+inline them into `ProjectHome`.

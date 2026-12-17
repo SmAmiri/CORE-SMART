@@ -1,0 +1,165 @@
+<!doctype html>
+<!-- Reference mockup of the CORE-SMART project home: structure and behaviour only, not production code. -->
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<title>CORE-SMART main page mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#2f6b4f}a:hover{color:#1f4a36}
+@keyframes growA{from{transform:scale(.1);opacity:.2}to{transform:scale(1);opacity:1}}
+@keyframes growB{from{transform:scale(.1);opacity:.2}to{transform:scale(1);opacity:1}}
+.pill{font-family:inherit;color:#1f2a24;cursor:pointer;position:absolute;box-sizing:border-box;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:22px;border:2px solid #7fa68d;background:#fff;font-size:14px;text-align:center}.shared{border-color:#9a4d06;background:#fff1e0;font-weight:700}
+.bud{transition:transform .2s}.bud:hover,.bud:focus-visible{transform:scale(1.3)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div dir="rtl" style="min-height: 800px; box-sizing: border-box; padding: 20px 40px; background: #f6f8f5; color: #1f2a24; font-family: Vazirmatn, sans-serif; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ crumbs }}" as="c" hint-placeholder-count="1">
+<button onClick="{{ c.go }}" style="height: 44px; padding: 0 14px; border: 0; background: transparent; font: inherit; color: #2f6b4f">{{ c.label }}</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="height: 44px; padding: 0 16px; border: 1px solid #c5d1c8; border-radius: 22px; background: #ffffff; font: inherit; color: #1f2a24">تغییر پروژه</button>
+<button style="height: 44px; padding: 0 16px; border: 1px solid #c5d1c8; border-radius: 22px; background: #ffffff; font: inherit; color: #1f2a24">ابزارها</button>
+</div>
+</div>
+<sc-if value="{{ notPart }}" hint-placeholder-val="{{ true }}">
+<div dir="ltr" style="position: relative; width: 1200px; height: 680px; margin: 0 auto">
+<sc-if value="{{ isRoot }}" hint-placeholder-val="{{ true }}">
+<svg width="1200" height="680" viewBox="0 0 1200 680" aria-hidden="true" style="position: absolute; left: 0; top: 0"><g fill="none" stroke="#7fa68d" stroke-width="3" stroke-linecap="round"><path d="M841 219 C890 170 930 190 980 150"></path><path d="M841 461 C890 510 930 490 980 530"></path><path d="M330 340 C300 320 270 360 220 340"></path><path d="M980 150 C1060 200 1040 290 1110 340" stroke="#9a4d06"></path><path d="M980 530 C1060 480 1040 390 1110 340" stroke="#9a4d06"></path><path d="M980 150 C1030 130 1050 70 1110 60"></path><path d="M980 530 C1030 550 1050 610 1110 620"></path><path d="M220 340 C180 300 150 210 90 200"></path><path d="M220 340 C180 380 150 470 90 480"></path></g></svg>
+<sc-if value="{{ has4 }}"><svg width="1200" height="680" viewBox="0 0 1200 680" aria-hidden="true" style="position: absolute; left: 0; top: 0"><g fill="none" stroke="#7fa68d" stroke-width="3" stroke-linecap="round"><path d="M380 497 C330 540 310 570 250 590"></path></g></svg></sc-if>
+<sc-if value="{{ has5 }}"><svg width="1200" height="680" viewBox="0 0 1200 680" aria-hidden="true" style="position: absolute; left: 0; top: 0"><g fill="none" stroke="#7fa68d" stroke-width="3" stroke-linecap="round"><path d="M380 183 C330 140 310 110 250 90"></path></g></svg></sc-if>
+<button class="pill shared" dir="rtl" onClick="{{ g0 }}" style="left: 1025px; top: 318px; width: 170px">بخش مشترک</button>
+<button class="pill " dir="rtl" onClick="{{ g1 }}" style="left: 1035px; top: 38px; width: 150px">بخش ویژهٔ طرح ۱</button>
+<button class="pill " dir="rtl" onClick="{{ g2 }}" style="left: 1035px; top: 598px; width: 150px">بخش ویژهٔ طرح ۲</button>
+<button class="pill " dir="rtl" onClick="{{ g3 }}" style="left: 10px; top: 178px; width: 160px">بخش ویژهٔ طرح ۳ (الف)</button>
+<button class="pill " dir="rtl" onClick="{{ g4 }}" style="left: 10px; top: 458px; width: 160px">بخش ویژهٔ طرح ۳ (ب)</button>
+</sc-if>
+<sc-if value="{{ hasParts }}"><svg width="1200" height="680" viewBox="0 0 1200 680" aria-hidden="true" style="position: absolute; left: 0; top: 0"><g fill="none" stroke="#7fa68d" stroke-width="3" stroke-linecap="round"><path d="M870 340 C950 300 1010 380 1090 340"></path><path d="M330 340 C250 300 190 380 110 340"></path></g></svg></sc-if>
+<sc-for list="{{ parts }}" as="q" hint-placeholder-count="0"><button class="pill {{ q.cls }}" dir="rtl" onClick="{{ q.go }}" style="left: {{ q.x }}px; top: 310px; width: 190px; min-height: 60px"><span>{{ q.t }}</span><span style="font-size: 12px">{{ q.note }}</span></button></sc-for>
+<div style="position: absolute; left: 0; top: 0; width: 1200px; height: 680px; transform-origin: {{ origin }}; animation: {{ anim }}">
+<svg width="1200" height="680" viewBox="0 0 1200 680" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<circle cx="600" cy="340" r="270" fill="#ffffff"></circle>
+<path d="M345.4 430 C470 380 730 480 854.6 430 A270 270 0 0 1 345.4 430 Z" fill="#2f6b4f"></path>
+<circle cx="600" cy="340" r="270" fill="none" stroke="#2f6b4f" stroke-width="4"></circle>
+</svg>
+<div dir="rtl" style="position: absolute; left: 420px; top: 150px; width: 360px; height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center">
+<h2 style="margin: 0; font-size: 16px; color: #2f6b4f">نمای کلی</h2>
+<sc-if value="{{ viewing }}" hint-placeholder-val="{{ true }}">
+<h1 style="margin: 0; font-size: 34px">{{ title }}</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.9; color: #4d5c52">{{ desc }}</p>
+<button onClick="{{ edit }}" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid #2f6b4f; font: inherit; cursor: pointer; background: #ffffff; color: #1f4a36">ویرایش</button>
+</sc-if>
+<sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
+<input aria-label="عنوان" value="{{ draftT }}" onChange="{{ setT }}" style="width: 100%; box-sizing: border-box; border: 2px solid #2f6b4f; border-radius: 12px; font: inherit; text-align: center; height: 44px; font-size: 20px">
+<textarea aria-label="توضیح" value="{{ draftD }}" onChange="{{ setD }}" style="width: 100%; box-sizing: border-box; border: 2px solid #2f6b4f; border-radius: 12px; font: inherit; text-align: center; height: 90px; padding: 8px; resize: none"></textarea>
+<div style="display: flex; gap: 8px"><button onClick="{{ save }}" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid #2f6b4f; font: inherit; cursor: pointer; background: #2f6b4f; color: #ffffff">ذخیره</button><button onClick="{{ cancel }}" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid #2f6b4f; font: inherit; cursor: pointer; background: #ffffff; color: #1f4a36">انصراف</button></div>
+</sc-if>
+</div>
+<div dir="rtl" style="position: absolute; left: 450px; top: 465px; width: 300px; height: 115px; color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center">
+<h2 style="margin: 0; font-size: 22px">ایده‌پردازی</h2>
+<button style="height: 44px; padding: 0 24px; border: 0; border-radius: 22px; background: #ffffff; font: inherit; color: #1f4a36">ورود به کارگاه ایده</button>
+</div>
+</div>
+<sc-for list="{{ designs }}" as="d" hint-placeholder-count="3">
+<button class="bud" onClick="{{ d.open }}" dir="rtl" style="position: absolute; left: {{ d.x }}px; top: {{ d.y }}px; width: 88px; height: 100px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; color: #1f2a24; display: flex; flex-direction: column; align-items: center; gap: 4px">
+<svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+<circle cx="36" cy="36" r="33" fill="#ffffff"></circle>
+<path d="M5 47 C20 41 52 53 67 47 A33 33 0 0 1 5 47 Z" fill="#2f6b4f"></path>
+<circle cx="36" cy="36" r="33" fill="none" stroke="#2f6b4f" stroke-width="2"></circle>
+</svg>
+<span style="background: #f6f8f5; padding: 0 6px; border-radius: 8px">{{ d.label }}</span>
+</button>
+</sc-for>
+<sc-for list="{{ adds }}" as="a" hint-placeholder-count="1">
+<button class="bud" onClick="{{ a.add }}" aria-label="افزودن طرح تازه" style="position: absolute; left: {{ a.x }}px; top: {{ a.y }}px; width: 52px; height: 52px; margin: 10px 0 0 18px; border-radius: 26px; border: 2px dashed #2f6b4f; background: #ffffff; font: inherit; font-size: 26px; color: #2f6b4f">+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isPart }}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 900px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 32px; background: #ffffff; border: 2px solid #7fa68d; border-radius: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px">
+<h1 style="margin: 0; font-size: 30px">{{ partName }}</h1>
+<p style="margin: 0; color: #4d5c52">استفاده‌شده در: {{ partUsers }}</p>
+<div style="width: 100%; box-sizing: border-box; min-height: 360px; padding: 24px; border: 2px dashed #7fa68d; border-radius: 16px; color: #4d5c52">[ابزارها و محتوای تخصصی این بخش]</div>
+<button onClick="{{ back }}" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid #2f6b4f; font: inherit; cursor: pointer; background: #ffffff; color: #1f4a36">بازگشت</button>
+</div>
+</sc-if>
+</div>
+</template>
+<script>
+let silent = false, seen = 0;
+class DCLogic { constructor(p) { this.props = p; } setState(o) { Object.assign(this.state, o); if (!silent) render(); } }
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { view: null, tick: 0, origin: '600px 340px', part: null, editing: false, draftT: '', draftD: '', root: { t: 'پروژه جدید', d: '' }, designs: [{ t: 'طرح ۱', d: '' }, { t: 'طرح ۲', d: '' }, { t: 'طرح ۳', d: '' }] };
+}
+renderVals() {
+const st = this.state;
+const slots = [[980,150],[980,530],[220,340],[250,590],[250,90]];
+const all = [{ t: 'بخش مشترک', in: [0,1] }, { t: 'بخش ویژهٔ طرح ۱', in: [0] }, { t: 'بخش ویژهٔ طرح ۲', in: [1] }, { t: 'بخش ویژهٔ طرح ۳ (الف)', in: [2] }, { t: 'بخش ویژهٔ طرح ۳ (ب)', in: [2] }];
+const isRoot = st.view === null;
+const move = (view, origin) => this.setState({ view: view, part: null, editing: false, origin: origin, tick: st.tick + 1 });
+const designs = isRoot ? st.designs.map((c, i) => ({ label: c.t, x: slots[i][0] - 44, y: slots[i][1] - 36, open: () => move(i, slots[i][0] + 'px ' + slots[i][1] + 'px') })) : [];
+const n = st.designs.length;
+const adds = isRoot && n < slots.length ? [{ x: slots[n][0] - 44, y: slots[n][1] - 36, add: () => this.setState({ designs: st.designs.concat({ t: 'طرح تازه', d: '' }) }) }] : [];
+const mine = isRoot ? [] : all.filter((q) => q.in.indexOf(st.view) >= 0);
+const parts = mine.map((q, i) => {
+const others = q.in.filter((d) => d !== st.view).map((d) => st.designs[d].t);
+return { t: q.t, go: () => this.setState({ part: all.indexOf(q) }), x: i === 0 ? 995 : 15, cls: others.length ? 'shared' : '', note: others.length ? 'مشترک با ' + others.join('، ') : 'اختصاصی این طرح' };
+});
+const cur = isRoot ? st.root : st.designs[st.view];
+const isPart = st.part !== null;
+const back = () => this.setState({ part: null });
+const crumbs = [{ label: isRoot && !isPart ? st.root.t : st.root.t + ' ‹', go: () => move(null, '600px 340px') }];
+if (!isRoot) crumbs.push({ label: isPart ? cur.t + ' ‹' : cur.t, go: back });
+if (isPart) crumbs.push({ label: all[st.part].t, go: () => {} });
+const save = () => {
+const next = { t: st.draftT.trim() || cur.t, d: st.draftD.trim() };
+if (isRoot) this.setState({ root: next, editing: false });
+else this.setState({ designs: st.designs.map((c, i) => i === st.view ? next : c), editing: false });
+};
+const links = {};
+all.forEach((q, i) => { links['g' + i] = () => this.setState({ part: i, editing: false }); });
+const anim = st.tick === 0 ? 'none' : (st.tick % 2 ? 'growA .5s ease-out' : 'growB .5s ease-out');
+return { ...links, isRoot: isRoot, has4: isRoot && n > 3, has5: isRoot && n > 4, hasParts: mine.length > 0, parts: parts, title: cur.t, desc: cur.d || '[خلاصه توضیحات: هدف چیست، برای چه کسی است و اکنون در چه مرحله‌ای قرار دارد]', viewing: !st.editing, editing: st.editing, draftT: st.draftT, draftD: st.draftD, edit: () => this.setState({ editing: true, draftT: cur.t, draftD: cur.d }), setT: (e) => this.setState({ draftT: e.target.value }), setD: (e) => this.setState({ draftD: e.target.value }), save: save, cancel: () => this.setState({ editing: false }), notPart: !isPart, isPart: isPart, partName: isPart ? all[st.part].t : '', partUsers: isPart ? all[st.part].in.map((d) => st.designs[d].t).join('، ') : '', back: back, designs: designs, adds: adds, crumbs: crumbs, anim: anim, origin: st.origin };
+}
+}
+const app = new Component({});
+const key = (v) => v.replace(/[{}]/g, '').trim();
+const get = (s, e) => key(e).split('.').reduce((o, k) => o && o[k], s);
+const fill = (t, s) => t.replace(/\{\{([^}]+)\}\}/g, (_, e) => get(s, e) ?? '');
+function walk(n, s, parent) {
+  if (n.nodeType === 3) return parent.append(fill(n.textContent, s));
+  if (n.nodeType !== 1) return;
+  const kids = (scope) => n.childNodes.forEach((c) => walk(c, scope, parent));
+  if (n.localName === 'sc-if') { if (get(s, n.getAttribute('value'))) kids(s); return; }
+  if (n.localName === 'sc-for') { get(s, n.getAttribute('list')).forEach((item) => kids({ ...s, [n.getAttribute('as')]: item })); return; }
+  const el = n.cloneNode(false);
+  for (const a of [...n.attributes]) {
+    if (!a.name.startsWith('on')) { el.setAttribute(a.name, fill(a.value, s)); continue; }
+    el.removeAttribute(a.name);
+    const fn = get(s, a.value);
+    const typing = a.name === 'onchange';
+    el.addEventListener(typing ? 'input' : 'click', (e) => { silent = typing; fn(e); silent = false; });
+  }
+  n.childNodes.forEach((c) => walk(c, s, el));
+  if (el.localName === 'input' || el.localName === 'textarea') el.value = el.getAttribute('value');
+  parent.append(el);
+}
+function render() {
+  const vals = app.renderVals();
+  if (app.state.tick === seen) vals.anim = 'none';
+  seen = app.state.tick;
+  const out = document.createDocumentFragment();
+  document.getElementById('tpl').content.childNodes.forEach((c) => walk(c, vals, out));
+  document.getElementById('app').replaceChildren(out);
+}
+render();
+</script>
+</body>
+</html>

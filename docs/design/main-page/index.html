@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE-SMART — صفحه اصلی پیچکی</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light}
+body{margin:0;background:#f2f5ee;color:#1f2a24;font-family:Vazirmatn,Tahoma,sans-serif}
+#app{min-height:800px;box-sizing:border-box;padding:20px 40px;display:flex;flex-direction:column;gap:16px}
+button{font-family:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.crumb{height:44px;padding:0 14px;border:0;background:transparent;font-size:inherit;color:#2f5d3a;cursor:pointer}
+.top{height:44px;padding:0 16px;border:1px solid #d5ddd0;border-radius:22px;background:#fff;color:#1f2a24}
+.scroll{overflow-x:auto}
+.stage{position:relative;width:1200px;height:680px;margin:0 auto}
+.stage>svg,.core>svg{position:absolute;left:0;top:0}
+.pill{font-size:14px;color:#1f2a24;cursor:pointer;position:absolute;box-sizing:border-box;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:22px;border:2px solid #a9cc58;background:#fff;text-align:center}
+.pill.shared{border-color:#9a4d06;background:#fff1e0;font-weight:700}
+.pill small{font-size:12px}
+.core{position:absolute;left:0;top:0;width:1200px;height:680px;pointer-events:none}
+.core .box{pointer-events:auto}
+.core .box{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.overview{left:420px;top:150px;width:360px;height:240px}
+.ideation{left:450px;top:465px;width:300px;height:115px;color:#fff}
+.overview h2{margin:0;font-size:16px;color:#2f5d3a}
+.overview h1{margin:0;font-size:34px}
+.overview p{margin:0;font-size:16px;line-height:1.9;color:#4d5c52}
+.ideation h2{margin:0;font-size:22px}
+.ideation button{height:44px;padding:0 24px;border:0;border-radius:22px;background:#fff;color:#2f5d3a}
+.btn{height:44px;padding:0 20px;border-radius:22px;border:1px solid #2f5d3a;cursor:pointer;background:#fff;color:#2f5d3a}
+.btn.primary{background:#2f5d3a;color:#fff}
+.overview input,.overview textarea{width:100%;box-sizing:border-box;border:2px solid #2f5d3a;border-radius:12px;font-family:inherit;text-align:center}
+.overview input{height:44px;font-size:20px}
+.overview textarea{height:90px;padding:8px;resize:none}
+.bud{position:absolute;width:88px;height:100px;padding:0;border:0;background:transparent;font-size:14px;color:#1f2a24;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:transform .2s}
+.bud span{background:#f2f5ee;padding:0 6px;border-radius:8px}
+.add{position:absolute;width:52px;height:52px;margin:10px 0 0 18px;border-radius:26px;border:2px dashed #2f5d3a;background:#fff;font-size:26px;color:#2f5d3a;cursor:pointer;transition:transform .2s}
+.bud:hover,.bud:focus-visible,.add:hover,.add:focus-visible{transform:scale(1.3)}
+.part{max-width:900px;width:100%;margin:0 auto;box-sizing:border-box;padding:32px;background:#fff;border:2px solid #a9cc58;border-radius:24px;display:flex;flex-direction:column;align-items:flex-start;gap:20px}
+.part h1{margin:0;font-size:30px}
+.part p{margin:0;color:#4d5c52}
+.slot{width:100%;box-sizing:border-box;min-height:360px;padding:24px;border:2px dashed #a9cc58;border-radius:16px;color:#4d5c52}
+@keyframes grow{from{transform:scale(.1);opacity:.2}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ===== داده‌ها: طرح‌ها و بخش‌ها ===== */
+const DATA = {
+  root: { t: 'پروژه جدید', d: '' },
+  designs: [ { t: 'طرح ۱', d: '' }, { t: 'طرح ۲', d: '' }, { t: 'طرح ۳', d: '' } ],
+  // in: شمارهٔ طرح‌هایی که از این بخش استفاده می‌کنند (از صفر)
+  parts: [
+    { t: 'بخش مشترک', in: [0, 1], x: 1025, y: 318, w: 170 },
+    { t: 'بخش ویژهٔ طرح ۱', in: [0], x: 1035, y: 38, w: 150 },
+    { t: 'بخش ویژهٔ طرح ۲', in: [1], x: 1035, y: 598, w: 150 },
+    { t: 'بخش ویژهٔ طرح ۳ (الف)', in: [2], x: 10, y: 178, w: 160 },
+    { t: 'بخش ویژهٔ طرح ۳ (ب)', in: [2], x: 10, y: 458, w: 160 }
+  ],
+  emptyDesc: '[خلاصه توضیحات: هدف چیست، برای چه کسی است و اکنون در چه مرحله‌ای قرار دارد]'
+};
+/* جای دایره‌های کوچک (حداکثر ۵ طرح) */
+const SLOTS = [[980,150],[980,530],[220,340],[250,590],[250,90]];
+
+const state = { view: null, origin: '600px 340px', part: null, editing: false, draftT: '', draftD: '' };
+let grow = false;
+const app = document.getElementById('app');
+
+function el(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => {
+    if (k === 'onClick') node.addEventListener('click', v);
+    else if (k === 'onInput') node.addEventListener('input', v);
+    else node.setAttribute(k, v);
+  });
+  node.append(...kids.filter(Boolean));
+  return node;
+}
+function svg(markup, w = 1200, h = 680) {
+  const t = document.createElement('template');
+  t.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${markup}</svg>`;
+  return t.content.firstChild;
+}
+const vine = paths => `<g fill="none" stroke="#2f5d3a" stroke-width="3" stroke-linecap="round">${paths}</g>`;
+const set = patch => { Object.assign(state, patch); render(); };
+const move = (view, origin) => { grow = true; set({ view, origin, part: null, editing: false }); };
+
+function crumbs() {
+  const isRoot = state.view === null, isPart = state.part !== null;
+  const list = [el('button', { class: 'crumb', onClick: () => move(null, '600px 340px') },
+    isRoot && !isPart ? DATA.root.t : DATA.root.t + ' ‹')];
+  if (!isRoot) {
+    const t = DATA.designs[state.view].t;
+    list.push(el('button', { class: 'crumb', onClick: () => set({ part: null }) }, isPart ? t + ' ‹' : t));
+  }
+  if (isPart) list.push(el('button', { class: 'crumb' }, DATA.parts[state.part].t));
+  return el('div', { class: 'row' }, ...list);
+}
+
+function partPage() {
+  const part = DATA.parts[state.part];
+  return el('div', { class: 'part' },
+    el('h1', null, part.t),
+    el('p', null, 'استفاده‌شده در: ' + part.in.map(d => DATA.designs[d].t).join('، ')),
+    el('div', { class: 'slot' }, '[ابزارها و محتوای تخصصی این بخش]'),
+    el('button', { class: 'btn', onClick: () => set({ part: null }) }, 'بازگشت'));
+}
+
+function overview(cur) {
+  const box = el('div', { class: 'box overview', dir: 'rtl' }, el('h2', null, 'نمای کلی'));
+  if (!state.editing) {
+    box.append(
+      el('h1', null, cur.t),
+      el('p', null, cur.d || DATA.emptyDesc),
+      el('button', { class: 'btn', onClick: () => set({ editing: true, draftT: cur.t, draftD: cur.d }) }, 'ویرایش'));
+    return box;
+  }
+  const title = el('input', { 'aria-label': 'عنوان', onInput: e => { state.draftT = e.target.value; } });
+  const desc = el('textarea', { 'aria-label': 'توضیح', onInput: e => { state.draftD = e.target.value; } });
+  title.value = state.draftT;
+  desc.value = state.draftD;
+  box.append(title, desc, el('div', { class: 'row' },
+    el('button', { class: 'btn primary', onClick: () => {
+      cur.t = state.draftT.trim() || cur.t;
+      cur.d = state.draftD.trim();
+      set({ editing: false });
+    } }, 'ذخیره'),
+    el('button', { class: 'btn', onClick: () => set({ editing: false }) }, 'انصراف')));
+  return box;
+}
+
+function stage() {
+  const isRoot = state.view === null;
+  const n = DATA.designs.length;
+  const root = el('div', { class: 'stage', dir: 'ltr' });
+
+  if (isRoot) {
+    root.append(svg(vine('<path d="M841 219 C890 170 930 190 980 150"/><path d="M841 461 C890 510 930 490 980 530"/><path d="M330 340 C300 320 270 360 220 340"/><path d="M980 150 C1060 200 1040 290 1110 340" stroke="#9a4d06"/><path d="M980 530 C1060 480 1040 390 1110 340" stroke="#9a4d06"/><path d="M980 150 C1030 130 1050 70 1110 60"/><path d="M980 530 C1030 550 1050 610 1110 620"/><path d="M220 340 C180 300 150 210 90 200"/><path d="M220 340 C180 380 150 470 90 480"/>')));
+    if (n > 3) root.append(svg(vine('<path d="M380 497 C330 540 310 570 250 590"/>')));
+    if (n > 4) root.append(svg(vine('<path d="M380 183 C330 140 310 110 250 90"/>')));
+    DATA.parts.forEach((p, i) => root.append(el('button', {
+      class: 'pill' + (p.in.length > 1 ? ' shared' : ''), dir: 'rtl',
+      style: `left:${p.x}px;top:${p.y}px;width:${p.w}px`,
+      onClick: () => set({ part: i, editing: false })
+    }, p.t)));
+  }
+
+  const mine = isRoot ? [] : DATA.parts.filter(p => p.in.includes(state.view));
+  if (mine.length) {
+    root.append(svg(vine('<path d="M870 340 C950 300 1010 380 1090 340"/><path d="M330 340 C250 300 190 380 110 340"/>')));
+    mine.forEach((p, i) => {
+      const others = p.in.filter(d => d !== state.view).map(d => DATA.designs[d].t);
+      root.append(el('button', {
+        class: 'pill' + (others.length ? ' shared' : ''), dir: 'rtl',
+        style: `left:${i === 0 ? 995 : 15}px;top:310px;width:190px;min-height:60px`,
+        onClick: () => set({ part: DATA.parts.indexOf(p) })
+      }, el('span', null, p.t),
+         el('small', null, others.length ? 'مشترک با ' + others.join('، ') : 'اختصاصی این طرح')));
+    });
+  }
+
+  const core = el('div', { class: 'core', style: `transform-origin:${state.origin}` + (grow ? ';animation:grow .5s ease-out' : '') });
+  core.append(
+    svg('<circle cx="600" cy="340" r="270" fill="#ffffff"/><path d="M345.4 430 C470 380 730 480 854.6 430 A270 270 0 0 1 345.4 430 Z" fill="#2f5d3a"/><circle cx="600" cy="340" r="270" fill="none" stroke="#2f5d3a" stroke-width="4"/>'),
+    overview(isRoot ? DATA.root : DATA.designs[state.view]),
+    el('div', { class: 'box ideation', dir: 'rtl' },
+      el('h2', null, 'ایده‌پردازی'),
+      el('button', null, 'ورود به کارگاه ایده')));
+  root.append(core);
+
+  if (isRoot) {
+    DATA.designs.forEach((d, i) => {
+      const [x, y] = SLOTS[i];
+      root.append(el('button', {
+        class: 'bud', dir: 'rtl', style: `left:${x - 44}px;top:${y - 36}px`,
+        onClick: () => move(i, `${x}px ${y}px`)
+      },
+        svg('<circle cx="36" cy="36" r="33" fill="#ffffff"/><path d="M5 47 C20 41 52 53 67 47 A33 33 0 0 1 5 47 Z" fill="#2f5d3a"/><circle cx="36" cy="36" r="33" fill="none" stroke="#2f5d3a" stroke-width="2"/>', 72, 72),
+        el('span', null, d.t)));
+    });
+    if (n < SLOTS.length) {
+      const [x, y] = SLOTS[n];
+      root.append(el('button', {
+        class: 'add', 'aria-label': 'افزودن طرح تازه', style: `left:${x - 44}px;top:${y - 36}px`,
+        onClick: () => { DATA.designs.push({ t: 'طرح تازه', d: '' }); render(); }
+      }, '+'));
+    }
+  }
+  return el('div', { class: 'scroll', dir: 'ltr' }, root);
+}
+
+function render() {
+  app.replaceChildren(
+    el('div', { class: 'bar' }, crumbs(), el('div', { class: 'row' },
+      el('button', { class: 'top' }, 'تغییر پروژه'),
+      el('button', { class: 'top' }, 'ابزارها'))),
+    state.part === null ? stage() : partPage());
+  grow = false;
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>CORE-SMART – صفحه‌ی آغاز (ماکت)</title>
+<meta name="claude:search" content="ماکت صفحه‌ی آغاز برنامه‌ی دسکتاپ CORE-SMART. کاربر پروژه‌ی تازه می‌سازد یا یکی از پروژه‌های قبلی را باز می‌کند. طرح سبز و روشن با هسته‌ی دایره‌ای؛ چهار حالت قابل‌تعویض: با پروژه، خالی، ساخت پروژه و خطا. شبیه صفحه‌ی خانه‌ی یک برنامه‌ی مدیریت پروژه.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700&display=swap">
+<style>
+:root{--paper:#f2f5ee;--card:#fbfcf8;--ink:#1c2a21;--mute:#667568;--line:#d5ddd0;--ivy:#2f5d3a;--bud:#a9cc58;--on-ivy:#f6faef;--err:#a63d2f;--err-bg:#f7e6e2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#121a15;--card:#1a251e;--ink:#e6eee3;--mute:#93a496;--line:#2c3b31;--ivy:#7fb68a;--bud:#a9cc58;--on-ivy:#10190f;--err:#f0a597;--err-bg:#3a1f1b}}
+:root[data-theme="dark"]{--paper:#121a15;--card:#1a251e;--ink:#e6eee3;--mute:#93a496;--line:#2c3b31;--ivy:#7fb68a;--bud:#a9cc58;--on-ivy:#10190f;--err:#f0a597;--err-bg:#3a1f1b}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.7 "Vazirmatn",Tahoma,sans-serif;min-height:100vh}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--bud);outline-offset:2px}
+.mock-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 20px;border-bottom:1px dashed var(--line);font-size:13px;color:var(--mute)}
+.mock-bar button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:2px 14px;cursor:pointer}
+.mock-bar button[aria-pressed="true"]{background:var(--ivy);color:var(--on-ivy);border-color:var(--ivy)}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 28px}
+.brand{font-weight:700;letter-spacing:.02em}
+select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px;max-width:1100px;margin:0 auto;padding:24px 28px 56px;align-items:center}
+.hero{text-align:center}
+.core{width:min(300px,70vw);aspect-ratio:1;margin:0 auto 18px;position:relative}
+.core svg{width:100%;height:100%;overflow:visible}
+h1{margin:0 0 6px;font-size:30px;line-height:1.3}
+.sub{margin:0 auto 24px;color:var(--mute);max-width:30ch}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{border:1px solid var(--ivy);background:transparent;color:var(--ivy);border-radius:10px;padding:8px 20px;cursor:pointer;font-weight:500}
+.btn.primary{background:var(--ivy);color:var(--on-ivy)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-height:300px}
+.panel h2{margin:0 0 12px;font-size:18px}
+.proj{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:10px;cursor:pointer}
+.proj+.proj{border-top:1px solid var(--line)}
+.proj:hover{background:var(--paper)}
+.bud{width:12px;height:12px;border-radius:50%;background:var(--bud);border:2px solid var(--ivy);flex:none}
+.proj .t{flex:1;min-width:0}
+.proj b{display:block;font-weight:500}
+.proj small{display:block;color:var(--mute);direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj .when{color:var(--mute);font-size:13px;white-space:nowrap}
+.x{border:0;background:transparent;color:var(--mute);cursor:pointer;border-radius:6px;padding:2px 8px;font-size:18px;line-height:1}
+.x:hover{color:var(--err)}
+.note{color:var(--mute);font-size:13px;margin:12px 0 0}
+.empty{text-align:center;padding:36px 8px;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+label{display:block;margin:0 0 14px;font-weight:500}
+input[type=text]{display:block;width:100%;margin-top:4px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.row{display:flex;gap:8px;margin-top:4px}
+.row input{margin:0;direction:ltr;text-align:left}
+.err{background:var(--err-bg);color:var(--err);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.err .btn{margin-top:8px;color:var(--err);border-color:var(--err);padding:2px 14px}
+[data-view]{display:none}
+main[data-state="list"] [data-view~="list"],main[data-state="empty"] [data-view~="empty"],main[data-state="create"] [data-view~="create"],main[data-state="error"] [data-view~="error"]{display:block}
+@media (max-width:760px){main{grid-template-columns:1fr;gap:24px;padding:12px 16px 40px}header{padding:14px 16px}}
+</style>
+</head>
+<body>
+<div class="mock-bar" role="group" aria-label="حالت‌های ماکت">
+  <span>حالت نمایش (فقط در ماکت):</span>
+  <button data-set="list" aria-pressed="true">با پروژه</button>
+  <button data-set="empty" aria-pressed="false">خالی</button>
+  <button data-set="create" aria-pressed="false">پروژه‌ی تازه</button>
+  <button data-set="error" aria-pressed="false">خطا</button>
+</div>
+<header>
+  <span class="brand">CORE-SMART</span>
+  <select aria-label="زبان"><option>فارسی</option><option>English</option></select>
+</header>
+<main data-state="list">
+  <section class="hero">
+    <div class="core" aria-hidden="true">
+      <svg viewBox="0 0 300 300">
+        <path d="M150 58 C150 20 190 14 214 30" fill="none" stroke="var(--ivy)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M242 160 C275 150 288 118 280 96" fill="none" stroke="var(--ivy)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M70 232 C40 255 18 238 14 214" fill="none" stroke="var(--ivy)" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="214" cy="30" r="9" fill="var(--bud)" stroke="var(--ivy)" stroke-width="3"/>
+        <circle cx="280" cy="96" r="9" fill="var(--bud)" stroke="var(--ivy)" stroke-width="3"/>
+        <circle cx="14" cy="214" r="9" fill="var(--bud)" stroke="var(--ivy)" stroke-width="3"/>
+        <circle cx="150" cy="150" r="96" fill="var(--ivy)"/>
+        <circle cx="150" cy="150" r="96" fill="none" stroke="var(--bud)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" transform="scale(1.1) translate(-15 -15)"/>
+        <text x="150" y="158" text-anchor="middle" font-size="22" font-weight="700" fill="var(--on-ivy)" font-family="Vazirmatn,Tahoma,sans-serif">CORE</text>
+      </svg>
+    </div>
+    <h1>پروژه‌ات را از هسته شروع کن</h1>
+    <p class="sub">یک پروژه‌ی تازه بساز یا به پروژه‌ای که قبلاً شروع کرده‌ای برگرد.</p>
+    <div class="actions">
+      <button class="btn primary" data-set="create">پروژه‌ی تازه</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <div data-view="list">
+      <h2>پروژه‌های شما</h2>
+      <div class="proj"><span class="bud"></span><div class="t"><b>CORE-SMART</b><small>/home/sadegh/mohsen/CORE-SMART</small></div><span class="when">امروز</span><button class="x" aria-label="حذف از فهرست">×</button></div>
+      <div class="proj"><span class="bud"></span><div class="t"><b>طرح مقاله</b><small>/home/sadegh/docs/article</small></div><span class="when">۳ روز پیش</span><button class="x" aria-label="حذف از فهرست">×</button></div>
+      <div class="proj"><span class="bud"></span><div class="t"><b>آزمایش</b><small>/home/sadegh/tmp/test-project</small></div><span class="when">۲ هفته پیش</span><button class="x" aria-label="حذف از فهرست">×</button></div>
+      <p class="note">حذف از فهرست فقط نام پروژه را از این فهرست برمی‌دارد؛ پوشه و فایل‌های پروژه دست‌نخورده می‌مانند.</p>
+    </div>
+
+    <div data-view="empty" class="empty">
+      <b>هنوز پروژه‌ای ندارید</b>
+      با «پروژه‌ی تازه» اولین پروژه‌تان را بسازید.
+    </div>
+
+    <div data-view="create">
+      <h2>پروژه‌ی تازه</h2>
+      <label>نام پروژه<input type="text" value="" placeholder="مثلاً طرح مقاله"></label>
+      <label>پوشه‌ی پروژه
+        <span class="row"><input type="text" value="/home/sadegh/projects/" aria-label="مسیر پوشه"><button class="btn" type="button">انتخاب پوشه</button></span>
+      </label>
+      <div class="actions" style="justify-content:flex-start">
+        <button class="btn primary" type="button">ساخت و باز کردن</button>
+        <button class="btn" type="button" data-set="list">انصراف</button>
+      </div>
+      <p class="note">تا وقتی «ساخت و باز کردن» را نزده‌اید، چیزی روی دیسک نوشته نمی‌شود.</p>
+    </div>
+
+    <div data-view="error">
+      <h2>پروژه‌های شما</h2>
+      <div class="err" role="alert">پوشه‌ی «طرح مقاله» پیدا نشد؛ شاید جابه‌جا یا حذف شده باشد.<br><button class="btn" type="button">حذف از فهرست</button></div>
+      <div class="proj"><span class="bud"></span><div class="t"><b>CORE-SMART</b><small>/home/sadegh/mohsen/CORE-SMART</small></div><span class="when">امروز</span><button class="x" aria-label="حذف از فهرست">×</button></div>
+    </div>
+  </section>
+</main>
+<script>
+(function(){
+  var main=document.querySelector('main'),btns=document.querySelectorAll('.mock-bar [data-set]');
+  function set(s){main.setAttribute('data-state',s);btns.forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-set')===s))})}
+  document.querySelectorAll('[data-set]').forEach(function(b){b.addEventListener('click',function(){set(b.getAttribute('data-set'))})});
+})();
+</script>
+</body>
+</html>
