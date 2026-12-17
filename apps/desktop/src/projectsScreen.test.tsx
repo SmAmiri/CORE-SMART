@@ -1,14 +1,17 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   ActiveProject,
-  IdeationNotice,
   ProjectStartCard,
   ProjectsScreen,
   buildStartRequest,
+  createButtonDisabled,
   defaultNameStatus,
   asksDocuments,
   type StartStep,
+  formatRelative,
+  relativeBucket,
 } from "./ProjectsScreen";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { Locale } from "./i18n";
@@ -20,6 +23,18 @@ const saved: ProjectSummary = {
   path_saved: true,
   last_opened_at: 2,
   start: null,
+  path: "/synthetic/alpha",
+  folder_missing: false,
+};
+const created: ProjectSummary = {
+  id: "c3",
+  name: "Synthetic Gamma",
+  origin: "created",
+  path_saved: true,
+  last_opened_at: 1,
+  start: null,
+  path: "/synthetic/gamma",
+  folder_missing: false,
 };
 const unsaved: ProjectSummary = {
   id: "b2",
@@ -28,6 +43,7 @@ const unsaved: ProjectSummary = {
   path_saved: false,
   last_opened_at: 1,
   start: { path: "partial-idea", name_status: "temporary", documents: "outline" },
+  folder_missing: false,
 };
 
 function render(
@@ -47,6 +63,7 @@ function render(
       onOpen={vi.fn()}
       onReselect={vi.fn()}
       onForget={vi.fn()}
+      onRemove={vi.fn()}
       onRename={vi.fn()}
       onPickLocation={vi.fn(async () => null)}
       onStart={vi.fn()}
@@ -56,27 +73,23 @@ function render(
 }
 
 describe("project list screen", () => {
-  it("opens on the start question with four ways in, in both languages", () => {
+  it("opens on the start page with core column, new button and empty state", () => {
     const en = render("en", []);
-    expect(en).toContain("What do you want to bring to life?");
-    expect(en).toContain("I have a clear idea");
-    expect(en).toContain("I have an idea, but it isn");
-    expect(en).toContain("I don");
-    expect(en).toContain("I have a project or plan and want to continue it");
-    expect(en.match(/data-start=/g)?.length).toBe(4);
-    expect(en).toContain('class="sapling"');
+    expect(en).toContain("CORE");
+    expect(en).toContain("New project");
+    expect(en).toContain("No projects yet");
     expect(en).toContain('dir="ltr"');
+    // The ADR-0030 existing-folder path stays, disabled as-is.
+    expect(en).toMatch(/<button[^>]*disabled=""[^>]*data-start="existing"/);
     const fa = render("fa", []);
-    expect(fa).toContain("می‌خواهی چه چیزی را به وجود بیاوری؟");
-    expect(fa).toContain("ایدهٔ مشخصی دارم");
-    expect(fa).toContain("پروژه یا طرحی دارم و می‌خواهم ادامه‌اش بدهم");
+    expect(fa).toContain("پروژه‌ی تازه");
+    expect(fa).toContain("هنوز پروژه‌ای ندارید");
     expect(fa).toContain('dir="rtl"');
-    // No form, no required field on the first screen.
+    // Empty state has no form.
     expect(fa).not.toContain("<form");
-    expect(fa).not.toContain("<input");
   });
 
-  it("asks for consent before saving a location: the box starts unticked", () => {
+  it("keeps consent in the existing view: the box starts unticked", () => {
     const en = render("en", [], { initialStep: { kind: "existing" } });
     expect(en).toContain("Add existing project");
     expect(en).toContain("Remember this folder&#x27;s location on this computer");
@@ -84,15 +97,69 @@ describe("project list screen", () => {
     expect(en).toContain("never inside the project");
   });
 
-  it("lists each project with its location state and forget only when saved", () => {
-    const en = render("en", [saved, unsaved]);
+  it("lists projects with path, relative time, rename and remove", () => {
+    const en = render("en", [saved, created, unsaved]);
+    const now = Date.now();
     expect(en).toContain("Synthetic Alpha");
+    expect(en).toContain("Synthetic Gamma");
     expect(en).toContain("Synthetic Beta");
-    expect(en).toContain("Location saved");
+    // A saved path is shown for existing and created rows alike (ADR-0035).
+    expect(en).toContain("/synthetic/alpha");
+    expect(en).toContain("/synthetic/gamma");
     expect(en).toContain("Location not saved");
+    expect(formatRelative("en", now, now)).toContain("Today");
+    expect(formatRelative("en", now - 3 * 86_400_000, now)).toContain("3");
+    expect(relativeBucket(now, now)).toEqual({ kind: "today" });
+    expect(relativeBucket(now - 14 * 86_400_000, now)).toEqual({ kind: "weeks", count: 2 });
     expect(en.match(/Forget location/g)?.length).toBe(1);
-    expect(en.match(/>Open</g)?.length).toBe(2);
-    expect(en.match(/>Rename</g)?.length).toBe(2);
+    expect(en.match(/>Rename</g)?.length).toBe(3);
+    expect(en.match(/data-remove=/g)?.length).toBe(3);
+    expect(en).toContain("Remove from list");
+    const fa = render("fa", [saved, created]);
+    expect(fa.match(/data-remove=/g)?.length).toBe(2);
+    expect(fa).toContain("/synthetic/gamma");
+    expect(fa).toContain("/synthetic/alpha");
+  });
+
+  it("shows the simple form: name, parent folder, create and cancel, nothing on disk first", () => {
+    const step: StartStep = { kind: "new", path: "defined-idea" };
+    const en = render("en", [], { initialStep: step });
+    expect(en).toContain("Project name");
+    expect(en).toContain("Project folder");
+    expect(en).toContain("Choose folder");
+    expect(en).toContain("Create and open");
+    // The create button stays disabled until a name is entered.
+    expect(en).toMatch(/<button[^>]*disabled[^>]*>\s*Create and open/);
+    expect(en).toContain("Cancel");
+    expect(en).toContain("Nothing is written to disk");
+    // No ADR-0030 questions in the simple form.
+    expect(en).not.toContain("What do you already have?");
+    expect(en).not.toContain("What is the project called?");
+    const fa = render("fa", [], { initialStep: step });
+    expect(fa).toContain("نام پروژه");
+    expect(fa).toContain("پوشه‌ی پروژه");
+    expect(fa).toContain("انتخاب پوشه");
+    expect(fa).toContain("ساخت و باز کردن");
+  });
+
+  it("keeps create disabled when a name is entered but no parent folder is chosen", () => {
+    expect(createButtonDisabled("My project", null, false)).toBe(true);
+    expect(createButtonDisabled("My project", "", false)).toBe(true);
+    expect(createButtonDisabled("   ", "/tmp/place", false)).toBe(true);
+    expect(createButtonDisabled("My project", "/tmp/place", true)).toBe(true);
+    expect(createButtonDisabled("My project", "/tmp/place", false)).toBe(false);
+    // The rendered create button is wired to that condition.
+    const source = readFileSync(new URL("./ProjectsScreen.tsx", import.meta.url).pathname, "utf8");
+    expect(source).toContain("disabled={createButtonDisabled(name, parent, busy)}");
+  });
+
+  it("shows a folder-missing banner with remove-from-list above the list", () => {
+    const missing = { ...created, id: "m9", name: "Gone Project", folder_missing: true };
+    const en = render("en", [missing, created]);
+    expect(en).toContain("found; it may have been moved or deleted");
+    expect(en).toContain("Gone Project");
+    expect(en).toContain("Remove from list");
+    expect(en).toContain("Synthetic Gamma");
   });
 
   it("shows a clear error with Choose folder again for a moved folder", () => {
@@ -112,28 +179,6 @@ describe("project list screen", () => {
     const en = render("en", [], { error: "error-project-folder-exists" });
     expect(en).toContain("A folder with this name already exists there. Nothing was changed.");
     expect(en).not.toContain("Choose folder again");
-  });
-
-  it("keeps Create disabled until a location is chosen, never for a missing name", () => {
-    const step: StartStep = { kind: "new", path: "no-idea" };
-    const en = render("en", [], { initialStep: step });
-    expect(en).toMatch(/<button type="submit" class="start-create" disabled="">Create project<\/button>/);
-    expect(en).toContain("No location chosen");
-    expect(en).toContain("Folder name:");
-    expect(en).toContain("New project");
-    // No idea yet: only the name and location are asked, not documents.
-    expect(en).not.toContain("What do you already have?");
-    expect(en).toMatch(/checked="" value="none"/);
-  });
-
-  it("asks what material exists only for an idea the user already has", () => {
-    const en = render("en", [], { initialStep: { kind: "new", path: "partial-idea" } });
-    expect(en).toContain("What do you already have?");
-    expect(en).toContain("Part of the project is already built or running");
-    expect(en).toMatch(/checked="" value="temporary"/);
-    const fa = render("fa", [], { initialStep: { kind: "new", path: "defined-idea" } });
-    expect(fa).toContain("چه چیزهایی از قبل داری؟");
-    expect(fa).toContain("نام پوشه:");
   });
 });
 
@@ -180,53 +225,5 @@ describe("active project", () => {
     expect(en).toContain("Synthetic Alpha");
     const fa = renderToStaticMarkup(<ActiveProject locale="fa" name="Synthetic Alpha" />);
     expect(fa).toContain("پروژهٔ فعال:");
-  });
-});
-
-describe("ideation notice", () => {
-  const all = [
-    "ایده‌پردازی",
-    "ایده‌پردازی/ایده‌های خام",
-    "ایده‌پردازی/الهامات و منابع",
-    "ایده‌پردازی/توسعه و بررسی ایده‌ها",
-    "ایده‌پردازی/ایده‌های منتخب",
-    "ایده‌پردازی/گفت‌وگوها",
-  ];
-  const view = (present: string[], missing: string[], blocked: string[] = [], created: string[] = []) => ({
-    present,
-    missing,
-    blocked,
-    created,
-  });
-
-  it("offers to create the folders only when some are missing", () => {
-    const html = renderToStaticMarkup(
-      <IdeationNotice locale="fa" view={view([], all)} busy={false} onCreate={vi.fn()} />
-    );
-    expect(html).toContain("ساخت پوشه‌های ایده‌پردازی");
-    expect(html).toContain("هیچ فایل یا پوشهٔ موجودی حذف");
-    const none = renderToStaticMarkup(
-      <IdeationNotice locale="fa" view={view(all, [])} busy={false} onCreate={vi.fn()} />
-    );
-    expect(none).toBe("");
-  });
-
-  it("confirms what was created and reports names taken by a file", () => {
-    const created = renderToStaticMarkup(
-      <IdeationNotice locale="en" view={view(all, [], [], all.slice(1))} busy={false} onCreate={vi.fn()} />
-    );
-    expect(created).toContain("Ideation folders are ready");
-    expect(created).toContain("5");
-    const blocked = renderToStaticMarkup(
-      <IdeationNotice
-        locale="fa"
-        view={view([all[0]], [], [all[2]])}
-        busy={false}
-        onCreate={vi.fn()}
-      />
-    );
-    expect(blocked).toContain("دست‌نخورده");
-    expect(blocked).toContain("الهامات و منابع");
-    expect(blocked).not.toContain("ساخت پوشه‌های ایده‌پردازی");
   });
 });

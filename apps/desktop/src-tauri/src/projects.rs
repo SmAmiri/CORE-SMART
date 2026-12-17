@@ -2,8 +2,9 @@
 //!
 //! The registry lives in `CORE-SMART Data/projects.json` and is never written
 //! into a project. Each entry keeps the workspace hash and a display name; the
-//! raw folder path is stored only when the user explicitly chose to remember
-//! it, and "forget" clears that path without removing the entry. Creating a
+//! raw folder path is stored only when the user explicitly chose it (a
+//! remembered folder, or the folder picked while opening, ADR-0035), and
+//! "forget" clears that path without removing the entry. Creating a
 //! new project makes one new folder holding only the empty ideation tree
 //! (ADR-0031) and saves its profile in application data; no file is written
 //! inside the new folder.
@@ -37,6 +38,7 @@ pub enum ProjectError {
     RegistryCorrupt,
     RegistryWrite,
     OpenFailed,
+    CopyFailed,
 }
 
 impl ProjectError {
@@ -55,6 +57,7 @@ impl ProjectError {
             Self::RegistryCorrupt => "project-registry-corrupt",
             Self::RegistryWrite => "project-registry-write",
             Self::OpenFailed => "project-open-failed",
+            Self::CopyFailed => "project-copy-failed",
         }
     }
 }
@@ -119,7 +122,9 @@ pub struct ProjectStart {
     pub documents: Option<DocumentsStatus>,
 }
 
-/// What the interface sees: never the raw path.
+/// What the interface sees. A raw path is returned for created projects and
+/// for existing projects whose folder the user chose (ADR-0035); other
+/// existing projects follow ADR-0028 opt-in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../src/generated/")]
 pub struct ProjectSummary {
@@ -130,6 +135,11 @@ pub struct ProjectSummary {
     #[ts(type = "number")]
     pub last_opened_at: u64,
     pub start: Option<ProjectStart>,
+    /// The saved path the user chose (ADR-0035).
+    #[ts(optional)]
+    pub path: Option<String>,
+    /// Read-only folder-existence check (ADR-0035 decision 5).
+    pub folder_missing: bool,
 }
 
 /// A project opened in the dashboard. `path` is held in memory only.
@@ -176,6 +186,10 @@ impl Default for Registry {
 
 impl StoredProject {
     fn summary(&self) -> ProjectSummary {
+        let folder_missing = match &self.saved_path {
+            Some(saved) => canonical_dir(Path::new(saved)).is_err(),
+            None => false,
+        };
         ProjectSummary {
             id: self.id.clone(),
             name: self
@@ -186,6 +200,11 @@ impl StoredProject {
             path_saved: self.saved_path.is_some(),
             last_opened_at: self.last_opened_at,
             start: self.start,
+            // A path the user chose is shown back, whatever the origin
+            // (ADR-0035); an existing project without one keeps the
+            // ADR-0028 opt-in state as a plain "not saved".
+            path: self.saved_path.clone(),
+            folder_missing,
         }
     }
 }
@@ -256,6 +275,27 @@ fn display_name(view: &HubView, root: &Path) -> String {
     } else {
         folder_name(root)
     }
+}
+
+/// Resolve a registered project's folder from its id without opening or
+/// changing anything. Used by commands that key project data by registry id.
+pub fn registered_root(data_dir: &Path, id: &str) -> ProjectResult<PathBuf> {
+    let registry = read_registry(data_dir)?;
+    let entry = registry
+        .projects
+        .iter()
+        .find(|entry| entry.id == id)
+        .ok_or(ProjectError::NotFound)?;
+    let saved = entry
+        .saved_path
+        .as_deref()
+        .ok_or(ProjectError::PathNotSaved)?;
+    let root = canonical_dir(Path::new(saved))?;
+    let hash = workspace::path_hash(&root).map_err(|_| ProjectError::FolderMissing)?;
+    if hash != entry.workspace_hash {
+        return Err(ProjectError::FolderMissing);
+    }
+    Ok(root)
 }
 
 /// Every registered project, most recently opened first.
@@ -338,6 +378,9 @@ pub fn open_saved(data_dir: &Path, id: &str) -> ProjectResult<OpenedProject> {
     let entry = &mut registry.projects[index];
     entry.name = display_name(&view, &root);
     entry.last_opened_at = now_ms();
+    // Opening only touches last_opened_at; the name shown on the home is the
+    // display name, so it is refreshed here without any other write. The
+    // outline itself is never created or written by opening (ADR-0034).
     write_registry(data_dir, &registry)?;
     Ok(OpenedProject {
         project: registry.projects[index].summary(),
@@ -347,13 +390,15 @@ pub fn open_saved(data_dir: &Path, id: &str) -> ProjectResult<OpenedProject> {
 }
 
 /// Point a registered project at a folder the user chose again, for a path
-/// that was not saved or a folder that moved. The folder must not already be
-/// another registered project, so no two entries share data.
+/// that was not saved or a folder that moved. A successful choice is always
+/// remembered (ADR-0035), so the next open does not ask again; the origin is
+/// not changed. The folder must not already be another registered project,
+/// so no two entries share data.
 pub fn reconnect(
     data_dir: &Path,
     id: &str,
     root: &Path,
-    remember: bool,
+    _remember: bool,
 ) -> ProjectResult<OpenedProject> {
     let root = canonical_dir(root)?;
     let mut registry = read_registry(data_dir)?;
@@ -373,12 +418,23 @@ pub fn reconnect(
     let old_hash = registry.projects[index].workspace_hash.clone();
     if old_hash != hash {
         carry_profile(data_dir, &old_hash, &hash);
+        // The home outline travels the same way (ADR-0034): copied to the
+        // new identity only when none exists there yet.
+        coresmart_core::outline::copy_for_move(data_dir, &old_hash, &hash)
+            .map_err(|_| ProjectError::CopyFailed)?;
+        // The project's ideation workshop travels the same way (ADR-0036):
+        // copied to the new identity only when none exists there yet.
+        coresmart_core::workshop::copy_for_move(data_dir, &old_hash, &hash)
+            .map_err(|_| ProjectError::CopyFailed)?;
     }
     let view = open_view(data_dir, &root)?;
     let entry = &mut registry.projects[index];
     entry.workspace_hash = hash;
     entry.name = display_name(&view, &root);
-    entry.saved_path = remember.then(|| root.display().to_string());
+    // A folder the user picked while opening is always kept (ADR-0035),
+    // whatever the origin: the next open goes straight to it. Reconnect
+    // also moves the folder, so the new location replaces the old one.
+    entry.saved_path = Some(root.display().to_string());
     entry.last_opened_at = now_ms();
     write_registry(data_dir, &registry)?;
     Ok(OpenedProject {
@@ -411,6 +467,18 @@ pub fn forget_path(data_dir: &Path, id: &str) -> ProjectResult<ProjectSummary> {
     let summary = entry.summary();
     write_registry(data_dir, &registry)?;
     Ok(summary)
+}
+
+/// Remove one entry from the list only. The project's folder and every file
+/// in it stay exactly as they are; only CORE-SMART's own registry changes.
+pub fn remove(data_dir: &Path, id: &str) -> ProjectResult<()> {
+    let mut registry = read_registry(data_dir)?;
+    let before = registry.projects.len();
+    registry.projects.retain(|entry| entry.id != id);
+    if registry.projects.len() == before {
+        return Err(ProjectError::NotFound);
+    }
+    write_registry(data_dir, &registry)
 }
 
 fn valid_name(name: &str) -> ProjectResult<&str> {
@@ -451,7 +519,7 @@ pub fn create_new(
     parent: &Path,
     name: &str,
     lang: &str,
-    remember: bool,
+    _remember: bool,
 ) -> ProjectResult<OpenedProject> {
     let name = valid_name(name)?;
     let lang = if lang == "en" { "en" } else { "fa" };
@@ -527,7 +595,8 @@ pub fn create_new(
         id: new_id(&hash),
         name: name.to_string(),
         workspace_hash: hash,
-        saved_path: remember.then(|| target.display().to_string()),
+        // Created projects always save their path (ADR-0035 decision 2).
+        saved_path: Some(target.display().to_string()),
         origin: ProjectOrigin::Created,
         added_at: now,
         last_opened_at: now,
@@ -845,20 +914,68 @@ file = "control/tasks.md"
     }
 
     #[test]
-    fn without_consent_no_path_is_stored_and_the_folder_is_asked_again() {
+    fn a_folder_chosen_on_open_is_remembered_for_next_time() {
+        // Added without consent: the first open still asks for the folder...
         let data = temp();
         let root = project("Alpha");
         let added = add_existing(&data, &root, false).expect("add");
         assert!(!added.project.path_saved);
+        assert!(added.project.path.is_none());
         let raw = fs::read_to_string(registry_path(&data)).expect("registry");
         assert!(!raw.contains(root.to_string_lossy().as_ref()));
         assert_eq!(
             open_saved(&data, &added.project.id),
             Err(ProjectError::PathNotSaved)
         );
+        // ...but a successful choice is saved (ADR-0035)...
         let again = reconnect(&data, &added.project.id, &root, false).expect("reconnect");
         assert_eq!(again.project.id, added.project.id);
+        assert!(again.project.path_saved);
+        assert_eq!(again.project.origin, ProjectOrigin::Existing);
+        assert_eq!(
+            PathBuf::from(again.project.path.expect("path")),
+            root.canonicalize().expect("canonical")
+        );
+        // ...so the next open goes straight there without asking.
+        let reopened = open_saved(&data, &added.project.id).expect("reopen");
+        assert_eq!(
+            PathBuf::from(&reopened.path),
+            root.canonicalize().expect("canonical")
+        );
         assert_eq!(list(&data).expect("list").len(), 1);
+    }
+
+    #[test]
+    fn a_missing_saved_folder_is_replaced_by_the_folder_chosen_again() {
+        let data = temp();
+        let root = project("Alpha");
+        let added = add_existing(&data, &root, true).expect("add");
+        let moved = root.parent().expect("parent").join("Alpha-moved");
+        fs::rename(&root, &moved).expect("move");
+        let listed = list(&data).expect("list");
+        assert!(listed[0].folder_missing);
+        assert_eq!(
+            open_saved(&data, &added.project.id),
+            Err(ProjectError::FolderMissing)
+        );
+        let again = reconnect(&data, &added.project.id, &moved, false).expect("reconnect");
+        assert_eq!(
+            PathBuf::from(again.project.path.expect("path")),
+            moved.canonicalize().expect("canonical")
+        );
+        // The new location replaced the old one in the registry.
+        let registry = read_registry(&data).expect("registry");
+        assert_eq!(
+            registry.projects[0].saved_path.as_deref(),
+            Some(
+                moved
+                    .canonicalize()
+                    .expect("canonical")
+                    .to_string_lossy()
+                    .as_ref()
+            )
+        );
+        assert!(open_saved(&data, &added.project.id).is_ok());
     }
 
     #[test]
@@ -894,6 +1011,50 @@ file = "control/tasks.md"
     }
 
     #[test]
+    fn removing_deletes_only_the_registration_and_leaves_the_folder_untouched() {
+        let data = temp();
+        let root = project("Alpha");
+        // A real ideation tree with a file inside it, the thing most at risk.
+        fs::create_dir_all(root.join("ایده‌پردازی/ایده‌های خام")).expect("ideation");
+        fs::write(root.join("ایده‌پردازی/ایده‌های خام/idea.md"), "keep me\n").expect("idea");
+        let added = add_existing(&data, &root, true).expect("add");
+        let before = snapshot(&root);
+        remove(&data, &added.project.id).expect("remove");
+        assert!(list(&data).expect("list").is_empty());
+        assert_eq!(
+            open_saved(&data, &added.project.id),
+            Err(ProjectError::NotFound)
+        );
+        // Byte for byte, including the nested ideation file.
+        assert_eq!(snapshot(&root), before);
+        assert!(root.join("ایده‌پردازی/ایده‌های خام/idea.md").is_file());
+        assert_eq!(
+            fs::read_to_string(root.join("ایده‌پردازی/ایده‌های خام/idea.md")).expect("read"),
+            "keep me\n"
+        );
+    }
+
+    #[test]
+    fn removing_one_project_leaves_the_others_working() {
+        let data = temp();
+        let alpha = add_existing(&data, &project("Alpha"), true).expect("alpha");
+        let beta = add_existing(&data, &project("Beta"), true).expect("beta");
+        remove(&data, &alpha.project.id).expect("remove");
+        let listed = list(&data).expect("list");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, beta.project.id);
+        assert!(open_saved(&data, &beta.project.id).is_ok());
+    }
+
+    #[test]
+    fn removing_an_unknown_project_fails_and_changes_nothing() {
+        let data = temp();
+        add_existing(&data, &project("Alpha"), true).expect("add");
+        assert_eq!(remove(&data, "no-such-id"), Err(ProjectError::NotFound));
+        assert_eq!(list(&data).expect("list").len(), 1);
+    }
+
+    #[test]
     fn a_moved_folder_reports_a_clear_error_and_can_be_chosen_again() {
         let data = temp();
         let root = project("Alpha");
@@ -908,6 +1069,47 @@ file = "control/tasks.md"
         assert!(again.project.path_saved);
         assert!(open_saved(&data, &added.project.id).is_ok());
         assert_eq!(list(&data).expect("list").len(), 1);
+    }
+
+    #[test]
+    fn reconnecting_a_moved_folder_copies_the_workshop_when_none_exists_yet() {
+        let data = temp();
+        let root = project("Alpha");
+        let added = add_existing(&data, &root, true).expect("add");
+        let mut old_store =
+            coresmart_core::workshop::WorkshopStore::new(&data, &root).expect("old store");
+        old_store.add_idea("ایدهٔ کارگاه".to_string()).expect("idea");
+        let moved = root.parent().expect("parent").join("Alpha-moved");
+        fs::rename(&root, &moved).expect("move");
+        reconnect(&data, &added.project.id, &moved, true).expect("reconnect");
+        let mut new_store =
+            coresmart_core::workshop::WorkshopStore::new(&data, &moved).expect("new store");
+        assert_eq!(new_store.load().expect("load").ideas.len(), 1);
+        assert_eq!(old_store.load().expect("old kept").ideas.len(), 1);
+    }
+
+    #[test]
+    fn reconnecting_a_moved_folder_fails_when_the_workshop_copy_fails() {
+        use std::os::unix::fs::PermissionsExt;
+        let data = temp();
+        let root = project("Alpha");
+        let added = add_existing(&data, &root, true).expect("add");
+        let mut old_store =
+            coresmart_core::workshop::WorkshopStore::new(&data, &root).expect("old store");
+        old_store.add_idea("ایدهٔ کارگاه".to_string()).expect("idea");
+        let moved = root.parent().expect("parent").join("Alpha-moved");
+        fs::rename(&root, &moved).expect("move");
+        let workshops_dir = data.join(coresmart_core::WORKSHOPS_DIR);
+        fs::set_permissions(&workshops_dir, fs::Permissions::from_mode(0o555)).expect("read-only");
+        let result = reconnect(&data, &added.project.id, &moved, true);
+        fs::set_permissions(&workshops_dir, fs::Permissions::from_mode(0o755)).expect("restore");
+        assert_eq!(result, Err(ProjectError::CopyFailed));
+        // The registry was not updated: the saved path still points at
+        // the old folder, so the project still reports a missing folder.
+        assert_eq!(
+            open_saved(&data, &added.project.id),
+            Err(ProjectError::FolderMissing)
+        );
     }
 
     #[test]
@@ -1156,7 +1358,9 @@ file = "control/tasks.md"
         let opened = start_new(&data, &parent, &request, "en", false).expect("start");
         assert!(parent.join("Delta").is_dir());
         assert_eq!(opened.project.name, "Delta");
-        assert!(!opened.project.path_saved);
+        // Created projects always save their path (ADR-0035).
+        assert!(opened.project.path_saved);
+        assert!(opened.project.path.is_some());
         assert_eq!(
             start_new(&data, &parent, &request, "en", false).map(|_| ()),
             Err(ProjectError::FolderExists)

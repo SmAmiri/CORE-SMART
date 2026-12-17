@@ -1,4 +1,24 @@
 :root {
+  /*
+   * Shared theme tokens (start page + project home). Light is the default:
+   * paper/card/ivy come from the home's current CSS, ink/mute/line from the
+   * home's current colours, and the rest from the start-page mockup. Dark is
+   * the start page's current dark look (mockup), applied only by the OS
+   * setting or an explicit data-theme="dark"; light wins when a
+   * data-theme="light" is set. No other screen reads these tokens.
+   */
+  --paper: #f6f8f5;
+  --card: #ffffff;
+  --ink: #1f2a24;
+  --mute: #4d5c52;
+  --line: #d5ddd0;
+  --line-strong: #7fa68d;
+  --ivy: #2f6b4f;
+  --bud: #a9cc58;
+  --on-ivy: #f6faef;
+  --err: #a63d2f;
+  --err-bg: #f7e6e2;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f2a24' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   /* UI text: Latin-first systems keep their own face. */
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   /*
@@ -11,6 +31,53 @@
     "DejaVu Sans Mono", Menlo, Consolas, monospace;
   font-family: var(--font-ui);
   line-height: 1.6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121a15;
+    --card: #1a251e;
+    --ink: #e6eee3;
+    --mute: #93a496;
+    --line: #2c3b31;
+    --line-strong: #93a496;
+    --ivy: #7fb68a;
+    --bud: #a9cc58;
+    --on-ivy: #10190f;
+    --err: #f0a597;
+    --err-bg: #3a1f1b;
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e6eee3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #121a15;
+  --card: #1a251e;
+  --ink: #e6eee3;
+  --mute: #93a496;
+  --line: #2c3b31;
+  --line-strong: #93a496;
+  --ivy: #7fb68a;
+  --bud: #a9cc58;
+  --on-ivy: #10190f;
+  --err: #f0a597;
+  --err-bg: #3a1f1b;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e6eee3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="light"] {
+  --paper: #f6f8f5;
+  --card: #ffffff;
+  --ink: #1f2a24;
+  --mute: #4d5c52;
+  --line: #d5ddd0;
+  --line-strong: #7fa68d;
+  --ivy: #2f6b4f;
+  --bud: #a9cc58;
+  --on-ivy: #f6faef;
+  --err: #a63d2f;
+  --err-bg: #f7e6e2;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f2a24' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 *,
@@ -54,6 +121,30 @@ body {
   margin: 0;
 }
 
+/*
+ * Both themed pages fill the window: their paper, never a white gap.
+ * color-scheme is the mode the engine paints native parts in (dropdown lists,
+ * scrollbars, the untouched face of a control). It sits on these two pages
+ * only, because the screens that do not paint from the tokens stay white.
+ */
+body:has(.startpage),
+body:has(.home-page) {
+  background: var(--paper);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:has(.startpage),
+  :root:not([data-theme="light"]) body:has(.home-page) {
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] body:has(.startpage),
+:root[data-theme="dark"] body:has(.home-page) {
+  color-scheme: dark;
+}
+
 :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
@@ -66,6 +157,37 @@ textarea {
   font: inherit;
   color: inherit;
   max-inline-size: 100%;
+}
+
+/*
+ * A <select> does not take its face from `color`: the engine paints it white
+ * and the theme paints light text on it, which in the dark theme left the
+ * language switch white on white. The two themed pages paint the closed
+ * control from the shared tokens, with an arrow of their own, so no engine
+ * face is left to show; color-scheme (above) keeps the popup list in mode.
+ */
+.startpage select,
+.startpage-top select,
+.startpage-version select,
+.home-page select {
+  appearance: none;
+  background-color: var(--card);
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 0.55rem center;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.15rem 1.7rem 0.15rem 0.5rem;
+}
+
+/* The arrow marks the inline-end edge: it moves to the left in RTL. */
+[dir="rtl"] .startpage select,
+[dir="rtl"] .startpage-top select,
+[dir="rtl"] .startpage-version select,
+[dir="rtl"] .home-page select {
+  background-position: left 0.55rem center;
+  padding: 0.15rem 0.5rem 0.15rem 1.7rem;
 }
 
 button {
@@ -113,8 +235,18 @@ ul {
   margin-inline: auto;
 }
 
+/* The start page fills the window like the home: no narrow centred column. */
+.shell-start {
+  max-inline-size: none;
+  padding-inline: 0;
+  padding-block: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
 .shell-header {
   margin-block-end: 1.5rem;
+  text-align: center;
 }
 
 .shell-header button {
@@ -139,7 +271,8 @@ ul {
 /* A long review or audit list must not drag the page sideways in RTL. */
 .review-queue li,
 .cockpit li,
-.wizard li {
+.wizard li,
+.projects-list li {
   overflow-wrap: anywhere;
 }
 
@@ -313,6 +446,36 @@ ul {
   margin-inline-start: 0.75rem;
 }
 
+/* The two explicit themes. The shell paints the chosen one on the document
+   root; with no choice the stylesheet's prefers-color-scheme rule follows the
+   OS, so the OS preference is the default. */
+.theme-switch {
+  display: inline-flex;
+  align-items: stretch;
+  margin-inline-start: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.theme-switch button {
+  font: inherit;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  padding: 0.2rem 0.7rem;
+  cursor: pointer;
+}
+
+.theme-switch button[aria-pressed="true"] {
+  background: var(--ivy);
+  color: var(--on-ivy);
+}
+
+.theme-switch button:not([aria-pressed="true"]):hover {
+  color: var(--ivy);
+}
+
 .help {
   font-size: 0.85em;
   opacity: 0.8;
@@ -463,6 +626,11 @@ ul {
   padding: 0;
 }
 
+/* The first page (project list screen): every element is horizontally centred. */
+.projects.start {
+  text-align: center;
+}
+
 /* Start screen (ADR-0030): one quiet question, four ways in. */
 .start-hero {
   max-width: 36rem;
@@ -499,7 +667,7 @@ ul {
   border: 1px solid #cfd8d3;
   border-radius: 0.6rem;
   background: #fbfcfb;
-  text-align: start;
+  text-align: center;
   font-size: 1rem;
   cursor: pointer;
 }
@@ -549,7 +717,6 @@ ul {
 .projects-registered {
   max-width: 36rem;
   margin: 1.5rem auto 0;
-  border-top: 1px solid #e1e7e3;
   padding-top: 1rem;
 }
 
@@ -569,9 +736,790 @@ ul {
   font-weight: 600;
 }
 
+.start-hint {
+  color: #5f6b66;
+  font-size: 0.95rem;
+}
+
+.active-project {
+  margin-block-end: 0.5rem;
+}
+
+/* Start page (mockup, ADR-0035): core column + panel, colours from the
+   shared theme tokens on :root (start page + project home). */
+.startpage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 40px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 28px 56px;
+  align-items: center;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+.startpage :focus-visible {
+  outline: 3px solid var(--bud);
+  outline-offset: 2px;
+}
+
+.startpage-hero {
+  text-align: center;
+  min-width: 0;
+}
+
+.startpage-core-wrap {
+  width: min(300px, 70vw);
+  aspect-ratio: 1;
+  margin: 0 auto 18px;
+}
+
+.startpage-core-wrap svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.core-line {
+  stroke: var(--ivy);
+}
+
+.core-bud {
+  fill: var(--bud);
+  stroke: var(--ivy);
+}
+
+.core-disc {
+  fill: var(--ivy);
+}
+
+.core-ring {
+  stroke: var(--bud);
+}
+
+.core-word {
+  fill: var(--on-ivy);
+}
+
+.startpage-title {
+  margin: 0 0 6px;
+  font-size: 30px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.startpage-lead {
+  margin: 0 auto 24px;
+  color: var(--mute);
+  max-width: 30ch;
+}
+
+.startpage-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.startpage-actions-start {
+  justify-content: flex-start;
+}
+
+.startpage-btn {
+  border: 1px solid var(--ivy);
+  background: transparent;
+  color: var(--ivy);
+  border-radius: 10px;
+  padding: 8px 20px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.startpage-btn.primary {
+  background: var(--ivy);
+  color: var(--on-ivy);
+}
+
+.startpage-btn.small {
+  margin-top: 8px;
+  color: var(--err);
+  border-color: var(--err);
+  padding: 2px 14px;
+}
+
+.startpage-btn.tiny {
+  padding: 2px 10px;
+  font-size: 0.85em;
+}
+
+.startpage-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  min-height: 300px;
+  min-width: 0;
+}
+
+.startpage-panel-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.startpage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.startpage-proj {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.startpage-proj:hover {
+  background: var(--paper);
+}
+
+.startpage-list li + li .startpage-proj {
+  border-top: 1px solid var(--line);
+}
+
+.startpage-bud {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bud);
+  border: 2px solid var(--ivy);
+  flex: none;
+}
+
+.startpage-proj-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.startpage-proj-text b {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.startpage-path {
+  display: block;
+  color: var(--mute);
+  direction: ltr;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.startpage-path-state {
+  display: block;
+  color: var(--mute);
+  font-size: 0.9em;
+}
+
+.startpage-row-actions {
+  display: inline-flex;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.startpage-mini {
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  font-size: 0.85em;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.startpage-mini:hover {
+  color: var(--ivy);
+}
+
+.startpage-when {
+  color: var(--mute);
+  font-size: 13px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.startpage-x {
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 18px;
+  line-height: 1;
+  flex: none;
+}
+
+.startpage-x:hover {
+  color: var(--err);
+}
+
+.startpage-note {
+  color: var(--mute);
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+
+.startpage-empty {
+  text-align: center;
+  padding: 36px 8px;
+  color: var(--mute);
+}
+
+.startpage-empty b {
+  display: block;
+  color: var(--ink);
+  font-size: 17px;
+  margin-bottom: 4px;
+}
+
+.startpage-field {
+  display: block;
+  margin: 0 0 14px;
+  font-weight: 500;
+}
+
+.startpage-field input[type="text"],
+.startpage-create input[type="text"] {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--ink);
+}
+
+.startpage-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.startpage-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  direction: ltr;
+  text-align: left;
+}
+
+.startpage-err {
+  background: var(--err-bg);
+  color: var(--err);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.startpage-row-error {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--err);
+  font-size: 0.9em;
+}
+
+.startpage-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 28px;
+  max-width: 1100px;
+  margin: 0 auto;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.startpage-version {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 28px 24px;
+  background: var(--paper);
+  color: var(--mute);
+}
+
+.startpage-brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* Brand on one side, language + theme together on the other. */
+.startpage-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.startpage-controls .language-switch,
+.startpage-controls .theme-switch {
+  margin-inline-start: 0;
+}
+
+@media (max-width: 760px) {
+  .startpage-top {
+    padding: 14px 16px;
+  }
+
+  .startpage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 12px 16px 40px;
+    max-width: none;
+  }
+}
+
+
 .ideation-notice {
   border: 1px dashed #cfd8d3;
   border-radius: 0.6rem;
   padding: 0.3rem 0.9rem;
   margin: 0.5rem 0;
+}
+
+/* Secondary header action: change the project, kept out of the home. */
+.project-home-actions {
+  margin-block-start: 0.5rem;
+}
+
+/* Secondary area below the home: collapsed tools and the start answers. */
+.project-tools {
+  border: 1px solid #e1e7e3;
+  border-radius: 0.6rem;
+  padding: 0.4rem 0.9rem;
+  margin-block-start: 1.5rem;
+}
+
+.project-tools summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.project-tools button {
+  margin-block: 0.25rem;
+  margin-inline-end: 0.4rem;
+}
+
+/* The project home graph (ADR-0034): full width, right to left, colours from
+   the shared theme tokens on :root (start page + project home). #f6f8f5
+   background, #1f2a24 text, --font-fa for Persian. */
+.home-page {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-fa);
+  inline-size: 100%;
+  min-block-size: 100vh;
+  padding: 20px 40px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The open project fills the window: no narrow centred column, no cap. */
+.shell:has(.home-page) {
+  max-inline-size: none;
+  padding-inline: 0;
+  padding-block: 0;
+}
+
+/* The home is the whole page: no side rule, no indent, its own background
+   down to the bottom of the window. */
+
+.home-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.home-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 44px;
+}
+
+.home-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ivy);
+}
+
+.home-crumb.current {
+  color: var(--ivy);
+  font-weight: 400;
+}
+
+.home-crumb button {
+  min-block-size: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ivy);
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-crumb button:hover,
+.home-crumb button:focus-visible {
+  text-decoration: underline;
+}
+
+.home-topbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.home-topbar-actions button {
+  min-block-size: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-topbar-actions button[aria-expanded="true"] {
+  border-color: var(--ivy);
+  color: var(--ivy);
+}
+
+.home-tools-panel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+/* The language and theme switches sit on their own line under the tools
+   (the language switch moved here from the shell header on the home). */
+.home-tools-language {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.home-tools-language .language-switch,
+.home-tools-language .theme-switch {
+  margin-inline-start: 0;
+}
+
+.home-error {
+  margin: 0;
+  color: var(--err);
+}
+
+/* The canvas keeps its 1200×680 proportions and shrinks to fit. */
+.home-scroller {
+  display: flex;
+  justify-content: center;
+  inline-size: 100%;
+  overflow-x: hidden;
+}
+
+.home-canvas {
+  flex: 0 0 auto;
+}
+
+.home-graph {
+  position: relative;
+  direction: ltr;
+  transform-origin: top left;
+}
+
+.home-tendrils {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The core is one place that grows from the bud that was clicked (or the
+   centre). Only transform and opacity animate, so it stays a real button
+   and every control inside it keeps working during and after the motion. */
+.home-core {
+  position: absolute;
+  inset: 0;
+  transform-origin: 600px 340px;
+  /* The core covers the whole canvas, so it must not swallow clicks meant
+     for the buds and the "+" painted below it; only its own controls take
+     pointer events. */
+  pointer-events: none;
+}
+
+.home-overview,
+.home-ideation {
+  pointer-events: auto;
+}
+
+.home-core.home-grow {
+  animation: home-grow 0.5s ease-out;
+}
+
+@keyframes home-grow {
+  from {
+    transform: scale(0.1);
+    opacity: 0.2;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.home-core > svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.home-overview {
+  position: absolute;
+  left: 420px;
+  top: 150px;
+  width: 360px;
+  height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.home-overview h2 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ivy);
+}
+
+.home-overview h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.4;
+}
+
+.home-overview p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.9;
+  color: var(--mute);
+}
+
+.home-overview input,
+.home-overview textarea {
+  inline-size: 100%;
+  box-sizing: border-box;
+  border: 2px solid var(--ivy);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+}
+
+.home-overview input {
+  block-size: 44px;
+  font-size: 20px;
+}
+
+.home-overview textarea {
+  block-size: 90px;
+  padding: 8px;
+  resize: none;
+}
+
+.home-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.home-overview button,
+.home-edit-actions button {
+  min-block-size: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  border: 1px solid var(--ivy);
+  font: inherit;
+  cursor: pointer;
+  background: var(--card);
+  color: var(--ivy);
+}
+
+.home-edit-actions .primary {
+  background: var(--ivy);
+  color: var(--on-ivy);
+}
+
+.home-plan-note {
+  font-size: 13px;
+}
+
+.home-ideation {
+  position: absolute;
+  left: 450px;
+  top: 465px;
+  width: 300px;
+  height: 115px;
+  color: var(--on-ivy);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.home-ideation h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.home-ideation button {
+  min-block-size: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--card);
+  font: inherit;
+  color: var(--ivy);
+  cursor: pointer;
+}
+
+.home-ideation button:disabled {
+  cursor: not-allowed;
+}
+
+.home-ideation .ideation-create {
+  border: 1px solid var(--on-ivy);
+  background: transparent;
+  color: var(--on-ivy);
+  font-size: 13px;
+  min-block-size: 36px;
+  padding: 0 14px;
+}
+
+.soon-badge {
+  border: 1px solid var(--on-ivy);
+  border-radius: 12px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.home-ideation-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--on-ivy);
+  opacity: 0.9;
+}
+
+/* Buds: a 72px circle with the core's structure and the plan's name below. */
+.home-bud {
+  position: absolute;
+  width: 88px;
+  height: 100px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.home-bud:hover,
+.home-bud:focus-visible {
+  transform: scale(1.3);
+}
+
+.home-bud-label {
+  background: var(--paper);
+  padding: 0 6px;
+  border-radius: 8px;
+  max-inline-size: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The dashed "+" of the first free place. */
+/* The home's SVG fills/strokes go through these classes (ProjectHome). */
+.home-svg-card {
+  fill: var(--card);
+}
+
+.home-svg-ivy {
+  fill: var(--ivy);
+}
+
+.home-svg-ivy-stroke {
+  fill: none;
+  stroke: var(--ivy);
+}
+
+.home-svg-line {
+  stroke: var(--line-strong);
+}
+
+.home-add {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  border: 2px dashed var(--ivy);
+  background: var(--card);
+  font: inherit;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ivy);
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.home-add:hover,
+.home-add:focus-visible {
+  transform: scale(1.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-core,
+  .home-bud,
+  .home-add {
+    animation: none;
+    transition: none;
+  }
 }

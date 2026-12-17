@@ -25,8 +25,14 @@ export function reconnectProject(
   return invoke<OpenedProject>("reconnect_project", { id, path, remember });
 }
 
+/** Forget the saved location; the entry and all project files stay. */
 export function forgetProjectPath(id: string): Promise<ProjectSummary> {
   return invoke<ProjectSummary>("forget_project_path", { id });
+}
+
+/** Remove a project from CORE-SMART's list only; the folder and its files stay. */
+export function removeProject(id: string): Promise<void> {
+  return invoke<void>("remove_project", { id });
 }
 
 export function createProject(
@@ -88,6 +94,7 @@ export const PROJECT_ERROR_CODES = [
   "project-registry-corrupt",
   "project-registry-write",
   "project-open-failed",
+  "project-copy-failed",
 ] as const;
 
 export type ProjectErrorCode = (typeof PROJECT_ERROR_CODES)[number];

@@ -11,6 +11,7 @@ import {
   PROJECT_ERROR_CODES,
   projectErrorKey,
   reconnectProject,
+  removeProject,
   renameProject,
   ensureIdeation,
   ideationStatus,
@@ -42,6 +43,8 @@ describe("project IPC", () => {
     });
     await forgetProjectPath("p1");
     expect(invoke).toHaveBeenLastCalledWith("forget_project_path", { id: "p1" });
+    await removeProject("p2");
+    expect(invoke).toHaveBeenLastCalledWith("remove_project", { id: "p2" });
     await createProject("/synthetic", "Gamma", "fa", false);
     expect(invoke).toHaveBeenLastCalledWith("create_project", {
       parent: "/synthetic",

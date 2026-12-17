@@ -28,10 +28,12 @@ pub mod ideation;
 pub mod listing;
 pub mod manifest;
 pub mod onboard;
+pub mod outline;
 pub mod pack;
 pub mod paths;
 pub mod profile;
 pub mod proposal;
+pub mod relative_time;
 pub mod search_engine;
 pub mod search_extract;
 pub mod search_query;
@@ -41,6 +43,7 @@ pub mod settings;
 pub mod skills;
 pub mod table;
 pub mod unicode;
+pub mod workshop;
 pub mod writer;
 
 pub use ai::{
@@ -88,6 +91,7 @@ pub use proposal::{
     new_id, sha256_hex, workspace_dir, Origin, Proposal, ProposedEdit, RowId, RowKey, Status,
     Store, PROPOSALS_DIR,
 };
+pub use relative_time::{bucket as relative_bucket, RelativeBucket};
 pub use search_engine::{
     IndexStatus as FulltextStatus, IndexSummary as FulltextSummary, LocalSearchIndex,
     SearchHit as FulltextHit, SearchIndex, SearchLocation, MAX_INDEX_FILE_BYTES,
@@ -107,6 +111,12 @@ pub use table::{
     parse_all as parse_tables, parse_first as parse_table, replace_cell, row_hash, ParsedTable,
 };
 pub use unicode::{find_path, nfc};
+pub use workshop::{
+    build_report as build_workshop_report, compare_rows as workshop_compare_rows,
+    next_work as workshop_next_work, suggest_pick as workshop_suggest_pick, CompareRow, Counts,
+    Idea, NextWork, NoteKey, Part, RankedIdea, ReportLabels, SectionKey, Workshop, WorkshopStore,
+    SCORE_MAX, SCORE_MIN, WORKSHOPS_DIR, WORKSHOP_VERSION,
+};
 pub use writer::{apply, Edit, FieldMatch};
 
 /// The name of the application, kept in exactly one place on purpose.

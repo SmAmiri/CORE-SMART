@@ -3,6 +3,16 @@ import type { ProjectOrigin } from "./ProjectOrigin";
 import type { ProjectStart } from "./ProjectStart";
 
 /**
- * What the interface sees: never the raw path.
+ * What the interface sees. A raw path is returned for created projects and
+ * for existing projects whose folder the user chose (ADR-0035); other
+ * existing projects follow ADR-0028 opt-in.
  */
-export type ProjectSummary = { id: string, name: string, origin: ProjectOrigin, path_saved: boolean, last_opened_at: number, start: ProjectStart | null, };
+export type ProjectSummary = { id: string, name: string, origin: ProjectOrigin, path_saved: boolean, last_opened_at: number, start: ProjectStart | null, 
+/**
+ * The saved path the user chose (ADR-0035).
+ */
+path?: string, 
+/**
+ * Read-only folder-existence check (ADR-0035 decision 5).
+ */
+folder_missing: boolean, };

@@ -5,13 +5,13 @@ import type { StartPath } from "./generated/StartPath";
 import type { NameStatus } from "./generated/NameStatus";
 import type { DocumentsStatus } from "./generated/DocumentsStatus";
 import type { StartRequest } from "./generated/StartRequest";
-import type { IdeationView } from "./generated/IdeationView";
 import { textDirection, translate, type Locale } from "./i18n";
 import { AutoValue, BidiText, PathValue } from "./bidi";
+import { formatCount } from "./status";
 
 export type ProjectRowError = { id: string; key: string; reselect: boolean };
 
-/** The four ways in, in the order the start screen offers them (ADR-0030). */
+/** The four ways in (ADR-0030); kept for compatibility, see ADR-0035. */
 export const START_PATHS: StartPath[] = ["defined-idea", "partial-idea", "no-idea", "existing"];
 export const NAME_STATUSES: NameStatus[] = ["definite", "temporary", "none"];
 export const DOCUMENTS_STATUSES: DocumentsStatus[] = [
@@ -52,6 +52,35 @@ export function buildStartRequest(
   return { name: status === "none" ? "" : trimmed, start };
 }
 
+/**
+ * Relative-open-time bucket, mirroring `coresmart-core::relative_time`
+ * (ADR-0035 decision 4): the kernel owns the arithmetic, the shell only
+ * formats. Keep the thresholds in step with the core.
+ */
+export type RelativeBucket =
+  | { kind: "today" }
+  | { kind: "yesterday" }
+  | { kind: "days" | "weeks" | "months"; count: number };
+
+export function relativeBucket(thenMs: number, nowMs: number): RelativeBucket {
+  const DAY = 86_400_000;
+  const days = Math.max(0, Math.floor((nowMs - thenMs) / DAY));
+  if (days === 0) return { kind: "today" };
+  if (days === 1) return { kind: "yesterday" };
+  if (days < 7) return { kind: "days", count: days };
+  if (days < 30) return { kind: "weeks", count: Math.floor(days / 7) };
+  return { kind: "months", count: Math.floor(days / 30) };
+}
+
+export function formatRelative(locale: Locale, thenMs: number, nowMs: number): string {
+  const bucket = relativeBucket(thenMs, nowMs);
+  if (bucket.kind === "today") return translate(locale, "startpage-today");
+  if (bucket.kind === "yesterday") return translate(locale, "startpage-yesterday");
+  return translate(locale, `startpage-${bucket.kind}`, {
+    count: formatCount(locale, bucket.count),
+  });
+}
+
 /** A small, quiet sapling: two leaves on a stem. Decorative only. */
 export function Sapling({ size = 56 }: { size?: number }) {
   return (
@@ -71,9 +100,31 @@ export function Sapling({ size = 56 }: { size?: number }) {
   );
 }
 
+/** The start page's core with three buds (mockup). Decorative only. */
+export function StartPageCore() {
+  return (
+    <svg className="start-core" viewBox="0 0 300 300" aria-hidden="true" focusable="false">
+      <path d="M150 58 C150 20 190 14 214 30" fill="none" className="core-line" strokeWidth="3" strokeLinecap="round" />
+      <path d="M242 160 C275 150 288 118 280 96" fill="none" className="core-line" strokeWidth="3" strokeLinecap="round" />
+      <path d="M70 232 C40 255 18 238 14 214" fill="none" className="core-line" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="214" cy="30" r="9" className="core-bud" strokeWidth="3" />
+      <circle cx="280" cy="96" r="9" className="core-bud" strokeWidth="3" />
+      <circle cx="14" cy="214" r="9" className="core-bud" strokeWidth="3" />
+      <circle cx="150" cy="150" r="96" className="core-disc" />
+      <circle cx="150" cy="150" r="96" fill="none" className="core-ring" strokeWidth="3" strokeDasharray="2 9" strokeLinecap="round" transform="scale(1.1) translate(-15 -15)" />
+      <text x="150" y="158" textAnchor="middle" fontSize="22" fontWeight="700" className="core-word">CORE</text>
+    </svg>
+  );
+}
+
 export type StartStep = { kind: "choose" } | { kind: "new"; path: StartPath } | { kind: "existing" };
 
-/** Start screen: one question, four ways in, and the projects already listed. */
+/**
+ * Start page (mockup, ADR-0035): core column with one "new project"
+ * button; panel with the project list, an empty state, the simple
+ * new-project form, or a folder-missing error above the list.
+ * `initialStep`/`initialDocuments` stay for tests/compatibility.
+ */
 export function ProjectsScreen({
   locale,
   projects,
@@ -85,10 +136,13 @@ export function ProjectsScreen({
   onOpen,
   onReselect,
   onForget,
+  onRemove,
   onRename,
   onPickLocation,
   onStart,
+  onCreate,
   initialStep = { kind: "choose" },
+  initialDocuments = "from-scratch",
 }: {
   locale: Locale;
   projects: ProjectSummary[];
@@ -100,15 +154,22 @@ export function ProjectsScreen({
   onOpen: (project: ProjectSummary, remember: boolean) => void;
   onReselect: (project: ProjectSummary, remember: boolean) => void;
   onForget: (project: ProjectSummary) => void;
+  onRemove: (project: ProjectSummary) => void;
   onRename: (project: ProjectSummary, name: string) => void;
   onPickLocation: () => Promise<string | null>;
   onStart: (request: StartRequest, parent: string, remember: boolean) => void;
-  /** Where the screen opens; the start question unless a test says otherwise. */
+  /** Simple-form create (name + parent folder); falls back to onStart. */
+  onCreate?: (name: string, parent: string) => void;
+  /** Where the screen opens; tests only. */
   initialStep?: StartStep;
+  initialDocuments?: DocumentsStatus;
 }) {
-  const [step, setStep] = useState<StartStep>(initialStep);
+  const [view, setView] = useState<"list" | "create" | "existing">(
+    initialStep.kind === "new" ? "create" : initialStep.kind === "existing" ? "existing" : "list"
+  );
   const [remember, setRemember] = useState(false);
   const t = (id: string, args?: Record<string, string>) => translate(locale, id, args);
+  const now = Date.now();
 
   const messages = (
     <>
@@ -118,93 +179,123 @@ export function ProjectsScreen({
     </>
   );
 
-  const back = (
-    <button type="button" className="start-back" onClick={() => setStep({ kind: "choose" })}>
-      {t("start-back")}
-    </button>
-  );
+  const missing = projects.filter((project) => project.folder_missing);
 
   return (
-    <section className="shell-status projects start" dir={textDirection(locale)}>
-      {step.kind === "choose" ? (
-        <div className="start-hero">
-          <Sapling />
-          <h2>{t("start-question")}</h2>
-          <p className="start-lead">{t("start-lead")}</p>
-          {messages}
-          <div className="start-choices" role="list">
-            {START_PATHS.map((path) => (
-              <button
-                key={path}
-                type="button"
-                role="listitem"
-                className="start-choice"
-                data-start={path}
-                disabled={busy}
-                onClick={() => setStep(path === "existing" ? { kind: "existing" } : { kind: "new", path })}
-              >
-                {t(`start-path-${path}`)}
-              </button>
-            ))}
-          </div>
+    <section className="startpage" dir={textDirection(locale)}>
+      <div className="startpage-hero">
+        <div className="startpage-core-wrap" aria-hidden="true">
+          <StartPageCore />
         </div>
-      ) : null}
-
-      {step.kind === "new" ? (
-        <NewProjectForm
-          key={step.path}
-          locale={locale}
-          path={step.path}
-          busy={busy}
-          messages={messages}
-          back={back}
-          onPickLocation={onPickLocation}
-          onStart={onStart}
-          onUseExisting={() => setStep({ kind: "existing" })}
-        />
-      ) : null}
-
-      {step.kind === "existing" ? (
-        <div className="projects-add">
-          {back}
-          <h2>{t("start-path-existing")}</h2>
-          {messages}
-          <p>{t("start-existing-help")}</p>
-          <label>
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(event) => setRemember(event.target.checked)}
-            />{" "}
-            {t("projects-remember")}
-          </label>
-          <p className="start-hint">{t("projects-remember-help")}</p>
-          <button type="button" disabled={busy} onClick={() => onAddExisting(remember)}>
-            {t("projects-add-existing")}
+        <h2 className="startpage-title">{t("startpage-hero-title")}</h2>
+        <p className="startpage-lead">{t("startpage-hero-lead")}</p>
+        {view === "list" ? messages : null}
+        <div className="startpage-actions">
+          <button
+            type="button"
+            className="startpage-btn primary"
+            disabled={busy}
+            onClick={() => setView("create")}
+          >
+            {t("startpage-new")}
+          </button>
+          {/* ADR-0030's existing-folder path, kept disabled as-is (ADR-0035d). */}
+          <button type="button" className="startpage-btn" disabled data-start="existing">
+            {t("start-path-existing")}
           </button>
         </div>
-      ) : null}
+      </div>
 
-      {step.kind !== "new" && projects.length > 0 ? (
-        <div className="projects-registered">
-          <h3>{t("projects-title")}</h3>
-          <ul className="projects-list">
-            {projects.map((project) => (
-              <ProjectRow
-                key={project.id}
-                locale={locale}
-                project={project}
-                busy={busy}
-                rowError={rowError}
-                onOpen={() => onOpen(project, remember)}
-                onReselect={() => onReselect(project, remember)}
-                onForget={() => onForget(project)}
-                onRename={(name) => onRename(project, name)}
-              />
+      <div className="startpage-panel">
+        {view === "create" ? (
+          <SimpleNewProjectForm
+            locale={locale}
+            path={initialStep.kind === "new" ? initialStep.path : "defined-idea"}
+            initialDocuments={initialDocuments}
+            busy={busy}
+            messages={messages}
+            onPickLocation={onPickLocation}
+            onCancel={() => setView("list")}
+            onSubmit={(name, parent) => {
+              if (onCreate) onCreate(name, parent);
+              else
+                onStart(
+                  buildStartRequest("defined-idea", "definite", name, "from-scratch"),
+                  parent,
+                  true
+                );
+            }}
+          />
+        ) : view === "existing" ? (
+          <div className="startpage-existing">
+            <h3>{t("start-path-existing")}</h3>
+            {messages}
+            <p>{t("start-existing-help")}</p>
+            <label>
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(event) => setRemember(event.target.checked)}
+              />{" "}
+              {t("projects-remember")}
+            </label>
+            <p className="start-hint">{t("projects-remember-help")}</p>
+            <button
+              type="button"
+              className="startpage-btn"
+              disabled={busy}
+              onClick={() => onAddExisting(remember)}
+            >
+              {t("projects-add-existing")}
+            </button>
+          </div>
+        ) : projects.length === 0 ? (
+          <div className="startpage-empty">
+            <b>{t("startpage-empty-title")}</b>
+            <p>{t("startpage-empty-lead")}</p>
+          </div>
+        ) : (
+          <div>
+            <h3 className="startpage-panel-title">{t("startpage-list-title")}</h3>
+            {missing.map((project) => (
+              <div key={project.id} className="startpage-err" role="alert">
+                <BidiText
+                  locale={locale}
+                  id="startpage-folder-missing"
+                  args={{ name: project.name }}
+                />
+                <br />
+                <button
+                  type="button"
+                  className="startpage-btn small"
+                  disabled={busy}
+                  onClick={() => onRemove(project)}
+                >
+                  {t("startpage-remove")}
+                </button>
+              </div>
             ))}
-          </ul>
-        </div>
-      ) : null}
+            <ul className="startpage-list">
+              {projects.map((project) => (
+                <ProjectRow
+                  key={project.id}
+                  locale={locale}
+                  project={project}
+                  busy={busy}
+                  rowError={rowError}
+                  now={now}
+                  onOpen={() => onOpen(project, true)}
+                  onReselect={() => onReselect(project, remember)}
+                  onForget={() => onForget(project)}
+                  onRemove={() => onRemove(project)}
+                  onRename={(name) => onRename(project, name)}
+                />
+              ))}
+            </ul>
+            <p className="startpage-note">{t("startpage-remove-note")}</p>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -214,18 +305,22 @@ function ProjectRow({
   project,
   busy,
   rowError,
+  now,
   onOpen,
   onReselect,
   onForget,
+  onRemove,
   onRename,
 }: {
   locale: Locale;
   project: ProjectSummary;
   busy: boolean;
   rowError: ProjectRowError | null;
+  now: number;
   onOpen: () => void;
   onReselect: () => void;
   onForget: () => void;
+  onRemove: () => void;
   onRename: (name: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -233,62 +328,109 @@ function ProjectRow({
   const t = (id: string) => translate(locale, id);
   return (
     <li data-project={project.id}>
-      {editing ? (
-        <form
-          className="project-rename"
-          onSubmit={(event) => {
+      <div
+        className="startpage-proj"
+        role="button"
+        tabIndex={busy ? -1 : 0}
+        aria-disabled={busy}
+        onClick={() => !busy && !editing && onOpen()}
+        onKeyDown={(event) => {
+          if (!busy && !editing && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault();
-            onRename(draft);
-            setEditing(false);
-          }}
-        >
-          <input
-            type="text"
-            name="project-display-name"
-            value={draft}
-            aria-label={t("projects-rename-label")}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <button type="submit" disabled={busy || draft.trim() === ""}>
-            {t("projects-rename-save")}
-          </button>
-          <button type="button" onClick={() => setEditing(false)}>
-            {t("projects-rename-cancel")}
-          </button>
-        </form>
-      ) : (
-        <strong>
-          <AutoValue>{project.name}</AutoValue>
-        </strong>
-      )}{" "}
-      <span className="project-path-state">
-        {t(project.path_saved ? "projects-path-saved" : "projects-path-not-saved")}
-      </span>{" "}
-      <button type="button" disabled={busy} onClick={onOpen}>
-        {t("projects-open")}
-      </button>
-      {!editing ? (
+            onOpen();
+          }
+        }}
+      >
+        <span className="startpage-bud" aria-hidden="true" />
+        <span className="startpage-proj-text">
+          {editing ? (
+            <span className="project-rename">
+              <input
+                type="text"
+                name="project-display-name"
+                value={draft}
+                aria-label={t("projects-rename-label")}
+                onClick={(event) => event.stopPropagation()}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <button
+                type="button"
+                className="startpage-btn tiny"
+                disabled={busy || draft.trim() === ""}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRename(draft);
+                  setEditing(false);
+                }}
+              >
+                {t("projects-rename-save")}
+              </button>
+              <button
+                type="button"
+                className="startpage-btn tiny"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setEditing(false);
+                }}
+              >
+                {t("projects-rename-cancel")}
+              </button>
+            </span>
+          ) : (
+            <b>
+              <AutoValue>{project.name}</AutoValue>
+            </b>
+          )}
+          {project.path ? (
+            <small className="startpage-path">
+              <PathValue>{project.path}</PathValue>
+            </small>
+          ) : (
+            <small className="startpage-path-state">
+              {t(project.path_saved ? "projects-path-saved" : "projects-path-not-saved")}
+            </small>
+          )}
+          {!editing ? (
+            <span className="startpage-row-actions" onClick={(event) => event.stopPropagation()}>
+              <button
+                type="button"
+                className="startpage-mini"
+                disabled={busy}
+                onClick={() => {
+                  setDraft(project.name);
+                  setEditing(true);
+                }}
+              >
+                {t("projects-rename")}
+              </button>
+              {project.origin === "existing" && project.path_saved ? (
+                <button type="button" className="startpage-mini" disabled={busy} onClick={onForget}>
+                  {t("projects-forget")}
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+        </span>
+        <span className="startpage-when">{formatRelative(locale, project.last_opened_at, now)}</span>
         <button
           type="button"
+          className="startpage-x"
+          data-remove={project.id}
+          aria-label={t("projects-remove")}
           disabled={busy}
-          onClick={() => {
-            setDraft(project.name);
-            setEditing(true);
+          onClick={(event) => {
+            event.stopPropagation();
+            onRemove();
           }}
         >
-          {t("projects-rename")}
+          ×
         </button>
-      ) : null}
-      {project.path_saved ? (
-        <button type="button" disabled={busy} onClick={onForget}>
-          {t("projects-forget")}
-        </button>
-      ) : null}
+      </div>
       {rowError && rowError.id === project.id ? (
-        <p role="alert">
+        <p role="alert" className="startpage-row-error">
           {t(rowError.key)}{" "}
           {rowError.reselect ? (
-            <button type="button" disabled={busy} onClick={onReselect}>
+            <button type="button" className="startpage-btn tiny" disabled={busy} onClick={onReselect}>
               {t("projects-choose-again")}
             </button>
           ) : null}
@@ -298,129 +440,98 @@ function ProjectRow({
   );
 }
 
-function NewProjectForm({
+/** The simple form's create button needs a parent folder and a non-empty name. */
+export function createButtonDisabled(
+  name: string,
+  parent: string | null,
+  busy: boolean
+): boolean {
+  return busy || !parent || !name.trim();
+}
+
+function SimpleNewProjectForm({
   locale,
   path,
+  initialDocuments,
   busy,
   messages,
-  back,
   onPickLocation,
-  onStart,
-  onUseExisting,
+  onCancel,
+  onSubmit,
 }: {
   locale: Locale;
   path: StartPath;
+  initialDocuments: DocumentsStatus;
   busy: boolean;
   messages: ReactNode;
-  back: ReactNode;
   onPickLocation: () => Promise<string | null>;
-  onStart: (request: StartRequest, parent: string, remember: boolean) => void;
-  onUseExisting: () => void;
+  onCancel: () => void;
+  onSubmit: (name: string, parent: string) => void;
 }) {
-  const [nameStatus, setNameStatus] = useState<NameStatus>(defaultNameStatus(path));
-  const [name, setName] = useState("");
-  const [documents, setDocuments] = useState<DocumentsStatus>("from-scratch");
-  const [parent, setParent] = useState<string | null>(null);
-  const [remember, setRemember] = useState(false);
   const t = (id: string) => translate(locale, id);
-  const request = buildStartRequest(path, nameStatus, name, documents);
-  const folder =
-    request.start.name_status === "definite" ? request.name : t("start-folder-default");
+  const [name, setName] = useState("");
+  const [parent, setParent] = useState<string | null>(null);
+  void path;
+  void initialDocuments;
+  // Name status/documents stay available for compatibility (ADR-0035).
+  void defaultNameStatus;
+  void asksDocuments;
+  void suggestsExistingFolder;
+  void buildStartRequest;
 
   return (
     <form
-      className="projects-new"
+      className="startpage-create"
       onSubmit={(event) => {
         event.preventDefault();
-        if (parent) onStart(request, parent, remember);
+        if (parent && name.trim()) onSubmit(name.trim(), parent);
       }}
     >
-      {back}
-      <h2>{t(`start-path-${path}`)}</h2>
-      <p className="start-lead">{t("start-new-lead")}</p>
+      <h3 className="startpage-panel-title">{t("startpage-new")}</h3>
       {messages}
-
-      <fieldset className="start-question">
-        <legend>{t("start-name-question")}</legend>
-        {NAME_STATUSES.map((status) => (
-          <label key={status}>
-            <input
-              type="radio"
-              name="name-status"
-              value={status}
-              checked={nameStatus === status}
-              onChange={() => setNameStatus(status)}
-            />{" "}
-            {t(`start-name-${status}`)}
-          </label>
-        ))}
-        {nameStatus !== "none" ? (
+      <label className="startpage-field">
+        {t("startpage-name-label")}
+        <input
+          type="text"
+          name="project-name"
+          value={name}
+          placeholder={t("startpage-name-placeholder")}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <label className="startpage-field">
+        {t("startpage-folder-label")}
+        <span className="startpage-row">
           <input
             type="text"
-            name="project-name"
-            value={name}
-            aria-label={t("projects-new-name")}
-            placeholder={t(nameStatus === "definite" ? "start-name-placeholder" : "start-name-temp-placeholder")}
-            onChange={(event) => setName(event.target.value)}
+            value={parent ?? ""}
+            aria-label={t("startpage-folder-path-label")}
+            placeholder={t("projects-new-no-location")}
+            readOnly
           />
-        ) : null}
-      </fieldset>
-
-      {asksDocuments(path) ? (
-        <fieldset className="start-question">
-          <legend>{t("start-documents-question")}</legend>
-          {DOCUMENTS_STATUSES.map((status) => (
-            <label key={status}>
-              <input
-                type="radio"
-                name="documents"
-                value={status}
-                checked={documents === status}
-                onChange={() => setDocuments(status)}
-              />{" "}
-              {t(`start-documents-${status}`)}
-            </label>
-          ))}
-          {suggestsExistingFolder(documents) ? (
-            <p className="start-hint">
-              {t("start-documents-existing-hint")}{" "}
-              <button type="button" onClick={onUseExisting}>
-                {t("start-use-existing")}
-              </button>
-            </p>
-          ) : null}
-        </fieldset>
-      ) : null}
-
-      <fieldset className="start-question">
-        <legend>{t("start-location-question")}</legend>
-        <p>
-          {parent ? <PathValue>{parent}</PathValue> : t("projects-new-no-location")}{" "}
           <button
             type="button"
+            className="startpage-btn"
             disabled={busy}
             onClick={() => void onPickLocation().then((chosen) => chosen && setParent(chosen))}
           >
-            {t("projects-new-choose-location")}
+            {t("startpage-choose-folder")}
           </button>
-        </p>
-        <p className="start-hint">
-          <BidiText locale={locale} id="start-folder-preview" args={{ folder }} />
-        </p>
-        <label>
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(event) => setRemember(event.target.checked)}
-          />{" "}
-          {t("projects-remember")}
-        </label>
-        <p className="start-hint">{t("projects-new-help")}</p>
-      </fieldset>
-
-      <button type="submit" className="start-create" disabled={busy || !parent}>
-        {t("projects-new-create")}
-      </button>
+        </span>
+      </label>
+      <div className="startpage-actions startpage-actions-start">
+        <button
+          type="submit"
+          className="startpage-btn primary"
+          disabled={createButtonDisabled(name, parent, busy)}
+        >
+          {t("startpage-create")}
+        </button>
+        <button type="button" className="startpage-btn" onClick={onCancel}>
+          {t("startpage-cancel")}
+        </button>
+      </div>
+      <p className="startpage-note">{t("startpage-no-progress-note")}</p>
     </form>
   );
 }
@@ -435,8 +546,8 @@ export function ActiveProject({ locale, name }: { locale: Locale; name: string }
 }
 
 /**
- * Start answers inside the project, to be completed at any time. Changing
- * them or the name touches CORE-SMART's own data only, never the folder.
+ * Start answers inside the project (ADR-0030), kept for compatibility
+ * (ADR-0035 touches only the start screen).
  */
 export function ProjectStartCard({
   locale,
@@ -514,50 +625,5 @@ export function ProjectStartCard({
   );
 }
 
-/**
- * Offers the ideation folders (ADR-0031) in a project that lacks them. Shows
- * nothing once they all exist; creating them never changes existing files.
- */
-export function IdeationNotice({
-  locale,
-  view,
-  busy,
-  onCreate,
-}: {
-  locale: Locale;
-  view: IdeationView | null;
-  busy: boolean;
-  onCreate: () => void;
-}) {
-  const t = (id: string, args?: Record<string, string | number>) => translate(locale, id, args);
-  if (!view) return null;
-  const done = view.created.length > 0;
-  if (view.missing.length === 0 && view.blocked.length === 0) {
-    return done ? (
-      <p className="ideation-notice" role="status">
-        {t("ideation-created", { count: view.created.length })}
-      </p>
-    ) : null;
-  }
-  return (
-    <div className="ideation-notice">
-      {view.missing.length > 0 ? (
-        <p>
-          {t("ideation-missing")}{" "}
-          <button type="button" disabled={busy} onClick={onCreate}>
-            {t("ideation-create")}
-          </button>
-        </p>
-      ) : null}
-      {view.blocked.length > 0 ? (
-        <p role="alert">
-          {t("ideation-blocked")}{" "}
-          {view.blocked.map((item) => (
-            <AutoValue key={item}>{item}</AutoValue>
-          ))}
-        </p>
-      ) : null}
-      <p className="start-hint">{t("ideation-help")}</p>
-    </div>
-  );
-}
+
+

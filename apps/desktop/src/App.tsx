@@ -17,8 +17,6 @@ import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
 import { BoardSetup } from "./BoardSetup";
 import {
-  ActiveProject,
-  IdeationNotice,
   ProjectStartCard,
   ProjectsScreen,
   type ProjectRowError,
@@ -26,6 +24,9 @@ import {
 import type { ProjectStart } from "./generated/ProjectStart";
 import type { StartRequest } from "./generated/StartRequest";
 import type { IdeationView } from "./generated/IdeationView";
+import { ProjectHome, type HomeTarget } from "./ProjectHome";
+import { outlineAddPlan, outlineSavePlan, outlineSaveSummary, outlineView } from "./outline";
+import type { Outline } from "./generated/Outline";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -71,6 +72,15 @@ import {
   type Locale,
 } from "./i18n";
 import { AutoValue, BidiText, CodeValue, PathValue } from "./bidi";
+import { ThemeSwitch } from "./ThemeSwitch";
+import {
+  applyTheme,
+  readSavedTheme,
+  resolveTheme,
+  saveTheme,
+  systemTheme,
+  type Theme,
+} from "./theme";
 import { getAppInfo } from "./ipc";
 import { openWorkspace, pickDirectory } from "./workspace";
 import {
@@ -87,6 +97,7 @@ import {
   openSavedProject,
   projectErrorCode,
   projectErrorKey,
+  removeProject,
   reconnectProject,
 } from "./projects";
 import { searchOpen, searchRebuild, searchView } from "./search";
@@ -95,18 +106,26 @@ import type { SearchView } from "./generated/SearchView";
 import type { SearchHitView } from "./generated/SearchHitView";
 
 /**
- * One project's dashboard. The shell mounts it with a fresh key for every
+ * One project's screen. The shell mounts it with a fresh key for every
  * project it opens, so no state of a previous project (search, board,
  * selections, drafts) survives a switch, and a response that arrives after
  * the switch lands on an unmounted component and changes nothing.
+ *
+ * A project opens on its quiet home (ADR-0032): the overview and the
+ * ideation space only. Every other view and the start answers stay one
+ * click away in the collapsed tools area below the home; nothing is removed.
  */
-function Dashboard({
+function ProjectScreen({
   locale,
   initialRoot,
   initialView,
   activeName,
   project,
   onChangeProject,
+  onLocaleChange,
+  theme,
+  onThemeChange,
+  onHomeChange,
   onRename,
   onUpdateStart,
 }: {
@@ -116,6 +135,11 @@ function Dashboard({
   activeName: string;
   project?: ProjectSummary;
   onChangeProject: () => void;
+  onLocaleChange: (locale: Locale) => void;
+  /** The shell's one theme, reachable from the home's tools. */
+  theme: Theme;
+  onThemeChange: (theme: Theme) => void;
+  onHomeChange: (onHome: boolean) => void;
   onRename?: (name: string) => void;
   onUpdateStart?: (start: ProjectStart) => void;
 }) {
@@ -137,7 +161,7 @@ function Dashboard({
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("hub");
+  const [screen, setScreen] = useState<"home" | "hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("home");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -176,8 +200,147 @@ function Dashboard({
   const [searchFile, setSearchFile] = useState<{ relative: string; text: string; line: number } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
 
+  // The shell keeps its title, subtitle and language switch for the first
+  // page and every screen except the home: on the home exactly the mockup's
+  // top bar (path, change project, tools) remains, and the language switch
+  // moves into the home's tools panel.
+  useEffect(() => {
+    onHomeChange(screen === "home");
+  }, [screen, onHomeChange]);
 
-  // A set-up project opens on its dashboard (ADR-0029).
+  // The home outline (ADR-0034): read on open, written only on an explicit
+  // save or "+". The core title is the project's one name (activeName).
+  const [outline, setOutline] = useState<Outline | null>(null);
+  const [homeTarget, setHomeTarget] = useState<HomeTarget>({ kind: "project" });
+  const [editing, setEditing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftSummary, setDraftSummary] = useState("");
+  const [outlineBusy, setOutlineBusy] = useState(false);
+  const [outlineError, setOutlineError] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const homePlan =
+    outline && homeTarget.kind === "plan"
+      ? outline.plans.find((plan) => plan.id === homeTarget.id) ?? null
+      : null;
+  const planDocument = homeTarget.kind === "project" ? { summary: outline?.project_summary ?? "" } : homePlan;
+
+  useEffect(() => {
+    if (!rootPath) return;
+    let active = true;
+    void outlineView(rootPath)
+      .then((loaded) => {
+        if (active) setOutline(loaded);
+      })
+      .catch(() => {
+        if (active) setOutlineError("outline-error-load");
+      });
+    return () => {
+      active = false;
+    };
+  }, [rootPath]);
+
+  async function handleOutlineSave(): Promise<void> {
+    if (!rootPath) return;
+    setOutlineBusy(true);
+    setOutlineError(null);
+    try {
+      if (homeTarget.kind === "plan" && homePlan) {
+        setOutline(await outlineSavePlan(rootPath, homePlan.id, draftTitle, draftSummary));
+      } else {
+        if (draftTitle.trim() && draftTitle.trim() !== activeName) onRename?.(draftTitle);
+        setOutline(await outlineSaveSummary(rootPath, draftSummary));
+      }
+      setEditing(false);
+    } catch {
+      setOutlineError("outline-error-save");
+    } finally {
+      setOutlineBusy(false);
+    }
+  }
+
+  async function handleAddPlan(): Promise<void> {
+    if (!rootPath) return;
+    // The core requires a name (clean_title rejects an empty one), so the
+    // "+" starts from the same untitled label the buds and crumbs fall back
+    // to; the overview edit opens so the user can rename it right away.
+    const title = translate(locale, "home-plan-untitled");
+    setOutlineBusy(true);
+    setOutlineError(null);
+    try {
+      const created = await outlineAddPlan(rootPath, title, "");
+      setOutline(await outlineView(rootPath));
+      setHomeTarget({ kind: "plan", id: created.id });
+      setEditing(true);
+      setDraftTitle(title);
+      setDraftSummary("");
+    } catch {
+      setOutlineError("outline-error-save");
+    } finally {
+      setOutlineBusy(false);
+    }
+  }
+
+  // Every existing view and the start answers, in one place below the home
+  // (ADR-0034): collapsed behind "Tools", nothing removed.
+  const toolsArea = (
+    <>
+      {project && onRename && onUpdateStart ? (
+        <ProjectStartCard
+          locale={locale}
+          project={project}
+          onRename={onRename}
+          onUpdateStart={onUpdateStart}
+        />
+      ) : null}
+      <button type="button" onClick={() => setScreen("hub")}>
+        {translate(locale, "action-hub")}
+      </button>
+      {/* From the tools panel every other view opens the same way, and each
+          of those screens already has its way back to the home (ADR-0034). */}
+      {view.has_manifest ? (
+        <button type="button" onClick={() => void handleReview()}>
+          {translate(locale, "action-review")}
+        </button>
+      ) : null}
+      {view.has_manifest && rootPath ? (
+        <button type="button" onClick={() => void loadDashboard(rootPath)}>
+          {translate(locale, "action-dashboard")}
+        </button>
+      ) : null}
+      {view.has_manifest ? (
+        <button type="button" onClick={() => void handleCockpit()}>
+          {translate(locale, "action-cockpit")}
+        </button>
+      ) : null}
+      {/* Always reachable: a folder without a manifest sets up a board here. */}
+      <button type="button" onClick={() => void handleBoard()}>
+        {translate(locale, "action-board")}
+      </button>
+      {view.has_manifest ? (
+        <button type="button" onClick={() => void handleFolderBoard()}>
+          {translate(locale, "action-folder-board")}
+        </button>
+      ) : null}
+      {view.has_manifest ? (
+        <button type="button" onClick={() => void handleThinking()}>
+          {translate(locale, "action-thinking")}
+        </button>
+      ) : null}
+      <button type="button" onClick={() => void handleOpenWizard()}>
+        {translate(locale, "action-new-manifest")}
+      </button>
+      <button type="button" onClick={() => void handleSearchScreen()}>
+        {translate(locale, "action-search")}
+      </button>
+      <button type="button" onClick={() => void handleOnboard()}>
+        {translate(locale, "action-onboard")}
+      </button>
+    </>
+  );
+
+
+  // A project opens on its home (ADR-0032); the dashboard (ADR-0029) stays
+  // one click away in the tools area.
   // Ideation space (ADR-0031): read on open; created only on request.
   const [ideation, setIdeation] = useState<IdeationView | null>(null);
   const [ideationBusy, setIdeationBusy] = useState(false);
@@ -196,11 +359,6 @@ function Dashboard({
       .catch(() => undefined)
       .finally(() => setIdeationBusy(false));
   }
-
-  useEffect(() => {
-    if (rootPath && initialView.has_manifest) void loadDashboard(rootPath);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     function onShortcut(event: KeyboardEvent): void {
@@ -271,6 +429,7 @@ function Dashboard({
 
   async function handleOpenWizard(): Promise<void> {
     if (!rootPath) return;
+    setScreen("hub");
     try {
       const available = await listWizardPacks();
       const defaults = available.filter((pack) => pack.source === "builtin").map((pack) => pack.id);
@@ -344,6 +503,7 @@ function Dashboard({
 
   async function handleReview(): Promise<void> {
     if (!rootPath) return;
+    setScreen("hub");
     try {
       const queue = await reviewQueue(rootPath);
       setReview(queue);
@@ -612,7 +772,7 @@ function Dashboard({
 
   function handleSearchBack(): void {
     setSearchFile(null);
-    setScreen("hub");
+    setScreen("home");
   }
 
   async function handleAsk(): Promise<void> {
@@ -674,21 +834,48 @@ function Dashboard({
 
   return (
         <section className="shell-status">
-          <ActiveProject locale={locale} name={activeName} />
-          {project && onRename && onUpdateStart ? (
-            <ProjectStartCard
+          {screen === "home" ? (
+            <ProjectHome
               locale={locale}
-              project={project}
-              onRename={onRename}
-              onUpdateStart={onUpdateStart}
+              projectName={activeName}
+              outline={outline}
+              target={homeTarget}
+              editing={editing}
+              draftTitle={draftTitle}
+              draftSummary={draftSummary}
+              busy={outlineBusy}
+              error={outlineError}
+              ideation={ideation}
+              ideationBusy={ideationBusy}
+              onCreateIdeation={handleCreateIdeation}
+              onEdit={() => {
+                setEditing(true);
+                setDraftTitle(homeTarget.kind === "plan" ? homePlan?.title ?? "" : activeName);
+                setDraftSummary(planDocument?.summary ?? "");
+              }}
+              onDraftTitle={setDraftTitle}
+              onDraftSummary={setDraftSummary}
+              onSave={() => void handleOutlineSave()}
+              onCancel={() => setEditing(false)}
+              onOpenPlan={(id) => {
+                setHomeTarget({ kind: "plan", id });
+                setEditing(false);
+              }}
+              onBack={() => {
+                setHomeTarget({ kind: "project" });
+                setEditing(false);
+              }}
+              onAddPlan={() => void handleAddPlan()}
+              onChangeProject={onChangeProject}
+              onLocaleChange={onLocaleChange}
+              theme={theme}
+              onThemeChange={onThemeChange}
+              toolsOpen={toolsOpen}
+              onTools={() => setToolsOpen((open) => !open)}
+              tools={toolsArea}
             />
-          ) : null}
-          <IdeationNotice
-            locale={locale}
-            view={ideation}
-            busy={ideationBusy}
-            onCreate={handleCreateIdeation}
-          />
+          ) : (
+            <>
           <h2>
             {view.has_manifest ? (
               <AutoValue>{view.name}</AutoValue>
@@ -701,47 +888,12 @@ function Dashboard({
               />
             )}
           </h2>
-          <button type="button" onClick={onChangeProject}>
-            {translate(locale, "action-change-project")}
-          </button>
-          {view.has_manifest ? (
-            <button type="button" onClick={() => void handleReview()}>
-              {translate(locale, "action-review")}
-            </button>
+          {screen === "hub" ? (
+          <details className="project-tools" open>
+            <summary>{translate(locale, "home-tools")}</summary>
+            {toolsArea}
+          </details>
           ) : null}
-          {view.has_manifest && rootPath ? (
-            <button type="button" onClick={() => void loadDashboard(rootPath)}>
-              {translate(locale, "action-dashboard")}
-            </button>
-          ) : null}
-          {view.has_manifest ? (
-            <button type="button" onClick={() => void handleCockpit()}>
-              {translate(locale, "action-cockpit")}
-            </button>
-          ) : null}
-          {/* Always reachable: a folder without a manifest sets up a board here. */}
-          <button type="button" onClick={() => void handleBoard()}>
-            {translate(locale, "action-board")}
-          </button>
-          {view.has_manifest ? (
-            <button type="button" onClick={() => void handleFolderBoard()}>
-              {translate(locale, "action-folder-board")}
-            </button>
-          ) : null}
-          {view.has_manifest ? (
-            <button type="button" onClick={() => void handleThinking()}>
-              {translate(locale, "action-thinking")}
-            </button>
-          ) : null}
-          <button type="button" onClick={() => void handleOpenWizard()}>
-            {translate(locale, "action-new-manifest")}
-          </button>
-          <button type="button" onClick={() => void handleSearchScreen()}>
-            {translate(locale, "action-search")}
-          </button>
-          <button type="button" onClick={() => void handleOnboard()}>
-            {translate(locale, "action-onboard")}
-          </button>
           {view.has_manifest && screen !== "dashboard" ? (
             <div>
               <p>
@@ -877,7 +1029,7 @@ function Dashboard({
             ) : null}
             </div>
           ) : null}
-            {wizardOpen ? (
+            {wizardOpen && screen === "hub" ? (
               <section className="wizard">
                 <h3>{translate(locale, "wizard-title")}</h3>
                 <label>
@@ -945,7 +1097,7 @@ function Dashboard({
             {screen === "board" ? (
               <section className="board">
                 <h3>{translate(locale, "board-title")}</h3>
-                <button type="button" onClick={() => setScreen("hub")}>
+                <button type="button" onClick={() => setScreen("home")}>
                   {translate(locale, "hub-back")}
                 </button>
                 <BoardPanel
@@ -1031,7 +1183,7 @@ function Dashboard({
             {screen === "folder-board" ? (
               <section className="board">
                 <h3>{translate(locale, "folder-board-title")}</h3>
-                <button type="button" onClick={() => setScreen("hub")}>
+                <button type="button" onClick={() => setScreen("home")}>
                   {translate(locale, "hub-back")}
                 </button>
                 <BoardPanel
@@ -1045,7 +1197,7 @@ function Dashboard({
             {screen === "onboard" ? (
               <section className="board">
                 <h3>{translate(locale, "onboard-title")}</h3>
-                <button type="button" onClick={() => setScreen("hub")}>
+                <button type="button" onClick={() => setScreen("home")}>
                   {translate(locale, "hub-back")}
                 </button>
                 {onboardError ? <p role="alert">{translate(locale, "onboard-error")}</p> : null}
@@ -1189,7 +1341,7 @@ function Dashboard({
             {screen === "thinking" ? (
               <section className="board">
                 <h3>{translate(locale, "thinking-title")}</h3>
-                <button type="button" onClick={() => setScreen("hub")}>
+                <button type="button" onClick={() => setScreen("home")}>
                   {translate(locale, "hub-back")}
                 </button>
                 {thinkingError ? <p role="alert">{translate(locale, "thinking-error")}</p> : null}
@@ -1311,7 +1463,7 @@ function Dashboard({
             {screen === "cockpit" ? (
               <section className="cockpit">
                 <h3>{translate(locale, "cockpit-title")}</h3>
-                <button type="button" onClick={() => setScreen("hub")}>
+                <button type="button" onClick={() => setScreen("home")}>
                   {translate(locale, "hub-back")}
                 </button>
                 {cockpitError ? <p role="alert">{translate(locale, "error-cockpit-failed")}</p> : null}
@@ -1377,6 +1529,8 @@ function Dashboard({
                 )}
               </section>
             ) : null}
+            </>
+          )}
         </section>
   );
 }
@@ -1384,13 +1538,26 @@ function Dashboard({
 type Active = { key: number; opened: OpenedProject };
 
 /**
- * The shell: the project list, the language switch and the one dashboard of
- * the active project. Every open or switch takes a ticket from the session
- * gate; a result whose ticket is stale is dropped, so a slow response for one
- * project can never replace the project the user chose after it.
+ * The shell: the project list, the language switch and the one project
+ * screen of the active project. Every open or switch takes a ticket from
+ * the session gate; a result whose ticket is stale is dropped, so a slow
+ * response for one project can never replace the project the user chose
+ * after it.
  */
 export function App() {
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
+  // The default is the OS: no saved choice means the app follows
+  // prefers-color-scheme live (the CSS media query); a saved choice wins.
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved =
+      typeof window === "undefined" ? null : readSavedTheme(window.localStorage);
+    const media =
+      typeof window === "undefined"
+        ? undefined
+        : window.matchMedia?.("(prefers-color-scheme: dark)");
+    return resolveTheme(saved, systemTheme(media?.matches ?? false));
+  });
+  const chosenTheme = useRef<Theme | null>(null);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [active, setActive] = useState<Active | null>(null);
@@ -1398,6 +1565,9 @@ export function App() {
   const [rowError, setRowError] = useState<ProjectRowError | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // True while the open project's active page is its home; the shell then
+  // drops its title, subtitle and language switch (see the header below).
+  const [onHome, setOnHome] = useState(false);
   const gate = useRef(createSessionGate());
 
   async function refreshProjects(): Promise<void> {
@@ -1433,6 +1603,30 @@ export function App() {
     applyDocumentLocale(locale);
   }, [locale]);
 
+  // The theme follows the OS until the user picks a mode; then the saved
+  // choice is painted on the document root and kept for the next run.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = readSavedTheme(window.localStorage);
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    chosenTheme.current = saved;
+    applyTheme(saved, document.documentElement);
+    setTheme(resolveTheme(saved, systemTheme(media?.matches ?? false)));
+    if (!media) return;
+    const followSystem = (event: MediaQueryListEvent) => {
+      if (chosenTheme.current === null) setTheme(systemTheme(event.matches));
+    };
+    media.addEventListener("change", followSystem);
+    return () => media.removeEventListener("change", followSystem);
+  }, []);
+
+  function changeTheme(next: Theme): void {
+    chosenTheme.current = next;
+    setTheme(next);
+    applyTheme(next, typeof document === "undefined" ? null : document.documentElement);
+    saveTheme(typeof window === "undefined" ? null : window.localStorage, next);
+  }
+
   function resetMessages(): void {
     setRowError(null);
     setListError(null);
@@ -1451,6 +1645,8 @@ export function App() {
       const opened = await call();
       if (!gate.current.isCurrent(ticket)) return;
       if (opened) setActive({ key: ticket, opened });
+      // A project opens on its home (ADR-0032): no header above it.
+      if (opened) setOnHome(true);
     } catch (error) {
       if (gate.current.isCurrent(ticket)) onError(error);
     } finally {
@@ -1501,6 +1697,20 @@ export function App() {
       .catch(rowFailure(project));
   }
 
+  /**
+   * Take one project off the list. Only CORE-SMART's own registry changes:
+   * the project's folder and every file in it stay exactly as they are.
+   */
+  function handleRemove(project: ProjectSummary): void {
+    resetMessages();
+    void removeProject(project.id)
+      .then(() => {
+        setNotice(translate(locale, "projects-removed", { name: project.name }));
+        return refreshProjects();
+      })
+      .catch(rowFailure(project));
+  }
+
   function handleStart(request: StartRequest, parent: string, remember: boolean): void {
     void run(
       () => startProject(parent, request, locale, remember),
@@ -1508,7 +1718,24 @@ export function App() {
     );
   }
 
-  /** Replace the open project's summary without remounting its dashboard. */
+  /** Simple-form create (ADR-0035): definite name, path always saved. */
+  function handleCreate(name: string, parent: string): void {
+    void run(
+      () =>
+        startProject(
+          parent,
+          {
+            name,
+            start: { path: "defined-idea", name_status: "definite" },
+          },
+          locale,
+          true
+        ),
+      (error) => setListError(projectErrorKey(error))
+    );
+  }
+
+  /** Replace the open project's summary without remounting its screen. */
   function updateActive(summary: ProjectSummary): void {
     setActive((current) =>
       current && current.opened.project.id === summary.id
@@ -1544,23 +1771,50 @@ export function App() {
     gate.current.next();
     setBusy(false);
     setActive(null);
+    setOnHome(false);
     resetMessages();
     void refreshProjects();
   }
 
   return (
-    <main className="shell" dir={textDirection(locale)} lang={locale}>
-      <header className="shell-header">
-        <h1>{translate(locale, "app-name")}</h1>
-        <p>{translate(locale, "app-tagline")}</p>
-        <label className="language-switch">
-          {translate(locale, "language-label")}
-          <select value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>
-            <option value="fa">{translate(locale, "language-fa")}</option>
-            <option value="en">{translate(locale, "language-en")}</option>
-          </select>
-        </label>
-      </header>
+    <main className={`shell${active === null ? " shell-start" : ""}`} dir={textDirection(locale)} lang={locale}>
+      {/* The first page (project list) keeps this header untouched. On an open
+          project's home the mockup has only its top bar (path, change
+          project, tools), so the shell's title and subtitle step aside and
+          the language switch lives under the home's tools instead. */}
+      {active !== null && onHome ? null : active !== null ? (
+        <header className="shell-header">
+          <h1>{translate(locale, "app-name")}</h1>
+          <p>{translate(locale, "app-tagline")}</p>
+          <label className="language-switch">
+            {translate(locale, "language-label")}
+            <select value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>
+              <option value="fa">{translate(locale, "language-fa")}</option>
+              <option value="en">{translate(locale, "language-en")}</option>
+            </select>
+          </label>
+          <ThemeSwitch locale={locale} theme={theme} onChange={changeTheme} />
+        </header>
+      ) : (
+        /* Start page (mockup, ADR-0035): brand + language only. */
+        <header className="startpage-top">
+          <span className="startpage-brand">{translate(locale, "app-name")}</span>
+          <div className="startpage-controls">
+            <label className="language-switch">
+              {translate(locale, "language-label")}
+              <select
+                aria-label={translate(locale, "language-label")}
+                value={locale}
+                onChange={(event) => setLocale(event.target.value as Locale)}
+              >
+                <option value="fa">{translate(locale, "language-fa")}</option>
+                <option value="en">{translate(locale, "language-en")}</option>
+              </select>
+            </label>
+            <ThemeSwitch locale={locale} theme={theme} onChange={changeTheme} />
+          </div>
+        </header>
+      )}
       {active === null ? (
         <div>
           <ProjectsScreen
@@ -1574,18 +1828,20 @@ export function App() {
             onOpen={handleOpen}
             onReselect={handleReselect}
             onForget={handleForget}
+            onRemove={handleRemove}
             onRename={handleRename}
             onPickLocation={pickDirectory}
             onStart={handleStart}
+            onCreate={handleCreate}
           />
           {info ? (
-            <p>
+            <p className="startpage-version">
               <CodeValue>{info.version}</CodeValue>
             </p>
           ) : null}
         </div>
       ) : (
-        <Dashboard
+        <ProjectScreen
           key={active.key}
           locale={locale}
           initialRoot={active.opened.path}
@@ -1593,6 +1849,10 @@ export function App() {
           activeName={active.opened.project.name}
           project={active.opened.project}
           onChangeProject={handleChangeProject}
+          onLocaleChange={setLocale}
+          theme={theme}
+          onThemeChange={changeTheme}
+          onHomeChange={setOnHome}
           onRename={(name) => handleRename(active.opened.project, name)}
           onUpdateStart={(start) => handleUpdateStart(active.opened.project, start)}
         />

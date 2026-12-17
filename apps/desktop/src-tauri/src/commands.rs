@@ -1,5 +1,9 @@
 use std::path::PathBuf;
 
+use coresmart_core::outline::{Outline, OutlinePlan, OutlineStore};
+use coresmart_core::workshop::{
+    CompareRow, Idea, NextWork, NoteKey, Part, RankedIdea, SectionKey, Workshop,
+};
 use coresmart_core::{build_folder_board, Manifest};
 use coresmart_core::{LocalSearchIndex, SearchIndex};
 use serde::Serialize;
@@ -18,6 +22,7 @@ use crate::projects::{
 use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
+use crate::workshop::{self, ReportLabels, WorkshopConversion};
 use crate::workspace::{self, HubView, RecentWorkspace};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -357,6 +362,12 @@ pub fn forget_project_path(id: String) -> std::result::Result<ProjectSummary, St
     projects::forget_path(&workspace::data_dir(), &id).map_err(|error| error.code().to_string())
 }
 
+/// Remove one project from the list; its folder and files are never touched.
+#[tauri::command]
+pub fn remove_project(id: String) -> std::result::Result<(), String> {
+    projects::remove(&workspace::data_dir(), &id).map_err(|error| error.code().to_string())
+}
+
 /// Create one new folder with its empty ideation tree (ADR-0031), save its
 /// profile in application data, register it.
 #[tauri::command]
@@ -422,4 +433,284 @@ pub fn ideation_status(root: String) -> std::result::Result<IdeationView, String
 #[tauri::command]
 pub fn ensure_ideation(root: String) -> std::result::Result<IdeationView, String> {
     projects::ensure_ideation(&PathBuf::from(root)).map_err(|error| error.code().to_string())
+}
+
+/// Read the CORE-SMART-owned home outline. Reading never creates its file.
+#[tauri::command]
+pub fn outline_view(root: String) -> std::result::Result<Outline, String> {
+    let mut store = OutlineStore::new(&workspace::data_dir(), &PathBuf::from(root))
+        .map_err(|error| error.to_string())?;
+    store.load().map_err(|error| error.to_string())
+}
+
+/// Save the core summary. The core title has its own path: the existing
+/// registry rename (`rename_project`), so there is one project name only.
+#[tauri::command]
+pub fn outline_save_summary(root: String, summary: String) -> std::result::Result<Outline, String> {
+    let mut store = OutlineStore::new(&workspace::data_dir(), &PathBuf::from(root))
+        .map_err(|error| error.to_string())?;
+    store
+        .save_project_summary(summary)
+        .map_err(|error| error.to_string())
+}
+
+/// The "+" of the home: one new plan, stored in application data.
+#[tauri::command]
+pub fn outline_add_plan(
+    root: String,
+    title: String,
+    summary: String,
+) -> std::result::Result<OutlinePlan, String> {
+    let mut store = OutlineStore::new(&workspace::data_dir(), &PathBuf::from(root))
+        .map_err(|error| error.to_string())?;
+    store
+        .add_plan(title, summary)
+        .map_err(|error| error.to_string())
+}
+
+/// Save one plan's title and summary from its own overview edit.
+#[tauri::command]
+pub fn outline_save_plan(
+    root: String,
+    id: String,
+    title: String,
+    summary: String,
+) -> std::result::Result<Outline, String> {
+    let mut store = OutlineStore::new(&workspace::data_dir(), &PathBuf::from(root))
+        .map_err(|error| error.to_string())?;
+    store
+        .rename_plan(&id, title, summary)
+        .map_err(|error| error.to_string())
+}
+
+/// Read the project workshop; reading never creates its file (ADR-0036).
+#[tauri::command]
+pub fn workshop_load(project_id: String) -> std::result::Result<Workshop, String> {
+    workshop::load(&workspace::data_dir(), &project_id)
+}
+
+/// Counters and next stage for the project workshop; reads only.
+#[tauri::command]
+pub fn workshop_next_work(project_id: String) -> std::result::Result<NextWork, String> {
+    workshop::next_work(&workspace::data_dir(), &project_id)
+}
+
+/// Suggested picks for the project workshop; reads only.
+#[tauri::command]
+pub fn workshop_suggest_pick(project_id: String) -> std::result::Result<Vec<RankedIdea>, String> {
+    workshop::suggest_pick(&workspace::data_dir(), &project_id)
+}
+
+/// Comparison rows for the project workshop; reads only.
+#[tauri::command]
+pub fn workshop_compare_rows(project_id: String) -> std::result::Result<Vec<CompareRow>, String> {
+    workshop::compare_rows(&workspace::data_dir(), &project_id)
+}
+
+/// Set the workshop's free description; `None` clears it.
+#[tauri::command]
+pub fn workshop_set_description(
+    project_id: String,
+    text: Option<String>,
+) -> std::result::Result<Workshop, String> {
+    workshop::set_description(&workspace::data_dir(), &project_id, text)
+}
+
+/// Add one idea and return the created idea.
+#[tauri::command]
+pub fn workshop_add_idea(project_id: String, text: String) -> std::result::Result<Idea, String> {
+    workshop::add_idea(&workspace::data_dir(), &project_id, text)
+}
+
+/// Rename one idea; empty text is refused by the kernel.
+#[tauri::command]
+pub fn workshop_rename_idea(
+    project_id: String,
+    id: String,
+    text: String,
+) -> std::result::Result<Workshop, String> {
+    workshop::rename_idea(&workspace::data_dir(), &project_id, &id, text)
+}
+
+/// Delete one idea and strip its links.
+#[tauri::command]
+pub fn workshop_delete_idea(
+    project_id: String,
+    id: String,
+) -> std::result::Result<Workshop, String> {
+    workshop::delete_idea(&workspace::data_dir(), &project_id, &id)
+}
+
+/// Set one idea's free-form tag.
+#[tauri::command]
+pub fn workshop_set_tag(
+    project_id: String,
+    id: String,
+    tag: String,
+) -> std::result::Result<Workshop, String> {
+    workshop::set_tag(&workspace::data_dir(), &project_id, &id, tag)
+}
+
+/// Set one idea's value and difficulty scores.
+#[tauri::command]
+pub fn workshop_set_scores(
+    project_id: String,
+    id: String,
+    value: i32,
+    difficulty: i32,
+) -> std::result::Result<Workshop, String> {
+    workshop::set_scores(&workspace::data_dir(), &project_id, &id, value, difficulty)
+}
+
+/// Park or unpark one idea.
+#[tauri::command]
+pub fn workshop_set_parked(
+    project_id: String,
+    id: String,
+    parked: bool,
+) -> std::result::Result<Workshop, String> {
+    workshop::set_parked(&workspace::data_dir(), &project_id, &id, parked)
+}
+
+/// Pick or unpick one idea.
+#[tauri::command]
+pub fn workshop_set_picked(
+    project_id: String,
+    id: String,
+    picked: bool,
+) -> std::result::Result<Workshop, String> {
+    workshop::set_picked(&workspace::data_dir(), &project_id, &id, picked)
+}
+
+/// Link two ideas.
+#[tauri::command]
+pub fn workshop_link_ideas(
+    project_id: String,
+    first: String,
+    second: String,
+) -> std::result::Result<Workshop, String> {
+    workshop::link_ideas(&workspace::data_dir(), &project_id, &first, &second)
+}
+
+/// Remove a link between two ideas.
+#[tauri::command]
+pub fn workshop_unlink_ideas(
+    project_id: String,
+    first: String,
+    second: String,
+) -> std::result::Result<Workshop, String> {
+    workshop::unlink_ideas(&workspace::data_dir(), &project_id, &first, &second)
+}
+
+/// Set one design-section text; `None` clears it.
+#[tauri::command]
+pub fn workshop_set_section_text(
+    project_id: String,
+    key: SectionKey,
+    text: Option<String>,
+) -> std::result::Result<Workshop, String> {
+    workshop::set_section_text(&workspace::data_dir(), &project_id, key, text)
+}
+
+/// Add one design part and return the created part.
+#[tauri::command]
+pub fn workshop_add_part(
+    project_id: String,
+    text: String,
+    shared: bool,
+) -> std::result::Result<Part, String> {
+    workshop::add_part(&workspace::data_dir(), &project_id, text, shared)
+}
+
+/// Rename one design part; empty text is refused by the kernel.
+#[tauri::command]
+pub fn workshop_rename_part(
+    project_id: String,
+    id: String,
+    text: String,
+) -> std::result::Result<Workshop, String> {
+    workshop::rename_part(&workspace::data_dir(), &project_id, &id, text)
+}
+
+/// Mark one design part as shared or exclusive.
+#[tauri::command]
+pub fn workshop_set_part_shared(
+    project_id: String,
+    id: String,
+    shared: bool,
+) -> std::result::Result<Workshop, String> {
+    workshop::set_part_shared(&workspace::data_dir(), &project_id, &id, shared)
+}
+
+/// Delete one design part.
+#[tauri::command]
+pub fn workshop_delete_part(
+    project_id: String,
+    id: String,
+) -> std::result::Result<Workshop, String> {
+    workshop::delete_part(&workspace::data_dir(), &project_id, &id)
+}
+
+/// Set the user's note for one stage; `None` clears it.
+#[tauri::command]
+pub fn workshop_set_note(
+    project_id: String,
+    key: NoteKey,
+    text: Option<String>,
+) -> std::result::Result<Workshop, String> {
+    workshop::set_note(&workspace::data_dir(), &project_id, key, text)
+}
+
+/// Convert the workshop into one fresh plan in application data.
+#[tauri::command]
+pub fn workshop_convert_to_plan(
+    project_id: String,
+    title: String,
+    summary: String,
+) -> std::result::Result<WorkshopConversion, workshop::WorkshopConvertError> {
+    workshop::convert_to_plan(&workspace::data_dir(), &project_id, &title, &summary)
+}
+
+/// Retry recording an existing unrecorded plan from the workshop; creates no plan.
+#[tauri::command]
+pub fn workshop_record_conversion(
+    project_id: String,
+    plan_id: String,
+) -> std::result::Result<WorkshopConversion, workshop::WorkshopConvertError> {
+    workshop::record_conversion(&workspace::data_dir(), &project_id, &plan_id)
+}
+
+/// Read a local `.txt`/`.md` file for import; never stores or writes anything.
+#[tauri::command]
+pub fn workshop_read_import_file(path: String) -> std::result::Result<String, String> {
+    workshop::read_import_file(&path)
+}
+
+/// Export the Markdown report to an explicit absolute file path.
+#[tauri::command]
+pub fn workshop_export_report(
+    project_id: String,
+    path: String,
+    labels: ReportLabels,
+) -> std::result::Result<String, String> {
+    workshop::export_report(&workspace::data_dir(), &project_id, &path, labels)
+}
+
+/// Build the Markdown report string for copying to the clipboard.
+#[tauri::command]
+pub fn workshop_report(
+    project_id: String,
+    labels: ReportLabels,
+) -> std::result::Result<String, String> {
+    workshop::report(&workspace::data_dir(), &project_id, labels)
+}
+
+/// Build the build-instruction text for copying to the clipboard.
+#[tauri::command]
+pub fn workshop_instruction_text(
+    project_id: String,
+    prefix: String,
+    labels: ReportLabels,
+) -> std::result::Result<String, String> {
+    workshop::instruction_text(&workspace::data_dir(), &project_id, &prefix, labels)
 }

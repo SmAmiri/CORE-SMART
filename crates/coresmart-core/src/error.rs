@@ -260,6 +260,36 @@ pub enum Error {
 
     #[error("project folder not found")]
     ProjectNotFound,
+
+    #[error("cannot access outline at {0}: {1}")]
+    OutlineIo(String, #[source] std::io::Error),
+
+    #[error("cannot decode outline: {0}")]
+    OutlineDecode(String),
+
+    #[error("cannot encode outline: {0}")]
+    OutlineEncode(String),
+
+    #[error("outline entry not found: {0}")]
+    OutlineNotFound(String),
+
+    #[error("invalid outline: {0}")]
+    OutlineInvalid(String),
+
+    #[error("cannot access workshop at {0}: {1}")]
+    WorkshopIo(String, #[source] std::io::Error),
+
+    #[error("cannot decode workshop: {0}")]
+    WorkshopDecode(String),
+
+    #[error("cannot encode workshop: {0}")]
+    WorkshopEncode(String),
+
+    #[error("workshop entry not found: {0}")]
+    WorkshopNotFound(String),
+
+    #[error("invalid workshop: {0}")]
+    WorkshopInvalid(String),
 }
 
 /// Convenience alias used throughout the kernel.
