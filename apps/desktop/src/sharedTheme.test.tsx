@@ -183,6 +183,7 @@ describe("the two themed pages", () => {
         ideation={null}
         ideationBusy={false}
         onCreateIdeation={vi.fn()}
+        onOpenWorkshop={vi.fn()}
         onEdit={vi.fn()}
         onDraftTitle={vi.fn()}
         onDraftSummary={vi.fn()}

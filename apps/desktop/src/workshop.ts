@@ -2,13 +2,93 @@ import { invoke } from "@tauri-apps/api/core";
 import type { CompareRow } from "./generated/WorkshopCompareRow";
 import type { WorkshopConversion } from "./generated/WorkshopConversion";
 import type { Idea } from "./generated/WorkshopIdea";
-import type { NextWork } from "./generated/WorkshopNextWork";
+import type { Counts, NextWork } from "./generated/WorkshopNextWork";
 import type { NoteKey } from "./generated/WorkshopNoteKey";
 import type { Part } from "./generated/WorkshopPart";
 import type { RankedIdea } from "./generated/WorkshopRankedIdea";
 import type { ReportLabels } from "./generated/WorkshopReportLabels";
 import type { SectionKey } from "./generated/WorkshopSectionKey";
 import type { Workshop } from "./generated/Workshop";
+
+const SECTION_KEYS = [
+  "problem_goal",
+  "audience_scenario",
+  "scope",
+  "questions_decisions",
+  "roadmap",
+  "risks",
+];
+
+/** The sticky stage the kernel stored, kept inside 1..=6. */
+export function workshopReached(workshop: Workshop): number {
+  return Math.min(6, Math.max(1, workshop.reached || 1));
+}
+
+/** Counters that drive the stage gates, matching the kernel's counts. */
+export function workshopCounts(workshop: Workshop): Counts {
+  return {
+    ideas: workshop.ideas.length,
+    scored: workshop.ideas.filter((idea) => idea.scored).length,
+    picked: workshop.ideas.filter((idea) => idea.picked).length,
+    filled_sections:
+      SECTION_KEYS.filter((key) => (workshop.section_texts[key] ?? "").trim() !== "").length +
+      (workshop.parts.length > 0 ? 1 : 0),
+  };
+}
+
+/** Whether the content meets one stage's threshold (stage 1 is always earned). */
+export function workshopStageEarned(workshop: Workshop, stage: number): boolean {
+  const counts = workshopCounts(workshop);
+  switch (stage) {
+    case 1:
+      return true;
+    case 2:
+      return counts.ideas >= 1;
+    case 3:
+      return counts.ideas >= 3;
+    case 4:
+      return counts.scored >= 2;
+    case 5:
+      return counts.picked >= 1;
+    case 6:
+      return counts.filled_sections >= 3;
+    default:
+      return false;
+  }
+}
+
+/** The highest stage the current content earns, exactly as the kernel derives it. */
+export function workshopDerivedStage(workshop: Workshop): number {
+  for (let stage = 6; stage >= 1; stage -= 1) {
+    if (workshopStageEarned(workshop, stage)) return stage;
+  }
+  return 1;
+}
+
+/** Counters and the next stage to work on, computed from the loaded workshop. */
+export function workshopNextState(workshop: Workshop): NextWork {
+  const next =
+    [2, 3, 4, 5, 6].find((stage) => !workshopStageEarned(workshop, stage)) ?? 6;
+  return {
+    reached: workshopReached(workshop),
+    derived: workshopDerivedStage(workshop),
+    next,
+    counts: workshopCounts(workshop),
+  };
+}
+
+/**
+ * Apply a created idea locally, refreshing `reached` with the same sticky
+ * rule the kernel applies, so the screen stays in step without a second read.
+ */
+export function workshopWithAddedIdea(workshop: Workshop, idea: Idea): Workshop {
+  const withIdea: Workshop = { ...workshop, ideas: [...workshop.ideas, idea] };
+  const reached = Math.max(
+    workshopReached(workshop),
+    workshopDerivedStage(withIdea)
+  );
+  return { ...withIdea, reached };
+}
 
 /** Read the project workshop; reading never creates its file (ADR-0036). */
 export function workshopLoad(projectId: string): Promise<Workshop> {

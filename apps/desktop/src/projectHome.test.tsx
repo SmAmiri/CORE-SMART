@@ -40,6 +40,7 @@ function render(extra: {
       ideation={extra.ideation ?? null}
       ideationBusy={false}
       onCreateIdeation={vi.fn()}
+      onOpenWorkshop={vi.fn()}
       onEdit={vi.fn()}
       onDraftTitle={vi.fn()}
       onDraftSummary={vi.fn()}
@@ -67,16 +68,18 @@ describe("project home graph", () => {
     expect(html).toContain("ابزارها");
     expect(html).toContain("نمای کلی");
     expect(html).toContain("ایده‌پردازی");
-    expect(html).toContain("به‌زودی");
+    expect(html).toContain("ورود به کارگاه ایده");
     expect(html).toContain("home-add");
     expect(html).not.toContain("project-overview");
     expect(html).not.toContain("project-ideation");
     expect(html).not.toContain("پروژهٔ فعال");
   });
 
-  it("keeps the ideation entry disabled until its workshop exists", () => {
+  it("offers the ideation entry enabled and wired to open the workshop", () => {
     const html = render();
-    expect(html).toMatch(/<button type="button" class="soon" disabled="">ورود به کارگاه ایده<\/button>/);
+    expect(html).toMatch(/<button type="button">ورود به کارگاه ایده<\/button>/);
+    expect(html).not.toContain("disabled");
+    expect(html).not.toContain("به‌زودی");
   });
 
   it("shows one bud per plan with its name below it", () => {
@@ -141,7 +144,7 @@ describe("project home graph", () => {
     expect(block).toContain("onClick={onCreateIdeation}");
   });
 
-  it("keeps the ideation entry in a plan's view, disabled, and hides the +", () => {
+  it("keeps the enabled ideation entry in a plan's view and hides the +", () => {
     const ideation: IdeationView = {
       present: [],
       missing: ["ideas"],
@@ -154,10 +157,8 @@ describe("project home graph", () => {
       ideation,
     });
     expect(html).toContain("ایده‌پردازی");
-    expect(html).toMatch(
-      /<button type="button" class="soon" disabled="">ورود به کارگاه ایده<\/button>/
-    );
-    expect(html).toContain("به‌زودی");
+    expect(html).toMatch(/<button type="button">ورود به کارگاه ایده<\/button>/);
+    expect(html).not.toContain("به‌زودی");
     // Project-level offers (create folders, blocked names) stay in the
     // project view; the + belongs to the project view too.
     expect(html).not.toContain("ideation-create");
@@ -272,11 +273,11 @@ describe("project home graph", () => {
     expect(panel).toContain("English");
     expect(panel.indexOf("مرکز پروژه")).toBeLessThan(panel.indexOf("home-tools-language"));
 
-    // The shell half of that contract: its header is dropped only while an
-    // open project reports the home as its active page; the start page gets
+    // The shell half of that contract: its header is dropped while an open
+    // project reports the home or the full-page workshop; the start page gets
     // only brand + language (mockup, ADR-0035), other screens keep the header.
     const source = readFileSync(new URL("./App.tsx", import.meta.url).pathname, "utf8");
-    expect(source).toContain('onHomeChange(screen === "home")');
+    expect(source).toContain('onHomeChange(screen === "home" || screen === "workshop")');
     expect(source).toContain("active !== null && onHome ? null : active !== null ? (");
     const header = source.slice(source.indexOf('<header className="shell-header">'));
     const headerBody = header.slice(0, header.indexOf("</header>"));

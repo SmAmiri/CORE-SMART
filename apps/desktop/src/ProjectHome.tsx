@@ -101,6 +101,7 @@ export function ProjectHome({
   ideation,
   ideationBusy,
   onCreateIdeation,
+  onOpenWorkshop,
   onEdit,
   onDraftTitle,
   onDraftSummary,
@@ -130,6 +131,8 @@ export function ProjectHome({
   ideation: IdeationView | null;
   ideationBusy: boolean;
   onCreateIdeation: () => void;
+  /** Opens the project's ideation workshop screen. */
+  onOpenWorkshop: () => void;
   onEdit: () => void;
   onDraftTitle: (value: string) => void;
   onDraftSummary: (value: string) => void;
@@ -359,12 +362,11 @@ export function ProjectHome({
             </div>
             <div className="home-ideation">
               <h2>{t("home-ideation")}</h2>
-              {/* The workshop entry shows in both views, as the mockup draws
-                  it, and keeps its disabled state until the workshop exists. */}
-              <button type="button" className="soon" disabled>
+              {/* The workshop entry shows in both views and opens the
+                  project's workshop screen (ADR-0036). */}
+              <button type="button" onClick={onOpenWorkshop}>
                 {t("home-ideation-enter")}
               </button>
-              <span className="soon-badge">{t("home-soon")}</span>
               {inProject ? (
                 <>
                   {ideation && (ideation.missing.length > 0 || ideation.blocked.length > 0) ? (

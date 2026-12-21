@@ -25,6 +25,7 @@ import type { ProjectStart } from "./generated/ProjectStart";
 import type { StartRequest } from "./generated/StartRequest";
 import type { IdeationView } from "./generated/IdeationView";
 import { ProjectHome, type HomeTarget } from "./ProjectHome";
+import { WorkshopScreen } from "./WorkshopScreen";
 import { outlineAddPlan, outlineSavePlan, outlineSaveSummary, outlineView } from "./outline";
 import type { Outline } from "./generated/Outline";
 import { getFolderBoard } from "./folderBoard";
@@ -161,7 +162,7 @@ function ProjectScreen({
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"home" | "hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("home");
+  const [screen, setScreen] = useState<"home" | "workshop" | "hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("home");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -201,11 +202,11 @@ function ProjectScreen({
   const searchInput = useRef<HTMLInputElement>(null);
 
   // The shell keeps its title, subtitle and language switch for the first
-  // page and every screen except the home: on the home exactly the mockup's
-  // top bar (path, change project, tools) remains, and the language switch
-  // moves into the home's tools panel.
+  // page and the project's tools screens. The home and the ideation workshop
+  // are full-page mockups with their own top bar; the language switch and
+  // theme stay reachable from the home's tools panel.
   useEffect(() => {
-    onHomeChange(screen === "home");
+    onHomeChange(screen === "home" || screen === "workshop");
   }, [screen, onHomeChange]);
 
   // The home outline (ADR-0034): read on open, written only on an explicit
@@ -848,6 +849,7 @@ function ProjectScreen({
               ideation={ideation}
               ideationBusy={ideationBusy}
               onCreateIdeation={handleCreateIdeation}
+              onOpenWorkshop={() => setScreen("workshop")}
               onEdit={() => {
                 setEditing(true);
                 setDraftTitle(homeTarget.kind === "plan" ? homePlan?.title ?? "" : activeName);
@@ -873,6 +875,13 @@ function ProjectScreen({
               toolsOpen={toolsOpen}
               onTools={() => setToolsOpen((open) => !open)}
               tools={toolsArea}
+            />
+          ) : screen === "workshop" ? (
+            <WorkshopScreen
+              locale={locale}
+              projectId={project?.id ?? ""}
+              projectName={activeName}
+              onBack={() => setScreen("home")}
             />
           ) : (
             <>
