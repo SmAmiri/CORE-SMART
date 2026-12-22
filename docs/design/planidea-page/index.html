@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CORE-SMART — ایده‌پردازی طرح (ماکت)</title>
+<meta name="claude:search" content="ماکت تعاملی صفحهٔ ایده‌پردازی یک طرح در CORE-SMART، مرحله‌به‌مرحله و با راهنما: محصول نهایی، توانایی‌ها، شکل و نسخه‌ها، بخش‌ها، کارها و ماتریس بخش در برابر نسخه، خروجی. نمونه: پالادریوم هوشمند. Guided step-by-step design ideation mockup.">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}
+body{margin:0;background:#f2f5ee;color:#1f2a24;font-family:Vazirmatn,Tahoma,sans-serif;font-size:14px;line-height:1.8}
+button,input,textarea,select{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px}
+h1{font-size:17px;margin:0;margin-inline-end:auto;color:#2f5d3a}h1 small{color:#4d5c52;font-weight:400;font-size:12px;display:block}
+h3{margin:10px 0 6px;color:#2f5d3a;font-size:15px}.g{margin:0 0 8px;color:#4d5c52}
+.btn{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid #2f5d3a;background:#fff;color:#2f5d3a;cursor:pointer;display:inline-flex;align-items:center}
+.pri{background:#2f5d3a;color:#fff}.sm{min-height:32px;padding:0 12px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 6px}
+.st{border:1px solid #d5ddd0;background:#fff;border-radius:18px;padding:2px 12px;cursor:pointer}
+.st.cur{background:#2f5d3a;color:#fff;border-color:#2f5d3a}.st.lock{opacity:.5}
+#next{margin:0 20px 10px;padding:6px 12px;background:#fff1e0;border-radius:10px;color:#9a4d06;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#next .btn{min-height:30px;padding:0 12px}
+.wrap{padding:0 20px 16px}
+.card{background:#fff;border:1px solid #d5ddd0;border-radius:16px;padding:14px;margin-bottom:12px}
+input:not([type=checkbox]),textarea,select{width:100%;border:1px solid #d5ddd0;border-radius:10px;padding:6px 8px;margin-bottom:6px;background:#fff}
+textarea{min-height:80px}
+main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px}
+aside{order:-1}
+@media(max-width:900px){main{grid-template-columns:1fr}aside{order:0}}
+.scroll{overflow:auto}
+#stage{position:relative;width:860px;margin:auto}
+#stage svg{position:absolute;inset:0;pointer-events:none}
+.node{position:absolute;transform:translate(-50%,-50%);width:150px;min-height:44px;padding:4px 8px;border:2px solid #a9cc58;border-radius:22px;background:#fff;cursor:pointer;line-height:1.5}
+.node small{display:block;font-size:11px;color:#4d5c52}
+.core{width:230px;height:100px;border-radius:50px;background:#2f5d3a;color:#fff;border:0}.core small{color:#e4efd9}
+.info{border-color:#8fb3c9;background:#eef5f9}.sh{border-color:#9a4d06;background:#fff1e0}.sel{outline:3px solid #9a4d06}
+.chip{border:1px dashed #2f5d3a;background:#fff;border-radius:16px;padding:0 10px;margin:2px;cursor:pointer;font-size:13px;text-align:right}
+.chip:hover,.chip.on{background:#e6f0d4}.chip.fill{background:#2f5d3a;color:#fff;border-style:solid}
+.chk{display:block}.var{border:2px solid #a9cc58;border-radius:14px;padding:8px;margin-bottom:8px}
+table{border-collapse:collapse;width:100%;min-width:560px}td,th{border:1px solid #d5ddd0;padding:4px;text-align:right;vertical-align:top}td input{margin:0}
+#over{display:none;position:fixed;inset:0;background:#0007;padding:24px;overflow:auto;z-index:5}
+#box{background:#fff;border-radius:16px;padding:20px;max-width:720px;margin:auto}
+</style>
+</head>
+<body>
+<header>
+<h1>ایده‌پردازی طرح<small>پروژه: باغ شیشه هوشمند · داده‌ها نمونه‌اند</small></h1>
+<label><input type="checkbox" id="all"> نمایش همه‌چیز</label>
+<button class="btn sm" data-a="sample">نمونهٔ کامل پالادریوم</button>
+<button class="btn sm" data-a="reset">شروع از خالی</button>
+<button class="btn" data-a="report" data-g="5" hidden>گزارش</button>
+<button class="btn" data-a="build" data-g="5" hidden>دستور ساخت</button>
+<button class="btn" data-a="md" data-g="5" hidden>متن Markdown</button>
+</header>
+<div class="steps" id="steps"></div>
+<div id="next"></div>
+<div class="wrap">
+<main><div class="card scroll"><div id="stage"></div></div><aside class="card" id="panel" style="align-self:start"></aside></main>
+<div class="card" id="mxcard" hidden><h3 style="margin-top:0">ماتریس بخش × نسخه</h3><p class="g">هر خانه می‌گوید آن بخش در آن نسخه چه فرقی دارد. خانهٔ خالی یعنی «مثل بقیه».</p><div class="scroll" id="mx"></div></div>
+</div>
+<div id="over"><div id="box"></div></div>
+<script>
+let nid=100;const id=()=>++nid;
+const NAMES=['محصول نهایی','توانایی‌ها','شکل و نسخه‌ها','بخش‌ها','کارها و ماتریس','خروجی'];
+const LOCK=['','وقتی محصول نهایی و نیاز نوشته شود','وقتی سه توانایی ثبت کنی','وقتی شکل را بنویسی و دو نسخه داشته باشی','وقتی سه بخش ثبت کنی','وقتی برای سه بخش دست‌کم یک کار یا سؤال بنویسی'];
+const SUG={
+product:['یک پالادریوم شیشه‌ای با گیاهان زنده و سیستم هوشمند که باغ کوچک را بدون مراقبت روزانه زنده نگه می‌دارد.','یک باغ شیشه‌ای هوشمند برای رومیزی که رطوبت و نور را خودش تنظیم می‌کند.'],
+need:['داشتن یک باغ زنده در خانه یا محل کار، بدون نیاز به آبیاری و تنظیم روزانه.','آوردن طبیعت به فضای داخلی با کمترین وقت برای نگهداری.'],
+caps:['کنترل رطوبت','کنترل نور','آبیاری خودکار','مه‌پاش','کنترل از موبایل'],
+form:['جعبهٔ شیشه‌ای روی قاب چوبی؛ داخلش یک سازه برای صخره و خاک؛ سیستم هوشمند در کف پنهان است.','استوانهٔ شیشه‌ای با پایهٔ چوبی و درپوش قابل‌بازشدن.'],
+vars:[['کوچک رومیزی','نمونه: ۳۰ سانتی‌متر'],['متوسط','نمونه: ۶۰ سانتی‌متر'],['بزرگ','نمونه: ۹۰ سانتی‌متر']],
+parts:[['سیستم هوشمند','کنترل نور، رطوبت و آبیاری'],['شیشه','بدنهٔ شفاف و نگهدارندهٔ رطوبت'],['چوب','قاب و پایه'],['گیاهان','گیاهان و خاک داخل پالادریوم'],['سازهٔ داخلی','صخره، لایه‌ها و زهکشی']],
+items:[['کار','فهرست چیزهایی که این بخش لازم دارد را بنویس'],['تصمیم','جنس یا نوع این بخش را انتخاب کن'],['سؤال','آیا این بخش بین همهٔ نسخه‌ها یکی است؟']]};
+const EMPTY=()=>({name:'پالادریوم هوشمند',product:'',need:'',form:'',caps:[],vars:[],parts:[],cells:{},notes:{}});
+const SAMPLE=()=>({name:'پالادریوم هوشمند',product:SUG.product[0],need:SUG.need[0],form:SUG.form[0],
+caps:[{t:'کنترل رطوبت',s:'لازم'},{t:'کنترل نور',s:'لازم'},{t:'آبیاری خودکار',s:'لازم'},{t:'مه‌پاش',s:'اختیاری'},{t:'کنترل از موبایل',s:'بعداً'}],
+vars:SUG.vars.map(v=>({id:id(),n:v[0],d:v[1]})),
+parts:[{id:1,n:'سیستم هوشمند',role:'کنترل نور، رطوبت و آبیاری',sh:'ترارییوم رومیزی',items:[{t:'فهرست حسگرها و خروجی‌ها را مشخص کن',k:'کار',done:false},{t:'یک برد برای همهٔ نسخه‌ها؟',k:'سؤال',done:false}]},
+{id:2,n:'شیشه',role:'بدنهٔ شفاف و نگهدارندهٔ رطوبت',sh:'',items:[{t:'ضخامت و نوع شیشه',k:'تصمیم',done:false}]},
+{id:3,n:'چوب',role:'قاب و پایه',sh:'',items:[{t:'نوع چوب مقاوم در برابر رطوبت',k:'تصمیم',done:false}]},
+{id:4,n:'گیاهان',role:'گیاهان و خاک داخل پالادریوم',sh:'',items:[{t:'فهرست گیاهان سازگار با رطوبت بالا',k:'کار',done:false}]},
+{id:5,n:'سازهٔ داخلی',role:'صخره، لایه‌ها و زهکشی',sh:'',items:[]}],
+cells:{},notes:{5:'نمونه: شاید یک نسخهٔ گرد هم برای هدیه.'}});
+let D=EMPTY(),S={view:0,part:0,all:false,reach:0,warn:''};const $=x=>document.getElementById(x);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cp=()=>D.parts.find(p=>p.id==S.part)||D.parts[0];
+const open=p=>p.items.filter(x=>!x.done).length;
+const U=()=>[true,!!(D.product.trim()&&D.need.trim()),D.caps.length>=3,!!D.form.trim()&&D.vars.length>=2,D.parts.length>=3,D.parts.filter(p=>p.items.length).length>=3];
+const okI=i=>S.all||U().slice(0,i+1).every(Boolean);
+const chips=(t,a,f)=>a.map((c,i)=>f&&!f(c)?'':`<button class="chip" data-c="${t}" data-i="${i}">${esc(Array.isArray(c)?c[0]:c)}</button>`).join('');
+const note=()=>`<h3>نظر تو</h3><textarea data-n="${S.view}" placeholder="هر چیزی که پیشنهادها نگفتند اینجا بنویس (اختیاری).">${esc(D.notes[S.view]||'')}</textarea>`;
+function head(){const u=U();let r=0;NAMES.forEach((n,i)=>{if(okI(i))r=i});if(S.view>r)S.view=r;S.reach=r;
+ $('steps').innerHTML=NAMES.map((n,i)=>`<button class="st ${okI(i)?'':'lock'} ${S.view==i?'cur':''}" data-s="${i}">${i+1}. ${n}${okI(i)?'':' 🔒'}</button>`).join('');
+ document.querySelectorAll('[data-g]').forEach(b=>b.hidden=r<+b.dataset.g);
+ $('mxcard').hidden=r<4||!D.parts.length;
+ const nx=S.all?-1:NAMES.findIndex((n,i)=>!okI(i));
+ const task=['','محصول نهایی و نیاز را بنویس.','سه توانایی ثبت کن (الان '+D.caps.length+').','شکل را بنویس و دو نسخه بساز (الان '+D.vars.length+' نسخه).','سه بخش ثبت کن (الان '+D.parts.length+').','برای سه بخش دست‌کم یک کار یا سؤال بنویس (الان '+D.parts.filter(p=>p.items.length).length+').'];
+ const t=nx<0?'همهٔ مرحله‌ها باز است.':'کار بعدی: '+task[nx]+' بعد از آن مرحلهٔ «'+NAMES[nx]+'» باز می‌شود.';
+ $('next').innerHTML=(S.warn?esc(S.warn)+' ':'')+esc(t)+(r>S.view?` <button class="btn pri" data-a="goto" data-i="${r}">برو به مرحلهٔ «${NAMES[r]}»</button>`:'');S.warn='';}
+function stage(){const n=D.parts.length,rows=Math.max(1,Math.ceil(n/5)),H=330+rows*90,C=[430,170];let l='',h='';
+ const L=(a,b,x='')=>`<path d="M${a} Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2-20} ${b}" fill="none" stroke="#a9cc58" stroke-width="3" ${x}/>`;
+ [[1,[150,50],'نیاز و توانایی‌ها',D.caps.length+' توانایی'],[2,[710,50],'شکل و فرم',D.vars.length+' نسخه']].forEach(([v,p,t,s])=>{l+=L(C,p,'stroke="#8fb3c9"');h+=`<button class="node info ${S.view==v?'sel':''}" style="left:${p[0]}px;top:${p[1]}px" data-k="${v}">${t}<small>${s}</small></button>`});
+ D.parts.forEach((p,i)=>{const row=Math.floor(i/5),m=Math.min(5,n-row*5),j=i%5,q=[m==1?430:100+j*660/(m-1),300+row*90+(m>1?30*Math.sin(Math.PI*j/(m-1)):0)];l+=L(C,q);
+  h+=`<button class="node ${p.sh?'sh':''} ${(S.view==3||S.view==4)&&cp()&&cp().id==p.id?'sel':''}" style="left:${q[0]}px;top:${q[1]}px" data-k="p" data-i="${p.id}">${esc(p.n)}<small>${p.sh?'مشترک · ':''}${open(p)} مورد باز</small></button>`});
+ h+=`<button class="node core ${S.view==0?'sel':''}" style="left:430px;top:170px" data-k="0"><b>${esc(D.name)}</b><small>محصول نهایی</small></button>`;
+ $('stage').style.height=H+'px';$('stage').innerHTML=`<svg width="860" height="${H}">${l}</svg>${h}`}
+function mx(){$('mx').innerHTML=`<table><tr><th>بخش${D.vars.map(v=>`<th>${esc(v.n)}`).join('')}</tr>${D.parts.map(p=>`<tr><th>${esc(p.n)}${D.vars.map(v=>`<td><input data-x="${p.id}-${v.id}" value="${esc(D.cells[p.id+'-'+v.id]||'')}" aria-label="${esc(p.n)} در ${esc(v.n)}">`).join('')}</tr>`).join('')}</table>`}
+const sketch=()=>`<svg viewBox="0 0 200 120" width="100%" aria-label="طرحوارهٔ پالادریوم"><rect x="20" y="95" width="160" height="14" rx="3" fill="#b88a5a"/><rect x="28" y="25" width="144" height="70" fill="#e8f3f8" stroke="#8fb3c9" stroke-width="3"/><path d="M28 90 Q70 70 110 82 T172 78 V95 H28Z" fill="#7a6a58"/><path d="M60 78 q-6-25 6-30 q8 12-6 30ZM110 80 q-8-30 8-38 q10 14-8 38ZM140 80 q-3-20 8-24 q6 10-8 24Z" fill="#5c8f3a"/></svg>`;
+const SK=['لازم','اختیاری','بعداً'],KK=['کار','تصمیم','سؤال'];
+function panel(){const v=S.view;let h='';
+ if(v==0)h=`<h3 style="margin-top:0">۱. محصول نهایی</h3><p class="g">محصول نهایی چیزی است که در پایان تحویل می‌شود. یک جمله بنویس یا یکی از پیشنهادها را بزن.</p><input data-f="name" value="${esc(D.name)}" aria-label="نام طرح"><textarea data-f="product" placeholder="محصول نهایی…">${esc(D.product)}</textarea>${chips('product',SUG.product)}<h3>نیازی که برطرف می‌کند</h3><textarea data-f="need" placeholder="چه نیازی را برطرف می‌کند؟">${esc(D.need)}</textarea>${chips('need',SUG.need)}`;
+ else if(v==1)h=`<h3 style="margin-top:0">۲. توانایی‌ها</h3><p class="g">این طرح چه کارهایی باید بتواند بکند؟ برای هر کدام بگو لازم است، اختیاری است یا برای بعد.</p>${D.caps.map((c,i)=>`<div style="margin-bottom:6px">${esc(c.t)}<br>${SK.map(s=>`<button class="chip ${c.s==s?'fill':''}" data-a="cap" data-i="${i}" data-s="${s}">${s}</button>`).join('')}<button class="chip" data-a="rmcap" data-i="${i}">حذف</button></div>`).join('')||'<p class="g">هنوز توانایی‌ای ثبت نشده.</p>'}<input id="nc" placeholder="توانایی جدید و Enter"><button class="btn pri sm" data-a="addcap">افزودن</button><p class="g" style="margin-top:8px">پیشنهادها:</p>${chips('cap',SUG.caps,c=>!D.caps.some(x=>x.t==c))}`;
+ else if(v==2)h=`<h3 style="margin-top:0">۳. شکل و نسخه‌ها</h3><p class="g">اول شکل کلی را توصیف کن، بعد اندازه‌ها و شکل‌های مختلف همین طرح را به‌صورت نسخه بساز.</p>${sketch()}<textarea data-f="form" placeholder="شکل و فرم کلی…">${esc(D.form)}</textarea>${chips('form',SUG.form)}<h3>نسخه‌ها</h3>${D.vars.map(x=>`<div class="var"><input data-v="${x.id}" data-f="n" value="${esc(x.n)}" aria-label="نام نسخه"><input data-v="${x.id}" data-f="d" value="${esc(x.d)}" aria-label="ابعاد و شکل"><button class="btn sm" data-a="rmvar" data-i="${x.id}">حذف</button></div>`).join('')}<button class="btn sm" data-a="addvar">+ نسخهٔ خالی</button><p class="g" style="margin-top:8px">پیشنهادها:</p>${chips('var',SUG.vars,c=>!D.vars.some(x=>x.n==c[0]))}`;
+ else if(v==3){const p=cp();h=`<h3 style="margin-top:0">۴. بخش‌ها</h3><p class="g">طرح از چه بخش‌هایی ساخته می‌شود؟ هر بخش اینجا فقط یک کارت است و کار اصلی‌اش در صفحهٔ جدا انجام می‌شود.</p>${D.parts.map(x=>`<button class="chip ${p&&p.id==x.id?'fill':''}" data-c="pick" data-i="${x.id}">${esc(x.n)}</button>`).join('')}`+
+  (p?`<h3>ویرایش بخش</h3><input data-p="n" value="${esc(p.n)}"><input data-p="role" value="${esc(p.role)}" placeholder="نقش این بخش"><input data-p="sh" value="${esc(p.sh)}" placeholder="مشترک با طرح … (خالی یعنی اختصاصی)">${p.sh?`<p style="color:#9a4d06;margin:0 0 6px">این کارت در طرح «${esc(p.sh)}» هم دیده می‌شود؛ ویرایش اصلی فقط یک‌جاست.</p>`:''}<button class="btn sm" data-a="rmpart">حذف بخش</button>`:'')+
+  `<h3>بخش جدید</h3><input id="np" placeholder="نام بخش و Enter"><button class="btn pri sm" data-a="addpart">افزودن</button><p class="g" style="margin-top:8px">پیشنهادها:</p>${chips('part',SUG.parts,c=>!D.parts.some(x=>x.n==c[0]))}`}
+ else if(v==4){const p=cp();h=`<h3 style="margin-top:0">۵. کارها و ماتریس</h3><p class="g">برای هر بخش بنویس چه کاری باید انجام شود، چه تصمیمی گرفته‌ای و چه سؤالی باز است. فرق بخش‌ها بین نسخه‌ها را در ماتریس پایین صفحه بنویس.</p>${D.parts.map(x=>`<button class="chip ${p&&p.id==x.id?'fill':''}" data-c="pick" data-i="${x.id}">${esc(x.n)} (${open(x)})</button>`).join('')}`+
+  (p?`<h3>${esc(p.n)}</h3>${p.items.map((x,j)=>`<label class="chk"><input type="checkbox" data-d="${j}" ${x.done?'checked':''}> <span class="chip">${x.k}</span>${esc(x.t)}</label>`).join('')||'<p class="g">هنوز موردی نیست.</p>'}<select id="ik">${KK.map(k=>`<option>${k}</option>`).join('')}</select><input id="it" placeholder="مورد جدید و Enter"><button class="btn sm" data-a="additem">افزودن</button><p class="g">پیشنهادها:</p>${chips('item',SUG.items)}<p><button class="btn pri" data-a="open">باز کردن صفحهٔ بخش</button></p><p id="msg" style="color:#9a4d06"></p>`:'')}
+ else{const o=D.parts.filter(p=>open(p));h=`<h3 style="margin-top:0">۶. خروجی</h3><p class="g">${o.length?'این بخش‌ها هنوز مورد باز دارند:':'همهٔ موردها بسته است.'}</p>${o.map(p=>`<p style="margin:0">• ${esc(p.n)}: ${open(p)} مورد باز</p>`).join('')}<p><button class="btn pri" data-a="report">گزارش</button> <button class="btn" data-a="build">دستور ساخت</button> <button class="btn" data-a="md">متن Markdown</button></p>`}
+ $('panel').innerHTML=h+note()}
+function render(){head();stage();panel();mx()}
+function report(){const c=(p,v)=>D.cells[p.id+'-'+v.id]||'مثل بقیه',nt=NAMES.map((n,i)=>D.notes[i]?`- ${n}: ${D.notes[i]}`:'').filter(Boolean).join('\n');
+ return `# ${D.name}\n\n${D.product||'—'}\n\n## نیاز\n${D.need||'—'}\n\n## توانایی‌ها\n${D.caps.map(c=>`- ${c.t} (${c.s})`).join('\n')||'—'}\n\n## شکل و فرم\n${D.form||'—'}\n\n## نسخه‌ها\n${D.vars.map(v=>`- ${v.n}: ${v.d}`).join('\n')||'—'}\n\n## بخش‌ها\n${D.parts.map(p=>`### ${p.n}${p.sh?' (مشترک با '+p.sh+')':''}\n${p.role}\n${p.items.map(x=>`- [${x.done?'x':' '}] ${x.k}: ${x.t}`).join('\n')||'—'}`).join('\n\n')||'—'}\n\n## ماتریس بخش × نسخه\n| بخش | ${D.vars.map(v=>v.n).join(' | ')} |\n|---|${D.vars.map(()=>'---').join('|')}|\n${D.parts.map(p=>`| ${p.n} | ${D.vars.map(v=>c(p,v)).join(' | ')} |`).join('\n')}\n\n## نظرهای من\n${nt||'—'}\n`}
+const show=h=>{$('box').innerHTML=h+' <button class="btn" data-a="close">بستن</button>';$('over').style.display='block'};
+const textBox=(t,x)=>show(`<h3>${t}</h3><textarea id="out" readonly dir="auto" style="min-height:320px">${esc(x)}</textarea><button class="btn pri" data-a="copy">کپی</button>`);
+const go=i=>{if(okI(i))S.view=i;else S.warn='این مرحله هنوز قفل است: '+LOCK[i]+' باز می‌شود.'};
+const A={
+ report:()=>textBox('گزارش طرح',report()),md:()=>textBox('متن Markdown',report()),
+ build:()=>textBox('دستور ساخت برای مدل کدنویس',`تو مدل کدنویس این پروژه‌ای. صفحهٔ طرح زیر را بر اساس این توضیح بساز.\n- هر بخش فقط یک کارت است و کار اصلی‌اش در صفحهٔ جدا انجام می‌شود.\n- بخش مشترک در هر دو طرح دیده می‌شود و فقط یک جا ویرایش می‌شود.\n- صفحه مرحله‌به‌مرحله است و مرحله‌ها با شرط باز می‌شوند.\n- اگر چیزی مبهم است، پیش از کدنویسی بپرس و اول برنامهٔ مرحله‌ای بده.\n\n${report()}`),
+ copy:b=>{const t=$('out');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(()=>document.execCommand('copy'));b.textContent='کپی شد'},
+ close:()=>$('over').style.display='none',
+ sample:()=>{D=SAMPLE();S.view=0;S.part=1},reset:()=>{D=EMPTY();S.view=0;S.part=0},
+ goto:b=>{S.view=+b.dataset.i},
+ addvar:()=>{D.vars.push({id:id(),n:'نسخهٔ جدید',d:''})},rmvar:b=>{D.vars=D.vars.filter(v=>v.id!=b.dataset.i)},
+ addpart:()=>{const n=$('np').value.trim();if(n){const p={id:id(),n,role:'',sh:'',items:[]};D.parts.push(p);S.part=p.id}},
+ rmpart:()=>{D.parts=D.parts.filter(p=>p.id!=cp().id)},
+ additem:()=>{const t=$('it').value.trim();if(t)cp().items.push({t,k:$('ik').value,done:false})},
+ open:()=>{render();$('msg').textContent='در نسخهٔ واقعی، اینجا صفحهٔ تخصصی «'+cp().n+'» باز می‌شود.';return 1},
+ cap:b=>{D.caps[+b.dataset.i].s=b.dataset.s},rmcap:b=>{D.caps.splice(+b.dataset.i,1)},
+ addcap:()=>{const t=$('nc').value.trim();if(t)D.caps.push({t,s:'لازم'})}};
+const NR={copy:1,close:1,report:1,md:1,build:1,open:1};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-k],[data-s],[data-c]');if(!b)return;
+ if(b.dataset.a){A[b.dataset.a](b);if(NR[b.dataset.a])return}
+ else if(b.dataset.s!==undefined)go(+b.dataset.s);
+ else if(b.dataset.k!==undefined){const k=b.dataset.k;if(k=='p'){S.part=+b.dataset.i;go(S.view==4?4:3)}else go(+k)}
+ else{const T=b.dataset.c,i=+b.dataset.i;
+  if(T=='product'||T=='need'||T=='form'){const s=SUG[T][i];D[T]=D[T].trim()?D[T].trim()+' '+s:s}
+  else if(T=='cap')D.caps.push({t:SUG.caps[i],s:'لازم'});
+  else if(T=='var')D.vars.push({id:id(),n:SUG.vars[i][0],d:SUG.vars[i][1]});
+  else if(T=='part'){const p={id:id(),n:SUG.parts[i][0],role:SUG.parts[i][1],sh:'',items:[]};D.parts.push(p);S.part=p.id}
+  else if(T=='item')cp().items.push({k:SUG.items[i][0],t:SUG.items[i][1],done:false});
+  else if(T=='pick')S.part=i}
+ render()});
+document.addEventListener('input',e=>{const t=e.target,v=t.value;
+ if(t.dataset.n!==undefined)D.notes[t.dataset.n]=v;
+ else if(t.dataset.x)D.cells[t.dataset.x]=v;
+ else if(t.dataset.v){D.vars.find(x=>x.id==t.dataset.v)[t.dataset.f]=v;mx();head();stage()}
+ else if(t.dataset.p){cp()[t.dataset.p]=v;head();stage();mx()}
+ else if(t.dataset.f){D[t.dataset.f]=v;head();stage()}});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id=='all'){S.all=t.checked;render()}
+ else if(t.dataset.d!==undefined){cp().items[+t.dataset.d].done=t.checked;head();stage();panel()}});
+document.addEventListener('keydown',e=>{if(e.key!='Enter')return;const a={nc:'addcap',np:'addpart',it:'additem'}[e.target.id];if(a){A[a]();render();const n=$(e.target.id);if(n)n.focus()}});
+render();
+</script>
+</body>
+</html>

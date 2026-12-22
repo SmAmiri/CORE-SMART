@@ -41,6 +41,8 @@ h1{margin:0 0 6px;font-size:30px;line-height:1.3}
 .proj b{display:block;font-weight:500}
 .proj small{display:block;color:var(--mute);direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .proj .when{color:var(--mute);font-size:13px;white-space:nowrap}
+.miss{display:inline-block;margin-inline-start:6px;padding:0 6px;border-radius:999px;background:var(--err-bg);color:var(--err);font-size:11px;font-weight:500;vertical-align:middle}
+.btn.sm{padding:2px 12px;font-size:13px;font-weight:500;white-space:nowrap}
 .x{border:0;background:transparent;color:var(--mute);cursor:pointer;border-radius:6px;padding:2px 8px;font-size:18px;line-height:1}
 .x:hover{color:var(--err)}
 .note{color:var(--mute);font-size:13px;margin:12px 0 0}
@@ -52,8 +54,14 @@ input[type=text]{display:block;width:100%;margin-top:4px;background:var(--paper)
 .row input{margin:0;direction:ltr;text-align:left}
 .err{background:var(--err-bg);color:var(--err);border-radius:10px;padding:10px 14px;margin-bottom:14px}
 .err .btn{margin-top:8px;color:var(--err);border-color:var(--err);padding:2px 14px}
+.preview{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.preview p{margin:0 0 8px}
+.note code{direction:ltr;unicode-bidi:embed;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:13px}
+.files{margin:6px 0 10px;padding-inline-start:20px}
+.files li{margin:2px 0}
+.files code,.preview code{direction:ltr;unicode-bidi:embed;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:13px}
 [data-view]{display:none}
-main[data-state="list"] [data-view~="list"],main[data-state="empty"] [data-view~="empty"],main[data-state="create"] [data-view~="create"],main[data-state="error"] [data-view~="error"]{display:block}
+main[data-state="list"] [data-view~="list"],main[data-state="empty"] [data-view~="empty"],main[data-state="create"] [data-view~="create"],main[data-state="error"] [data-view~="error"],main[data-state="existing"] [data-view~="existing"],main[data-state="preview"] [data-view~="preview"],main[data-state="add-error"] [data-view~="add-error"]{display:block}
 @media (max-width:760px){main{grid-template-columns:1fr;gap:24px;padding:12px 16px 40px}header{padding:14px 16px}}
 </style>
 </head>
@@ -63,6 +71,9 @@ main[data-state="list"] [data-view~="list"],main[data-state="empty"] [data-view~
   <button data-set="list" aria-pressed="true">با پروژه</button>
   <button data-set="empty" aria-pressed="false">خالی</button>
   <button data-set="create" aria-pressed="false">پروژه‌ی تازه</button>
+  <button data-set="existing" aria-pressed="false">افزودن موجود</button>
+  <button data-set="preview" aria-pressed="false">پیش‌نمایش افزودن</button>
+  <button data-set="add-error" aria-pressed="false">خطای افزودن</button>
   <button data-set="error" aria-pressed="false">خطا</button>
 </div>
 <header>
@@ -88,6 +99,7 @@ main[data-state="list"] [data-view~="list"],main[data-state="empty"] [data-view~
     <p class="sub">یک پروژه‌ی تازه بساز یا به پروژه‌ای که قبلاً شروع کرده‌ای برگرد.</p>
     <div class="actions">
       <button class="btn primary" data-set="create">پروژه‌ی تازه</button>
+      <button class="btn" data-set="existing" data-start="existing">افزودن پروژه‌ی موجود</button>
     </div>
   </section>
 
@@ -115,12 +127,57 @@ main[data-state="list"] [data-view~="list"],main[data-state="empty"] [data-view~
         <button class="btn primary" type="button">ساخت و باز کردن</button>
         <button class="btn" type="button" data-set="list">انصراف</button>
       </div>
-      <p class="note">تا وقتی «ساخت و باز کردن» را نزده‌اید، چیزی روی دیسک نوشته نمی‌شود.</p>
+      <p class="note">تا وقتی «ساخت و باز کردن» را نزده‌اید، چیزی روی دیسک نوشته نمی‌شود. با ساخت، پوشه‌ی تازه فقط یک فایل <code>coresmart.toml</code> حداقلی (schema، project.name، project.root) دارد؛ درخت «ایده‌پردازی» ساخته نمی‌شود.</p>
+    </div>
+
+    <div data-view="existing">
+      <h2>افزودن پروژه‌ی موجود</h2>
+      <p class="note">پوشه‌ای را که از قبل دارید انتخاب کنید؛ لازم نیست با CORE-SMART ساخته شده باشد.</p>
+      <label>پوشه‌ی پروژه
+        <span class="row"><input type="text" value="" placeholder="/home/sadegh/docs/article" aria-label="مسیر پوشه"><button class="btn" type="button">انتخاب پوشه</button></span>
+      </label>
+      <div class="actions" style="justify-content:flex-start">
+        <button class="btn primary" type="button" data-set="preview">بررسی پوشه</button>
+        <button class="btn" type="button" data-set="list">انصراف</button>
+      </div>
+      <p class="note">اگر پوشه پروژه‌ی معتبر CORE-SMART باشد فقط به فهرست اضافه می‌شود و چیزی در آن نوشته نمی‌شود. اگر نباشد، پیش از هر نوشتنی مسیر و فهرست دقیق فایل‌ها/پوشه‌های ساخته‌شده نمایش داده می‌شود و ساخت فقط با تأیید صریح شما انجام می‌شود.</p>
+    </div>
+
+    <div data-view="preview">
+      <h2>تأیید افزودن پروژه‌ی موجود</h2>
+      <div class="preview">
+        <p><b>مسیر پوشه:</b> <small dir="ltr">/home/sadegh/docs/article</small></p>
+        <label>نام پیشنهادی پروژه (قابل ویرایش)<input type="text" value="article" placeholder="مثلاً طرح مقاله"></label>
+        <p><b>فایل‌ها و پوشه‌هایی که در این پوشه ساخته می‌شوند:</b></p>
+        <ul class="files">
+          <li><code>coresmart.toml</code> — manifest پروژه (آخرین فایل نوشته‌شده)</li>
+        </ul>
+        <p class="note">هیچ فایل یا پوشه‌ی دیگری در پوشه ساخته نمی‌شود؛ به‌ویژه درخت «ایده‌پردازی» ساخته نمی‌شود. هیچ فایل موجودی تغییر، جابه‌جا، حذف یا بازنویسی نمی‌شود. پروژه به فهرست برنامه اضافه می‌شود.</p>
+        <p class="note">نام پیشنهادی از نام همین پوشه آمده است؛ از محتوای پوشه توضیح، طرح یا بخشی حدس زده نمی‌شود.</p>
+      </div>
+      <div class="actions" style="justify-content:flex-start">
+        <button class="btn primary" type="button" data-set="list">ساخت و افزودن به فهرست</button>
+        <button class="btn" type="button" data-set="existing">انصراف</button>
+      </div>
+      <p class="note">«انصراف» هیچ اثری روی دیسک یا فهرست نمی‌گذارد.</p>
+    </div>
+
+    <div data-view="add-error">
+      <h2>افزودن پروژه‌ی موجود</h2>
+      <div class="err" role="alert">فایل <code>coresmart.toml</code> این پوشه خراب است یا نسخه‌اش پشتیبانی نمی‌شود؛ پوشه دست‌نخورده ماند و به‌عنوان پوشه‌ی معمولی فرض نشد.<br><button class="btn" type="button" data-set="existing">انتخاب پوشه‌ی دیگر</button></div>
+      <p class="note">اگر پوشه ناخوانا یا غیرقابل‌نوشتن باشد، پیام روشن نشان داده می‌شود. اگر پروژه از قبل در فهرست باشد، مورد تکراری ساخته نمی‌شود و همان ردیف موجود نشان داده می‌شود. اگر پروژه در فهرست ثبت شده ولی <code>coresmart.toml</code> موجود خراب یا با نسخه‌ی پشتیبانی‌نشده باشد، همین خطا اولویت دارد و پوشه و فهرست دست‌نخورده می‌مانند.</p>
+      <div class="proj"><span class="bud"></span><div class="t"><b>طرح مقاله</b><small>/home/sadegh/docs/article</small></div><span class="when">امروز</span><button class="x" aria-label="حذف از فهرست">×</button></div>
     </div>
 
     <div data-view="error">
       <h2>پروژه‌های شما</h2>
-      <div class="err" role="alert">پوشه‌ی «طرح مقاله» پیدا نشد؛ شاید جابه‌جا یا حذف شده باشد.<br><button class="btn" type="button">حذف از فهرست</button></div>
+      <div class="proj">
+        <span class="bud"></span>
+        <div class="t"><b>طرح مقاله<span class="miss">پوشهٔ گم‌شده</span></b><small>/home/sadegh/docs/article</small></div>
+        <button class="btn sm" type="button">انتخاب پوشهٔ جدید</button>
+        <button class="x" aria-label="حذف از فهرست">×</button>
+      </div>
+      <p class="note">«انتخاب پوشهٔ جدید» فقط همین پروژه را به پوشه‌ی تازه وصل می‌کند؛ «×» فقط از فهرست حذف می‌کند و پوشه و فایل‌ها دست‌نخورده می‌مانند.</p>
       <div class="proj"><span class="bud"></span><div class="t"><b>CORE-SMART</b><small>/home/sadegh/mohsen/CORE-SMART</small></div><span class="when">امروز</span><button class="x" aria-label="حذف از فهرست">×</button></div>
     </div>
   </section>
