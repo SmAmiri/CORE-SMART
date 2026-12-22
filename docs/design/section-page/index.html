@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CORE-SMART — صفحهٔ بخش</title>
+<meta name="claude:search" content="ماکت ساده‌ی صفحهٔ بخش در برنامهٔ CORE-SMART: هستهٔ نیم‌دایره با نام طرح و پیچک‌های منحنی به دکمه‌های بخش‌ها که هر کدام برگ کوچکی برای وضعیت دارند و یک فهرست ساده از آنچه بخش دارد. فارسی، راست‌به‌چپ، سبز و ملایم مانند صفحهٔ اصلی.">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--g:#2f5d3a;--l:#a9cc58;--bg:#f2f5ee;--ink:#1f2a24;--mut:#4d5c52;--line:#d5ddd0;--br:#9a4d06;--brbg:#fff1e0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif}
+button,input{font-family:inherit;font-size:14px;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+#app{max-width:900px;margin:0 auto;padding:20px 24px 48px;display:flex;flex-direction:column;gap:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--g);background:#fff;color:var(--g);cursor:pointer}
+.btn.sm{height:40px;padding:0 14px}
+.proj{align-self:center;min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--g);font-size:14px;cursor:pointer}
+.top{position:relative;display:flex;flex-direction:column;align-items:center;gap:44px}
+.core{position:relative;z-index:1;width:260px;max-width:80%;height:130px;border:0;border-radius:0 0 130px 130px;background:var(--g);color:#fff;display:flex;align-items:flex-end;justify-content:center;text-align:center;padding:0 40px 26px;font-size:20px;font-weight:700;cursor:pointer}
+.vine{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.ptitle h1{margin:0;font-size:28px}
+.leafbtn{min-height:56px;padding:4px 12px;border:1px solid var(--line);border-radius:28px;background:#fff;display:flex;align-items:center;gap:8px;cursor:pointer}
+.leafbtn[aria-current=true]{background:#e8f1cf;border-color:var(--l);font-weight:700}
+.badge{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;border:1px solid var(--line);font-size:13px;background:#fff}
+.badge.shared{border-color:var(--br);background:var(--brbg);color:var(--br);font-weight:700}
+.panel{background:#fff;border:2px solid var(--l);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:20px}
+.panel h2{margin:0;font-size:18px;color:var(--g)}
+.panel p{margin:0;line-height:1.9;color:var(--mut)}
+.src{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:16px;background:var(--bg)}
+.warn{padding:10px 14px;border-radius:12px;background:var(--brbg);color:var(--br);line-height:1.8}
+.item{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+input{height:40px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:#fff;min-width:0;flex:1 1 150px}
+.item input:first-child{font-weight:700}
+.x{width:40px;height:40px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--mut);cursor:pointer}
+.empty{border:2px dashed var(--l);border-radius:16px;padding:16px;color:var(--mut);line-height:1.9}
+.seg{display:flex;gap:0}
+.seg button{height:44px;padding:0 18px;border:1px solid var(--g);background:#fff;color:var(--g);cursor:pointer}
+.seg button:first-child{border-radius:0 22px 22px 0}.seg button:last-child{border-radius:22px 0 0 22px}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:760px){#app{padding:16px}.panel{padding:20px}.ptitle h1{font-size:24px}.vine{flex-direction:column;align-items:stretch;flex-wrap:nowrap;margin-inline-start:28px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* داده‌ها از ایده‌پردازی می‌آیند: نام، مشترک یا ویژه، و طرح‌های استفاده‌کننده. در ماکت فقط در حافظهٔ صفحه است. */
+const PROJECT = { en: 'G&G-SMART', fa: 'باغ شیشه‌ای' };   // نام از ریشهٔ پروژه می‌آید
+const DESIGNS = ['پالاداریوم', 'طرح ۲'];
+const STATUS = { empty: 'خالی', working: 'در حال کار', done: 'کامل' };
+const SECS = [
+  { t: 'بخش چوبی', in: [0], st: 'done', items: [{ n: 'قاب بیرونی', d: 'چوب راش، لاک مات' }, { n: 'پایه', d: 'چهار پایهٔ قابل تنظیم' }] },
+  { t: 'بخش شیشه‌ای', in: [0], st: 'working', items: [{ n: 'شیشهٔ جلو', d: '' }] },
+  { t: 'سیستم هوشمند', in: [0, 1], st: 'working', items: [{ n: 'برد', d: 'کنترل همهٔ قطعه‌ها' }, { n: 'پمپ آب', d: '' }, { n: 'مه‌ساز', d: '' }, { n: 'نور', d: 'نور گیاه' }] },
+  { t: 'بسته‌بندی', in: [0], st: 'empty', items: [] }
+];
+const state = { i: 2 };
+const app = document.getElementById('app');
+let uid = 0;
+
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => {
+    if (k === 'onClick') n.addEventListener('click', v);
+    else if (k === 'onChange') n.addEventListener('change', v);
+    else if (k === 'value') n.value = v;
+    else n.setAttribute(k, v);
+  });
+  n.append(...kids.filter(k => k !== null && k !== undefined && k !== false));
+  return n;
+}
+/* برگ: پر شدنش وضعیت را نشان می‌دهد؛ قهوه‌ای یعنی مشترک */
+function leaf(st, shared, w) {
+  const id = 'c' + (++uid), p = st === 'done' ? 1 : st === 'working' ? 0.5 : 0;
+  const stroke = shared ? '#9a4d06' : '#2f5d3a', fill = st === 'done' ? '#2f5d3a' : '#a9cc58';
+  const rib = st === 'done' ? '#a9cc58' : stroke, d = 'M60 6 C112 50 112 112 60 154 C8 112 8 50 60 6 Z';
+  const t = document.createElement('template');
+  t.innerHTML = `<svg width="${w}" height="${Math.round(w * 1.35)}" viewBox="0 0 120 160" aria-hidden="true"><defs><clipPath id="${id}"><rect x="0" y="${160 - 160 * p}" width="120" height="${160 * p}"/></clipPath></defs><path d="${d}" fill="#fff"/><path d="${d}" fill="${fill}" clip-path="url(#${id})"/><path d="${d}" fill="none" stroke="${stroke}" stroke-width="6"/><path d="M60 154 L60 50" stroke="${rib}" stroke-width="3" fill="none" opacity=".7"/></svg>`;
+  return t.content.firstChild;
+}
+const go = i => () => { state.i = i; render(); };
+const upd = fn => () => { fn(); render(); };
+const example = { 'بسته‌بندی': 'جعبه، فوم، برچسب' };
+
+function page() {
+  const s = SECS[state.i], shared = s.in.length > 1, others = s.in.filter(d => d !== 0);
+  const core = el('button', { class: 'core', title: 'بازگشت به طرح (در ماکت وصل نیست)' }, el('span', null, DESIGNS[0]));
+  const vine = el('nav', { class: 'vine', 'aria-label': 'بخش‌های طرح' }, ...SECS.map((x, i) => {
+    const b = el('button', { class: 'leafbtn', 'aria-label': x.t + '، ' + STATUS[x.st], onClick: go(i) }, leaf(x.st, x.in.length > 1, 26), el('span', null, x.t));
+    if (i === state.i) b.setAttribute('aria-current', 'true');
+    return b;
+  }));
+  const top = el('div', { class: 'top', id: 'top' }, core, vine);
+  const src = el('div', { class: 'src' },
+    shared ? el('div', { class: 'row' }, el('span', null, 'مشترک با:'), ...others.map(d => el('span', { class: 'badge shared' }, DESIGNS[d]))) : null,
+    el('span', { style: 'font-size:13px;color:var(--mut)' }, 'نام و نوع بخش در ایده‌پردازی تعریف شده است. برای تغییر آن‌ها به ایده‌پردازی برو.'),
+    el('div', null, el('button', { class: 'btn sm', title: 'در ماکت وصل نیست' }, 'دیدن در ایده‌پردازی')));
+  const na = el('input', { 'aria-label': 'نام مورد تازه', placeholder: 'نام، مثلاً ' + (example[s.t] ? 'جعبه' : 'پمپ آب'), dir: 'auto' });
+  const de = el('input', { 'aria-label': 'توضیح کوتاه', placeholder: 'توضیح کوتاه (اختیاری)', dir: 'auto' });
+  const add = upd(() => { const n = na.value.trim(); if (n) s.items.push({ n, d: de.value.trim() }); if (s.st === 'empty' && n) s.st = 'working'; });
+  const list = s.items.length ? s.items.map(it => el('div', { class: 'item' },
+    el('input', { 'aria-label': 'نام', dir: 'auto', value: it.n, onChange: e => { it.n = e.target.value.trim() || it.n; render(); } }),
+    el('input', { 'aria-label': 'توضیح', dir: 'auto', placeholder: 'توضیح کوتاه', value: it.d, onChange: e => { it.d = e.target.value.trim(); } }),
+    el('button', { class: 'x', 'aria-label': 'حذف ' + it.n, onClick: upd(() => { s.items.splice(s.items.indexOf(it), 1); }) }, '×')))
+    : [el('div', { class: 'empty' }, 'هنوز چیزی ثبت نشده. اولین مورد را اضافه کن؛ هر مورد یک نام و یک توضیح کوتاه دارد' + (example[s.t] ? '، مثلاً ' + example[s.t] + '.' : '.'))];
+  const status = el('div', { class: 'seg', role: 'group', 'aria-label': 'وضعیت بخش' }, ...Object.entries(STATUS).map(([k, v]) =>
+    el('button', { 'aria-pressed': s.st === k ? 'true' : 'false', onClick: upd(() => { s.st = k; }) }, v)));
+  const panel = el('div', { class: 'panel' },
+    el('div', { class: 'row ptitle' }, el('h1', null, s.t), el('span', { class: 'badge' }, STATUS[s.st]), shared ? el('span', { class: 'badge shared' }, 'بخش مشترک') : el('span', { class: 'badge' }, 'ویژهٔ این طرح')),
+    src, shared ? el('div', { class: 'warn' }, 'تغییر این بخش در همهٔ طرح‌هایی که از آن استفاده می‌کنند دیده می‌شود.') : null,
+    el('h2', null, 'آنچه این بخش دارد'), ...list,
+    el('div', { class: 'item' }, na, de, el('button', { class: 'btn sm', onClick: add }, '+ افزودن')),
+    el('h2', null, 'وضعیت بخش'), status);
+  const proj = el('button', { class: 'proj', title: 'صفحهٔ اصلی پروژه (در ماکت وصل نیست)' }, el('bdi', { dir: 'ltr' }, PROJECT.en), ' (' + PROJECT.fa + ')');
+  return [proj, top, panel];
+}
+/* پیچک‌های منحنی از هسته به دکمهٔ هر بخش؛ بعد از چیدمان محاسبه می‌شوند */
+function draw() {
+  const top = document.getElementById('top'); if (!top) return;
+  const old = top.querySelector(':scope > svg'); if (old) old.remove();
+  const T = top.getBoundingClientRect(), C = top.querySelector('.core').getBoundingClientRect();
+  const bs = [...top.querySelectorAll('.leafbtn')], narrow = window.innerWidth < 760;
+  const cx = C.left + C.width / 2 - T.left, cy = C.bottom - T.top;
+  const w = i => (i === state.i ? 5 : 3);
+  let d = '';
+  if (!narrow) {
+    bs.forEach((b, i) => {
+      const r = b.getBoundingClientRect(), bx = r.left + r.width / 2 - T.left, by = r.top - T.top, k = (by - cy) * 0.6;
+      d += `<path d="M${cx} ${cy} C${cx} ${cy + k} ${bx} ${by - k} ${bx} ${by}" stroke-width="${w(i)}"/>`;
+    });
+  } else {
+    const sx = T.width - 14, last = bs[bs.length - 1].getBoundingClientRect();
+    d += `<path d="M${cx} ${cy} C${cx} ${cy + 24} ${sx} ${cy + 8} ${sx} ${cy + 32} L${sx} ${last.top + last.height / 2 - T.top}" stroke-width="3"/>`;
+    bs.forEach((b, i) => { const r = b.getBoundingClientRect(), y = r.top + r.height / 2 - T.top; d += `<path d="M${sx} ${y} L${r.right - T.left} ${y}" stroke-width="${w(i)}"/>`; });
+  }
+  const t = document.createElement('template');
+  t.innerHTML = `<svg width="${T.width}" height="${T.height}" aria-hidden="true" fill="none" stroke="#2f5d3a" stroke-linecap="round" style="position:absolute;inset-inline-start:0;top:0;pointer-events:none;z-index:0">${d}</svg>`;
+  top.prepend(t.content.firstChild);
+}
+function render() { app.replaceChildren(...page()); requestAnimationFrame(draw); }
+window.addEventListener('resize', draw);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+render();
+</script>
+</body>
+</html>
