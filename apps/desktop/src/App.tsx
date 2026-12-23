@@ -26,6 +26,7 @@ import type { StartRequest } from "./generated/StartRequest";
 import type { IdeationView } from "./generated/IdeationView";
 import { ProjectHome, type HomeTarget } from "./ProjectHome";
 import { WorkshopScreen } from "./WorkshopScreen";
+import { DesignIdeationScreen } from "./designIdeation/DesignIdeationScreen";
 import { outlineAddPlan, outlineSavePlan, outlineSaveSummary, outlineView } from "./outline";
 import type { Outline } from "./generated/Outline";
 import { getFolderBoard } from "./folderBoard";
@@ -162,7 +163,7 @@ function ProjectScreen({
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"home" | "workshop" | "hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("home");
+  const [screen, setScreen] = useState<"home" | "workshop" | "design-ideation" | "hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("home");
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -207,6 +208,11 @@ function ProjectScreen({
   // theme stay reachable from the home's tools panel.
   useEffect(() => {
     onHomeChange(screen === "home" || screen === "workshop");
+  }, [screen, onHomeChange]);
+
+  // The design ideation page is also a full-page screen with its own top bar.
+  useEffect(() => {
+    if (screen === "design-ideation") onHomeChange(true);
   }, [screen, onHomeChange]);
 
   // The home outline (ADR-0034): read on open, written only on an explicit
@@ -335,6 +341,9 @@ function ProjectScreen({
       </button>
       <button type="button" onClick={() => void handleOnboard()}>
         {translate(locale, "action-onboard")}
+      </button>
+      <button type="button" onClick={() => setScreen("design-ideation")}>
+        ایده‌پردازی طرح
       </button>
     </>
   );
@@ -879,6 +888,12 @@ function ProjectScreen({
           ) : screen === "workshop" ? (
             <WorkshopScreen
               locale={locale}
+              projectId={project?.id ?? ""}
+              projectName={activeName}
+              onBack={() => setScreen("home")}
+            />
+          ) : screen === "design-ideation" ? (
+            <DesignIdeationScreen
               projectId={project?.id ?? ""}
               projectName={activeName}
               onBack={() => setScreen("home")}
