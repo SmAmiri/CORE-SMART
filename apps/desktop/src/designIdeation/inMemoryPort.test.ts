@@ -1,0 +1,306 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  createInMemoryDesignIdeationPort,
+  emptyDesign,
+} from "./inMemoryPort";
+import {
+  isItemOpen,
+  itemKindLabel,
+  openItemCount,
+  withoutVariant,
+  type Design,
+  type Part,
+} from "./model";
+
+function design(id: string, name: string, overrides: Partial<Design> = {}): Design {
+  return {
+    ...emptyDesign({ id, projectId: "p1", name }),
+    variants: [
+      { id: "v1", name: "نسخهٔ اول", description: "" },
+      { id: "v2", name: "نسخهٔ دوم", description: "" },
+    ],
+    ...overrides,
+  };
+}
+
+function part(
+  id: string,
+  name: string,
+  usedByDesignIds: string[],
+  overrides: Partial<Part> = {}
+): Part {
+  return {
+    id,
+    projectId: "p1",
+    name,
+    role: "",
+    usedByDesignIds,
+    items: [],
+    status: "empty",
+    subPartIds: [],
+    ...overrides,
+  };
+}
+
+describe("U4 — referential integrity through the port", () => {
+  it("removes a variant and every matrix cell that belongs to it", async () => {
+    const p1 = part("p1", "بخش یک", ["d1"]);
+    const port = createInMemoryDesignIdeationPort({
+      designs: [
+        design("d1", "طرح یک", {
+          cells: [
+            { partId: "p1", variantId: "v1", text: "خانهٔ اول" },
+            { partId: "p1", variantId: "v2", text: "خانهٔ دوم" },
+          ],
+        }),
+      ],
+      parts: [p1],
+    });
+
+    const result = await port.updateDesign("d1", {
+      variants: [{ id: "v2", name: "نسخهٔ دوم", description: "" }],
+      cells: [
+        { partId: "p1", variantId: "v1", text: "خانهٔ اول" },
+        { partId: "p1", variantId: "v2", text: "خانهٔ دوم" },
+      ],
+    });
+    expect(result.variants.map((variant) => variant.id)).toEqual(["v2"]);
+    expect(result.cells).toEqual([
+      { partId: "p1", variantId: "v2", text: "خانهٔ دوم" },
+    ]);
+    const reloaded = await port.getDesign("d1");
+    expect(reloaded.cells).toEqual([
+      { partId: "p1", variantId: "v2", text: "خانهٔ دوم" },
+    ]);
+
+    const pure = withoutVariant(
+      design("d1", "طرح یک", {
+        cells: [
+          { partId: "p1", variantId: "v1", text: "الف" },
+          { partId: "p1", variantId: "v2", text: "ب" },
+        ],
+      }),
+      "v1"
+    );
+    expect(pure.variants.map((variant) => variant.id)).toEqual(["v2"]);
+    expect(pure.cells).toEqual([{ partId: "p1", variantId: "v2", text: "ب" }]);
+  });
+
+  it("rejects duplicate and empty design names", async () => {
+    const port = createInMemoryDesignIdeationPort({
+      designs: [design("d1", "طرح یک"), design("d2", "طرح دو")],
+    });
+    await expect(
+      port.updateDesign("d1", { name: " طرح دو " })
+    ).rejects.toMatchObject({ code: "design-name-duplicate" });
+    await expect(
+      port.updateDesign("d1", { name: "   " })
+    ).rejects.toMatchObject({ code: "design-name-empty" });
+    // Its own name is not a duplicate; case-insensitive comparison applies too.
+    await expect(port.updateDesign("d1", { name: "طرح یک" })).resolves.toMatchObject({
+      name: "طرح یک",
+    });
+  });
+
+  it("detaches a shared part from one design, keeps it elsewhere, and clears only this design's cells", async () => {
+    const shared = part("p1", "بخش مشترک", ["d1", "d2"]);
+    const port = createInMemoryDesignIdeationPort({
+      designs: [
+        design("d1", "طرح یک", {
+          cells: [{ partId: "p1", variantId: "v1", text: "خاص طرح یک" }],
+        }),
+        design("d2", "طرح دو", {
+          cells: [{ partId: "p1", variantId: "v1", text: "خاص طرح دو" }],
+        }),
+      ],
+      parts: [shared],
+    });
+
+    const detached = await port.detachPart("d1", "p1");
+    expect(detached.usedByDesignIds).toEqual(["d2"]);
+    expect(await port.listParts("p1")).toHaveLength(1);
+
+    const d1 = await port.getDesign("d1");
+    expect(d1.partIds).toEqual([]);
+    expect(d1.cells).toEqual([]);
+
+    const d2 = await port.getDesign("d2");
+    expect(d2.partIds).toEqual(["p1"]);
+    expect(d2.cells).toEqual([
+      { partId: "p1", variantId: "v1", text: "خاص طرح دو" },
+    ]);
+  });
+
+  it("keeps attach/detach membership bidirectional with one part record", async () => {
+    const p2 = part("p2", "بخش طرح دو", ["d2"]);
+    const port = createInMemoryDesignIdeationPort({
+      designs: [design("d1", "طرح یک"), design("d2", "طرح دو")],
+      parts: [p2],
+    });
+
+    const attached = await port.attachPart("d1", "p2");
+    expect(attached.usedByDesignIds).toEqual(["d2", "d1"]);
+    expect((await port.getDesign("d1")).partIds).toEqual(["p2"]);
+    expect((await port.getDesign("d2")).partIds).toEqual(["p2"]);
+    expect((await port.listParts("p1")).filter((p) => p.id === "p2")).toHaveLength(1);
+
+    // Attaching twice does not duplicate the reference.
+    const again = await port.attachPart("d1", "p2");
+    expect(again.usedByDesignIds).toEqual(["d2", "d1"]);
+
+    const detached = await port.detachPart("d1", "p2");
+    expect(detached.usedByDesignIds).toEqual(["d2"]);
+    expect((await port.getDesign("d1")).partIds).toEqual([]);
+    expect((await port.getDesign("d2")).partIds).toEqual(["p2"]);
+  });
+
+  it("creates dedicated parts, deletes them with their cells, and keeps shared name/role read-only", async () => {
+    const shared = part("shared", "مشترک", ["d1", "d2"]);
+    const port = createInMemoryDesignIdeationPort({
+      designs: [
+        design("d1", "طرح یک", {
+          cells: [{ partId: "p1", variantId: "v1", text: "خانه" }],
+        }),
+        design("d2", "طرح دو"),
+      ],
+      parts: [shared, part("p1", "بخش یک", ["d1"])],
+    });
+
+    await expect(
+      port.updatePart("shared", { name: "نام تازه" })
+    ).rejects.toMatchObject({ code: "part-shared-readonly" });
+    await expect(
+      port.updatePart("shared", { role: "نقش تازه" })
+    ).rejects.toMatchObject({ code: "part-shared-readonly" });
+
+    const created = await port.createPart("d1", {
+      name: "بخش تازه",
+      role: "نقش تازه",
+    });
+    expect(created.usedByDesignIds).toEqual(["d1"]);
+    expect(created.name).toBe("بخش تازه");
+    expect((await port.getDesign("d1")).partIds).toContain(created.id);
+
+    const edited = await port.updatePart("p1", {
+      name: "نام ویرایش‌شده",
+      role: "نقش ویرایش‌شده",
+    });
+    expect(edited.name).toBe("نام ویرایش‌شده");
+    expect(edited.role).toBe("نقش ویرایش‌شده");
+    expect((await port.getDesign("d1")).cells).toHaveLength(1);
+
+    await expect(port.deletePart("shared")).rejects.toMatchObject({
+      code: "part-shared-detach-only",
+    });
+    expect((await port.listParts("p1")).some((p) => p.id === "shared")).toBe(true);
+
+    await port.deletePart("p1");
+    expect((await port.listParts("p1")).some((p) => p.id === "p1")).toBe(false);
+    const d1 = await port.getDesign("d1");
+    expect(d1.partIds).not.toContain("p1");
+    expect(d1.cells).toEqual([]);
+  });
+
+  it("clears cells when a design report patch removes a part reference", async () => {
+    const port = createInMemoryDesignIdeationPort({
+      designs: [
+        design("d1", "طرح یک", {
+          cells: [
+            { partId: "p1", variantId: "v1", text: "الف" },
+            { partId: "p2", variantId: "v1", text: "ب" },
+          ],
+        }),
+      ],
+      parts: [part("p1", "بخش یک", ["d1"]), part("p2", "بخش دو", ["d1"])],
+    });
+    const updated = await port.updateDesign("d1", { cells: [] });
+    expect(updated.partIds).toEqual(["p1", "p2"]);
+    expect(updated.cells).toEqual([]);
+  });
+});
+
+describe("U5 — optional kind and done on items", () => {
+  it("accepts items without kind or done as kind-less open items", async () => {
+    const p1 = part("p1", "بخش یک", ["d1"]);
+    const port = createInMemoryDesignIdeationPort({
+      designs: [design("d1", "طرح یک")],
+      parts: [p1],
+    });
+
+    const withItem = await port.addItem("p1", { name: "مورد تازه" });
+    const added = withItem.items[0];
+    expect(added.name).toBe("مورد تازه");
+    expect(added.description).toBe("");
+    expect("kind" in added).toBe(false);
+    expect("done" in added).toBe(false);
+    expect(itemKindLabel(added.kind)).toBe("بدون نوع");
+    expect(isItemOpen(added)).toBe(true);
+    expect(openItemCount(withItem)).toBe(1);
+
+    const closed = await port.updateItem("p1", added.id, { done: true });
+    const closedItem = closed.items.find((item) => item.id === added.id)!;
+    expect(closedItem.done).toBe(true);
+    expect("kind" in closedItem).toBe(false);
+    expect(openItemCount(closed)).toBe(0);
+  });
+
+  it("preserves existing description and hidden fields when toggling done", async () => {
+    const p1 = part("p1", "بخش یک", ["d1"], {
+      items: [
+        {
+          id: "old1",
+          name: "مورد قدیمی",
+          description: "توضیح محفوظ",
+          kind: "decision",
+        },
+        {
+          id: "old2",
+          name: "مورد بسته",
+          description: "",
+          kind: "task",
+          done: true,
+        },
+      ],
+    });
+    const port = createInMemoryDesignIdeationPort({
+      designs: [design("d1", "طرح یک")],
+      parts: [p1],
+    });
+
+    expect(openItemCount(p1)).toBe(1);
+    const withNew = await port.addItem("p1", {
+      name: "مورد تازه",
+      kind: "question",
+    });
+    expect(openItemCount(withNew)).toBe(2);
+
+    const updated = await port.updateItem("p1", "old1", { done: true });
+    const old1 = updated.items.find((item) => item.id === "old1")!;
+    expect(old1).toEqual({
+      id: "old1",
+      name: "مورد قدیمی",
+      description: "توضیح محفوظ",
+      kind: "decision",
+      done: true,
+    });
+    expect(openItemCount(updated)).toBe(1);
+    expect(updated.items.find((item) => item.id === "old2")?.done).toBe(true);
+  });
+
+  it("publishes change events to subscribers and stops after unsubscribe", async () => {
+    const port = createInMemoryDesignIdeationPort({
+      designs: [design("d1", "طرح یک")],
+      parts: [part("p1", "بخش یک", ["d1"])],
+    });
+    const listener = vi.fn();
+    const unsubscribe = port.subscribe(listener);
+    await port.addItem("p1", { name: "مورد" });
+    expect(listener).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "p1", partId: "p1", kind: "item" })
+    );
+    unsubscribe();
+    listener.mockClear();
+    await port.updateDesign("d1", { name: "نام تازه" });
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
