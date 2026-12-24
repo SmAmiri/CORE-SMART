@@ -290,6 +290,60 @@ pub enum Error {
 
     #[error("invalid workshop: {0}")]
     WorkshopInvalid(String),
+
+    #[error("cannot access design ideation at {0}: {1}")]
+    DesignIdeationIo(String, #[source] std::io::Error),
+
+    #[error("cannot decode design ideation: {0}")]
+    DesignIdeationDecode(String),
+
+    #[error("cannot encode design ideation: {0}")]
+    DesignIdeationEncode(String),
+
+    #[error("invalid design ideation data: {0}")]
+    DesignIdeationInvalid(String),
+
+    #[error("design not found: {0}")]
+    DesignNotFound(String),
+
+    #[error("design name must not be empty")]
+    DesignNameEmpty,
+
+    #[error("design name already exists: {0}")]
+    DesignNameDuplicate(String),
+
+    #[error("part not found: {0}")]
+    PartNotFound(String),
+
+    #[error("part name must not be empty")]
+    PartNameEmpty,
+
+    #[error("a shared part's name and role are read-only here")]
+    PartSharedReadonly,
+
+    #[error("a shared part can only be detached, not deleted")]
+    PartSharedDetachOnly,
+
+    #[error("part does not belong to this project")]
+    PartProjectMismatch,
+
+    #[error("item not found: {0}")]
+    ItemNotFound(String),
+
+    #[error("item name must not be empty")]
+    ItemNameEmpty,
+
+    #[error("invalid item kind: {0}")]
+    ItemKindInvalid(String),
+
+    #[error("cannot migrate design ideation from outline: {0}")]
+    DesignIdeationMigrationSource(String),
+
+    #[error("cannot migrate design ideation: {0}")]
+    DesignIdeationMigrationConflict(String),
+
+    #[error("cannot write design ideation backup at {0}: {1}")]
+    DesignIdeationBackup(String, #[source] std::io::Error),
 }
 
 /// Convenience alias used throughout the kernel.

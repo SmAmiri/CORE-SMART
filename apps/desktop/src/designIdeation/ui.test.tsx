@@ -521,6 +521,17 @@ describe("page-local styling, sources and boundaries", () => {
     expect(page).toContain("reachedStage >= 4");
   });
 
+  it("uses the real Tauri port, migrates before load and creates a real design when needed", () => {
+    const screen = source("./DesignIdeationScreen.tsx");
+    expect(screen).toContain("createTauriDesignIdeationPort");
+    expect(screen).not.toContain("dsn_dev");
+    expect(screen).not.toContain("getDevDesignIdeationPort");
+    expect(screen).toContain("activePort.migrate");
+    expect(screen).toContain("activePort.listDesigns");
+    expect(screen).toContain("activePort.createDesign");
+    expect(screen).toContain("activePort.getDesign");
+  });
+
   it("keeps all suggestion keys in one data file with generic values", () => {
     expect(Object.keys(SUGGESTIONS).sort()).toEqual([
       "capabilities",

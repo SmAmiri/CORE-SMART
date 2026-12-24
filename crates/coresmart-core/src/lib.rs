@@ -19,6 +19,7 @@ pub mod audit;
 pub mod board;
 pub mod cockpit;
 pub mod dashboard;
+pub mod design_ideation;
 pub mod decision_memory;
 pub mod error;
 pub mod field;
@@ -62,6 +63,12 @@ pub use cockpit::{
 };
 pub use dashboard::{
     build as build_dashboard, DashboardView, FieldLevel, LevelList, LevelRow, RelatedFile,
+};
+pub use design_ideation::{
+    design_ideation_error_code, Capability, CapabilityStatus, Design, DesignIdeationStore,
+    DesignPatch, DesignStatus, DesignSummary, Item, ItemKind, ItemPatch, MigrationMapping,
+    MigrationReport, NewDesignInput, NewItemInput, NewPartInput, PartPatch, PartStatus, Variant,
+    VariantCell, DESIGN_IDEATION_DIR, DESIGN_IDEATION_VERSION,
 };
 pub use decision_memory::{build as build_decision_memory, DecisionMemoryView, DecisionRecord};
 pub use error::{Error, Result};

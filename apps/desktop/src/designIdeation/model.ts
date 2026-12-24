@@ -105,6 +105,7 @@ export type DesignPatch = Partial<
     | "product"
     | "need"
     | "form"
+    | "description"
     | "capabilities"
     | "variants"
     | "cells"
@@ -113,6 +114,29 @@ export type DesignPatch = Partial<
     | "showAll"
   >
 >;
+
+export interface NewDesignInput {
+  name: string;
+  product?: string;
+  need?: string;
+  form?: string;
+  description?: string;
+  status?: DesignStatus;
+  originIdeaId?: string | null;
+}
+
+export interface MigrationMapping {
+  projectId: string;
+  plans: Record<string, string>;
+  sections: Record<string, string>;
+}
+
+export interface MigrationReport {
+  migrated: boolean;
+  backupDir: string | null;
+  mapping: MigrationMapping;
+  warnings: string[];
+}
 
 export interface NewPartInput {
   name: string;
@@ -130,7 +154,7 @@ export interface NewItemInput {
 
 export type ItemPatch = Partial<Pick<Item, "name" | "description" | "kind" | "done">>;
 
-export type IdKind = "cap" | "var" | "prt" | "itm";
+export type IdKind = "dsn" | "cap" | "var" | "prt" | "itm";
 
 export interface DesignChangeEvent {
   projectId: string;
@@ -158,12 +182,21 @@ export class DesignIdeationError extends Error {
  * The in-memory adapter in this folder exists only for tests and development.
  */
 export interface DesignIdeationPort {
-  /** TODO(base): read one design by id, with its derived `partIds` and hidden fields intact. */
+  /**
+   * Run the idempotent legacy outline migration for this project. Called
+   * once when the design ideation page loads, never by the home screen.
+   */
+  migrate(projectId: string): Promise<MigrationReport>;
+  /** Read one design by id, with its derived `partIds` and hidden fields intact. */
   getDesign(designId: string): Promise<Design>;
   /** TODO(base): atomically validate and save the editable fields of one design. */
   updateDesign(designId: string, patch: DesignPatch): Promise<Design>;
-  /** TODO(base): list the designs of one project (for shared-part labels and name checks). */
+  /** List the designs of one project (for shared-part labels and name checks). */
   listDesigns(projectId: string): Promise<DesignSummary[]>;
+  /** Create one design in a project with a real Rust-issued prefixed ULID. */
+  createDesign(projectId: string, input: NewDesignInput): Promise<Design>;
+  /** Delete a design and remove only its id from every part's membership. */
+  deleteDesign(designId: string): Promise<void>;
   /** TODO(base): list all parts of one project; membership lives in `usedByDesignIds`. */
   listParts(projectId: string): Promise<Part[]>;
   /** TODO(base): create a dedicated part owned by this design and return the stored record. */

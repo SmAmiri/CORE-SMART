@@ -54,7 +54,7 @@ impl Default for Outline {
 }
 
 impl Outline {
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         if self.version != OUTLINE_VERSION {
             return Err(Error::OutlineInvalid(format!(
                 "unsupported version {}",

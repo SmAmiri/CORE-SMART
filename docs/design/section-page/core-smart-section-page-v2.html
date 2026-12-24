@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CORE-SMART — صفحهٔ بخش</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f6f1;
+    --bg-dot: #dce2d6;
+    --surface: #ffffff;
+    --surface-soft: #f8faf6;
+    --g: #255233;
+    --g-hover: #1d4229;
+    --g-soft: #e9f2e6;
+    --l: #9fc44b;
+    --l-soft: #f0f6df;
+    --ink: #1a241f;
+    --ink-2: #3b4b42;
+    --mut: #64756b;
+    --line: #dde4d9;
+    --line-strong: #c8d2c3;
+    --br: #9a4d06;
+    --br-soft: #fff4e6;
+    --br-line: #f0cba0;
+    --danger: #b42318;
+    --danger-soft: #fef3f2;
+    --shadow-sm: 0 1px 2px rgba(20, 40, 26, 0.04), 0 4px 12px rgba(20, 40, 26, 0.03);
+    --shadow-md: 0 10px 30px rgba(20, 40, 26, 0.07), 0 2px 6px rgba(20, 40, 26, 0.04);
+    --radius-lg: 22px;
+    --radius-md: 14px;
+    --radius-sm: 10px;
+    --font: "Vazirmatn", Tahoma, system-ui, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    color: var(--ink);
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+    background-size: 22px 22px;
+    min-height: 100vh;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, textarea {
+    font-family: inherit;
+    font-size: 14px;
+    color: inherit;
+  }
+
+  button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 3px solid rgba(37, 82, 51, 0.35);
+    outline-offset: 2px;
+  }
+
+  .ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-family: var(--mono);
+  }
+
+  /* Top App Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(244, 246, 241, 0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .crumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--mut);
+  }
+
+  .brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--g);
+    font-weight: 700;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+  }
+
+  .brand-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--l);
+    box-shadow: 0 0 0 3px rgba(159, 196, 75, 0.28);
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 500;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink-2);
+  }
+
+  .chip.local::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2f9e44;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 11px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-weight: 600;
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: background .16s ease, border-color .16s ease, transform .08s ease;
+  }
+
+  .btn:hover { background: var(--surface-soft); border-color: var(--g); color: var(--g); }
+  .btn:active { transform: translateY(1px); }
+
+  .btn.primary {
+    background: var(--g);
+    border-color: var(--g);
+    color: #fff;
+  }
+  .btn.primary:hover { background: var(--g-hover); color: #fff; }
+
+  .btn.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--mut);
+  }
+  .btn.ghost:hover { background: rgba(37, 82, 51, 0.06); color: var(--g); }
+
+  /* Page Shell */
+  .shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 26px 24px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Organic Core & Vine Navigation */
+  .vine-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 38px;
+    padding-bottom: 6px;
+  }
+
+  .core-node {
+    position: relative;
+    z-index: 2;
+    min-width: 240px;
+    padding: 18px 34px 20px;
+    border: 0;
+    border-radius: 18px 18px 110px 110px;
+    background: linear-gradient(160deg, #2f6640 0%, #21492d 100%);
+    color: #fff;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+
+  .core-node:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 34px rgba(20, 40, 26, 0.14);
+  }
+
+  .core-label {
+    font-size: 11.5px;
+    opacity: 0.78;
+    font-weight: 500;
+  }
+
+  .core-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+  }
+
+  .vine-nav {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .leaf-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px 10px 14px;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: all .18s ease;
+    min-width: 170px;
+  }
+
+  .leaf-btn:hover {
+    border-color: var(--l);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .leaf-btn[aria-current="true"] {
+    background: var(--l-soft);
+    border-color: var(--g);
+    box-shadow: 0 0 0 3px rgba(159, 196, 75, 0.25), var(--shadow-md);
+  }
+
+  .leaf-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.3;
+  }
+
+  .leaf-name {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  .leaf-sub {
+    font-size: 11.5px;
+    color: var(--mut);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .shared-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--br);
+    display: inline-block;
+  }
+
+  /* Main Workspace Grid */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+  }
+
+  .card-head {
+    padding: 24px 26px 18px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sec-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .sec-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--line);
+    background: var(--surface-soft);
+    color: var(--ink-2);
+  }
+
+  .badge.done { background: var(--g-soft); border-color: #bfd9be; color: var(--g); }
+  .badge.working { background: var(--l-soft); border-color: #d4e4a5; color: #4c6417; }
+  .badge.shared { background: var(--br-soft); border-color: var(--br-line); color: var(--br); }
+
+  .card-body {
+    padding: 22px 26px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .section-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-2);
+    margin: 0;
+  }
+
+  .section-label span.count {
+    font-weight: 500;
+    color: var(--mut);
+    font-size: 12.5px;
+  }
+
+  /* Alert Banner for Shared Sections */
+  .shared-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--br-soft);
+    border: 1px solid var(--br-line);
+    color: var(--br);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  /* Items List */
+  .items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .item-row {
+    display: grid;
+    grid-template-columns: 1.05fr 1.6fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    background: var(--surface-soft);
+    transition: border-color .15s ease, background .15s ease;
+  }
+
+  .item-row:focus-within {
+    border-color: var(--g);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(37, 82, 51, 0.08);
+  }
+
+  .field {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    transition: background .15s ease, border-color .15s ease;
+  }
+
+  .field:hover { background: rgba(255, 255, 255, 0.8); }
+  .field:focus { background: #fff; border-color: var(--line-strong); outline: none; }
+  .field.name { font-weight: 700; color: var(--ink); }
+  .field.desc { color: var(--ink-2); }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--mut);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all .15s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: #fecdca;
+  }
+
+  /* Add New Item Bar */
+  .add-bar {
+    display: grid;
+    grid-template-columns: 1.05fr 1.6fr auto;
+    gap: 10px;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    border: 1.5px dashed var(--line-strong);
+    background: #fafcf8;
+  }
+
+  .add-bar input {
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+  }
+
+  .empty-state {
+    padding: 28px 20px;
+    text-align: center;
+    border-radius: var(--radius-md);
+    border: 1.5px dashed var(--l);
+    background: var(--l-soft);
+    color: var(--ink-2);
+    font-size: 13.5px;
+    line-height: 1.85;
+  }
+
+  /* Segmented Control */
+  .seg {
+    display: inline-grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 4px;
+    border-radius: 13px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    gap: 4px;
+    width: 100%;
+  }
+
+  .seg button {
+    height: 38px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--mut);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] {
+    background: var(--g);
+    color: #fff;
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Side Inspector Column */
+  .side-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .side-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .side-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .progress-track {
+    height: 9px;
+    border-radius: 999px;
+    background: var(--bg);
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--l), var(--g));
+    transition: width .25s ease;
+  }
+
+  .progress-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--mut);
+  }
+
+  .kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .kv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--mut);
+  }
+
+  .kv-row strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    left: 22px;
+    z-index: 50;
+    padding: 11px 16px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: all .2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Responsive */
+  @media (max-width: 920px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 680px) {
+    .shell { padding: 18px 14px 48px; }
+    .topbar-inner { padding: 10px 14px; }
+    .card-head, .card-body { padding: 18px; }
+    .item-row, .add-bar { grid-template-columns: 1fr; }
+    .vine-nav { flex-direction: column; align-items: stretch; }
+    .leaf-btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumb">
+        <button class="brand-pill" type="button" id="btnHome">
+          <span class="brand-dot"></span>
+          <span class="ltr">CORE-SMART</span>
+        </button>
+        <span>/</span>
+        <span><bdi class="ltr">G&amp;G-SMART</bdi> (باغ شیشه‌ای)</span>
+        <span>/</span>
+        <strong id="crumbSection" style="color:var(--ink);">سیستم هوشمند</strong>
+      </div>
+      <div class="topbar-actions">
+        <span class="chip local">ذخیره محلی فعال</span>
+        <button class="btn ghost" type="button" id="btnReset" title="بازگرداندن داده‌های پیش‌فرض">بازنشانی</button>
+        <button class="btn" type="button" id="btnIdeation">دیدن در ایده‌پردازی</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="app"></main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const STORAGE_KEY = 'coresmart-section-mockup-v2';
+const PROJECT = { en: 'G&G-SMART', fa: 'باغ شیشه‌ای' };
+const DESIGNS = ['پالاداریوم', 'طرح ۲'];
+const STATUS = {
+  empty: 'خالی',
+  working: 'در حال کار',
+  done: 'کامل'
+};
+
+const DEFAULT_SECS = [
+  {
+    id: 'wood',
+    t: 'بخش چوبی',
+    in: [0],
+    st: 'done',
+    items: [
+      { n: 'قاب بیرونی', d: 'چوب راش، لاک مات مقاوم به رطوبت' },
+      { n: 'پایه', d: 'چهار پایهٔ قابل تنظیم با پد ضدلغزش' }
+    ]
+  },
+  {
+    id: 'glass',
+    t: 'بخش شیشه‌ای',
+    in: [0],
+    st: 'working',
+    items: [
+      { n: 'شیشهٔ جلو', d: 'سوپرکلیر ۶ میلی‌متر، لبه دیاموند' }
+    ]
+  },
+  {
+    id: 'smart',
+    t: 'سیستم هوشمند',
+    in: [0, 1],
+    st: 'working',
+    items: [
+      { n: 'برد کنترل', d: 'کنترل مرکزی همهٔ قطعه‌ها و سنسورها' },
+      { n: 'پمپ آب', d: 'بی‌صدا، دبی قابل تنظیم' },
+      { n: 'مه‌ساز', d: 'اولتراسونیک با تایمر خودکار' },
+      { n: 'نور رشد', d: 'طیف کامل گیاه با دیمر' }
+    ]
+  },
+  {
+    id: 'pack',
+    t: 'بسته‌بندی',
+    in: [0],
+    st: 'empty',
+    items: []
+  }
+];
+
+const EXAMPLES = {
+  'بخش چوبی': 'قاب، پایه، پوشش محافظ',
+  'بخش شیشه‌ای': 'شیشه جلو، درب کشویی، چسب آب‌بندی',
+  'سیستم هوشمند': 'برد کنترل، سنسور رطوبت، پمپ آب',
+  'بسته‌بندی': 'جعبه، فوم، برچسب راهنما'
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.secs) && typeof parsed.active === 'number') {
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return { active: 2, secs: structuredClone(DEFAULT_SECS) };
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (_) {}
+}
+
+let state = loadState();
+let uid = 0;
+let toastTimer = null;
+
+const app = document.getElementById('app');
+const crumbSection = document.getElementById('crumbSection');
+const toastEl = document.getElementById('toast');
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  if (props) {
+    Object.entries(props).forEach(([k, v]) => {
+      if (v === null || v === undefined || v === false) return;
+      if (k.startsWith('on') && typeof v === 'function') {
+        n.addEventListener(k.slice(2).toLowerCase(), v);
+      } else if (k === 'value') {
+        n.value = v;
+      } else {
+        n.setAttribute(k, v);
+      }
+    });
+  }
+  n.append(...kids.filter(k => k !== null && k !== undefined && k !== false));
+  return n;
+}
+
+function leafSvg(st, shared, w = 28) {
+  const id = 'leaf-' + (++uid);
+  const p = st === 'done' ? 1 : st === 'working' ? 0.52 : 0;
+  const stroke = shared ? '#9a4d06' : '#255233';
+  const fill = st === 'done' ? '#255233' : '#9fc44b';
+  const rib = st === 'done' ? '#cfe39b' : stroke;
+  const d = 'M60 6 C112 50 112 112 60 154 C8 112 8 50 60 6 Z';
+  const t = document.createElement('template');
+  t.innerHTML = `<svg width="${w}" height="${Math.round(w * 1.32)}" viewBox="0 0 120 160" aria-hidden="true">
+    <defs><clipPath id="${id}"><rect x="0" y="${160 - 160 * p}" width="120" height="${160 * p}"/></clipPath></defs>
+    <path d="${d}" fill="#fff"/>
+    <path d="${d}" fill="${fill}" clip-path="url(#${id})"/>
+    <path d="${d}" fill="none" stroke="${stroke}" stroke-width="6"/>
+    <path d="M60 154 L60 52" stroke="${rib}" stroke-width="3.5" fill="none" opacity=".75"/>
+  </svg>`;
+  return t.content.firstChild;
+}
+
+function render() {
+  const secs = state.secs;
+  const s = secs[state.active];
+  const shared = s.in.length > 1;
+  const others = s.in.filter(idx => idx !== 0);
+  const doneCount = secs.filter(x => x.st === 'done').length;
+  const totalItems = secs.reduce((sum, x) => sum + x.items.length, 0);
+  const progressPct = Math.round(((doneCount + secs.filter(x => x.st === 'working').length * 0.5) / secs.length) * 100);
+
+  crumbSection.textContent = s.t;
+
+  // Vine stage
+  const core = el('button', {
+    class: 'core-node',
+    type: 'button',
+    onClick: () => showToast('در نسخهٔ اصلی این دکمه به نمای کلی طرح بازمی‌گردد.')
+  },
+    el('span', { class: 'core-label' }, 'طرح فعال'),
+    el('span', { class: 'core-title' }, DESIGNS[0])
+  );
+
+  const vineNav = el('nav', { class: 'vine-nav', 'aria-label': 'بخش‌های طرح' },
+    ...secs.map((x, idx) => el('button', {
+      class: 'leaf-btn',
+      type: 'button',
+      'aria-current': idx === state.active ? 'true' : null,
+      onClick: () => { state.active = idx; saveState(); render(); }
+    },
+      leafSvg(x.st, x.in.length > 1, 26),
+      el('div', { class: 'leaf-meta' },
+        el('span', { class: 'leaf-name' }, x.t),
+        el('span', { class: 'leaf-sub' },
+          x.in.length > 1 ? el('span', { class: 'shared-dot', title: 'بخش مشترک' }) : null,
+          `${STATUS[x.st]} · ${x.items.length} مورد`
+        )
+      )
+    ))
+  );
+
+  const vineStage = el('section', { class: 'vine-stage', id: 'vineStage' }, core, vineNav);
+
+  // Main Card
+  const badgeClass = s.st === 'done' ? 'badge done' : s.st === 'working' ? 'badge working' : 'badge';
+
+  const head = el('div', { class: 'card-head' },
+    el('div', { class: 'title-wrap' },
+      el('div', { class: 'sec-title-row' },
+        el('h1', { class: 'sec-title' }, s.t),
+        el('span', { class: badgeClass }, STATUS[s.st]),
+        shared
+          ? el('span', { class: 'badge shared' }, `مشترک با ${others.map(i => DESIGNS[i]).join('، ')}`)
+          : el('span', { class: 'badge' }, 'ویژهٔ همین طرح')
+      )
+    ),
+    el('div', { class: 'row' },
+      el('span', { class: 'ltr', style: 'font-size:12px;color:var(--mut);' }, `section/${s.id}.md`)
+    )
+  );
+
+  const nameInput = el('input', {
+    type: 'text',
+    dir: 'auto',
+    placeholder: `نام مورد جدید (مثلاً ${EXAMPLES[s.t]?.split('،')[0] || 'مورد تازه'})`,
+    'aria-label': 'نام مورد تازه'
+  });
+
+  const descInput = el('input', {
+    type: 'text',
+    dir: 'auto',
+    placeholder: 'توضیح کوتاه یا مشخصات (اختیاری)',
+    'aria-label': 'توضیح کوتاه'
+  });
+
+  const addItem = () => {
+    const n = nameInput.value.trim();
+    if (!n) {
+      nameInput.focus();
+      showToast('ابتدا نام مورد را وارد کنید.');
+      return;
+    }
+    s.items.push({ n, d: descInput.value.trim() });
+    if (s.st === 'empty') s.st = 'working';
+    saveState();
+    render();
+    showToast(`«${n}» به ${s.t} اضافه شد.`);
+  };
+
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
+  descInput.addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
+
+  const itemsList = s.items.length
+    ? el('div', { class: 'items-list' },
+        ...s.items.map((it, idx) => el('div', { class: 'item-row' },
+          el('input', {
+            class: 'field name',
+            dir: 'auto',
+            value: it.n,
+            'aria-label': 'نام',
+            onChange: e => {
+              const v = e.target.value.trim();
+              if (v) { it.n = v; saveState(); showToast('ذخیره شد'); }
+              else { e.target.value = it.n; }
+            }
+          }),
+          el('input', {
+            class: 'field desc',
+            dir: 'auto',
+            placeholder: 'افزودن توضیح کوتاه...',
+            value: it.d,
+            'aria-label': 'توضیح',
+            onChange: e => {
+              it.d = e.target.value.trim();
+              saveState();
+              showToast('ذخیره شد');
+            }
+          }),
+          el('button', {
+            class: 'icon-btn',
+            type: 'button',
+            title: `حذف ${it.n}`,
+            'aria-label': `حذف ${it.n}`,
+            onClick: () => {
+              const removed = s.items.splice(idx, 1)[0];
+              saveState();
+              render();
+              showToast(`«${removed.n}» حذف شد.`);
+            }
+          }, '×')
+        ))
+      )
+    : el('div', { class: 'empty-state' },
+        `هنوز هیچ موردی در «${s.t}» ثبت نشده است.`,
+        el('br'),
+        `از کادر زیر اولین مورد را اضافه کنید؛ مثلاً: ${EXAMPLES[s.t] || 'نام و توضیح کوتاه'}.`
+      );
+
+  const addBar = el('div', { class: 'add-bar' },
+    nameInput,
+    descInput,
+    el('button', { class: 'btn primary', type: 'button', onClick: addItem }, '+ افزودن')
+  );
+
+  const body = el('div', { class: 'card-body' },
+    shared
+      ? el('div', { class: 'shared-alert' },
+          el('strong', null, 'بخش مشترک:'),
+          el('span', null, `هر تغییری در این بخش در همهٔ طرح‌هایی که از آن استفاده می‌کنند (${others.map(i => DESIGNS[i]).join('، ')}) اعمال می‌شود.`)
+        )
+      : null,
+    el('h2', { class: 'section-label' },
+      el('span', null, 'آنچه این بخش دارد'),
+      el('span', { class: 'count' }, `${s.items.length} مورد`)
+    ),
+    itemsList,
+    addBar
+  );
+
+  const mainCard = el('article', { class: 'card' }, head, body);
+
+  // Side Inspector Column
+  const statusCard = el('section', { class: 'side-card' },
+    el('h3', { class: 'side-title' }, 'وضعیت بخش'),
+    el('div', { class: 'seg', role: 'group', 'aria-label': 'وضعیت بخش' },
+      ...Object.entries(STATUS).map(([k, label]) => el('button', {
+        type: 'button',
+        'aria-pressed': s.st === k ? 'true' : 'false',
+        onClick: () => {
+          s.st = k;
+          saveState();
+          render();
+          showToast(`وضعیت به «${label}» تغییر کرد.`);
+        }
+      }, label))
+    )
+  );
+
+  const progressCard = el('section', { class: 'side-card' },
+    el('h3', { class: 'side-title' },
+      el('span', null, 'پیشرفت کل طرح'),
+      el('span', { style: 'color:var(--g);' }, `${progressPct}٪`)
+    ),
+    el('div', { class: 'progress-wrap' },
+      el('div', { class: 'progress-track' },
+        el('div', { class: 'progress-fill', style: `width:${progressPct}%` })
+      ),
+      el('div', { class: 'progress-stats' },
+        el('span', null, `${doneCount} از ${secs.length} بخش کامل`),
+        el('span', null, `${totalItems} مورد ثبت‌شده`)
+      )
+    )
+  );
+
+  const metaCard = el('section', { class: 'side-card' },
+    el('h3', { class: 'side-title' }, 'منبع و تعریف'),
+    el('div', { class: 'kv-list' },
+      el('div', { class: 'kv-row' },
+        el('span', null, 'پروژه'),
+        el('strong', null, el('bdi', { class: 'ltr' }, PROJECT.en))
+      ),
+      el('div', { class: 'kv-row' },
+        el('span', null, 'نوع بخش'),
+        el('strong', null, shared ? 'مشترک بین طرح‌ها' : 'ویژهٔ یک طرح')
+      ),
+      el('div', { class: 'kv-row' },
+        el('span', null, 'محل تعریف'),
+        el('strong', null, 'ایده‌پردازی')
+      )
+    ),
+    el('div', { style: 'font-size:12.5px;color:var(--mut);line-height:1.75;padding-top:4px;border-top:1px solid var(--line);' },
+      'نام و نوع بخش در فضای ایده‌پردازی تعریف شده است. تغییرات این صفحه به‌طور خودکار در مرورگر ذخیره می‌شوند.'
+    )
+  );
+
+  const workspace = el('section', { class: 'workspace' },
+    mainCard,
+    el('aside', { class: 'side-stack' }, statusCard, progressCard, metaCard)
+  );
+
+  app.replaceChildren(vineStage, workspace);
+  requestAnimationFrame(drawVines);
+}
+
+function drawVines() {
+  const stage = document.getElementById('vineStage');
+  if (!stage) return;
+  const old = stage.querySelector(':scope > svg.vine-svg');
+  if (old) old.remove();
+
+  const S = stage.getBoundingClientRect();
+  const C = stage.querySelector('.core-node').getBoundingClientRect();
+  const btns = [...stage.querySelectorAll('.leaf-btn')];
+  const narrow = window.innerWidth <= 680;
+  if (narrow || !btns.length) return;
+
+  const cx = C.left + C.width / 2 - S.left;
+  const cy = C.bottom - S.top - 2;
+  let paths = '';
+
+  btns.forEach((b, i) => {
+    const r = b.getBoundingClientRect();
+    const bx = r.left + r.width / 2 - S.left;
+    const by = r.top - S.top;
+    const k = (by - cy) * 0.58;
+    const active = i === state.active;
+    const stroke = active ? '#255233' : '#b7c8b2';
+    const sw = active ? 3.5 : 2;
+    paths += `<path d="M${cx} ${cy} C${cx} ${cy + k} ${bx} ${by - k} ${bx} ${by}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`;
+  });
+
+  const t = document.createElement('template');
+  t.innerHTML = `<svg class="vine-svg" width="${S.width}" height="${S.height}" fill="none" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;z-index:1;">${paths}</svg>`;
+  stage.prepend(t.content.firstChild);
+}
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  state = { active: 2, secs: structuredClone(DEFAULT_SECS) };
+  saveState();
+  render();
+  showToast('داده‌ها به حالت پیش‌فرض بازگردانده شدند.');
+});
+
+document.getElementById('btnIdeation').addEventListener('click', () => {
+  showToast('در نسخهٔ اصلی به فضای ایده‌پردازی (ADR-0031) منتقل می‌شوید.');
+});
+
+document.getElementById('btnHome').addEventListener('click', () => {
+  showToast('در نسخهٔ اصلی به صفحهٔ اصلی پروژه بازمی‌گردید.');
+});
+
+window.addEventListener('resize', drawVines);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawVines);
+render();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   partsOfDesign,
   sanitizeCells,
@@ -14,10 +14,7 @@ import {
   type Part,
 } from "./model";
 import { clampView, isOpen } from "./gates";
-import {
-  createInMemoryDesignIdeationPort,
-  type InMemoryDesignIdeationPort,
-} from "./inMemoryPort";
+import { createTauriDesignIdeationPort } from "./tauriPort";
 import {
   LOAD_ERROR_MESSAGE,
   TEXT_SAVE_DELAY_MS,
@@ -32,21 +29,6 @@ export interface DesignIdeationScreenProps {
   designId?: string;
   port?: DesignIdeationPort;
   onBack?: () => void;
-}
-
-let devPort: InMemoryDesignIdeationPort | null = null;
-let devPortProjectId = "";
-
-/** In-memory port used only for development when App has no real adapter yet. */
-export function getDevDesignIdeationPort(
-  projectId?: string
-): InMemoryDesignIdeationPort {
-  const project = projectId || "prj_dev";
-  if (!devPort || devPortProjectId !== project) {
-    devPort = createInMemoryDesignIdeationPort({ projectId: project });
-    devPortProjectId = project;
-  }
-  return devPort;
 }
 
 type WriteResult<T> = { ok: true; value: T } | { ok: false };
@@ -89,8 +71,11 @@ export function DesignIdeationScreen({
   port,
   onBack,
 }: DesignIdeationScreenProps) {
-  const activePort = port ?? getDevDesignIdeationPort(projectId);
-  const resolvedDesignId = designId ?? "dsn_dev";
+  const activeProjectId = projectId ?? "";
+  const activePort = useMemo(
+    () => port ?? createTauriDesignIdeationPort(activeProjectId),
+    [port, activeProjectId]
+  );
   const portRef = useRef<DesignIdeationPort>(activePort);
   portRef.current = activePort;
 
@@ -299,7 +284,7 @@ export function DesignIdeationScreen({
     return nextPart;
   }
 
-  // Initial load and explicit retry.
+  // Initial load, one-time legacy migration and explicit retry.
   useEffect(() => {
     let active = true;
     if (saveTimer.current !== null) {
@@ -319,7 +304,20 @@ export function DesignIdeationScreen({
 
     void (async () => {
       try {
-        const loaded = await activePort.getDesign(resolvedDesignId);
+        await activePort.migrate(activeProjectId);
+        let targetId = designId;
+        if (!targetId) {
+          const summaries = await activePort.listDesigns(activeProjectId);
+          if (summaries.length === 0) {
+            const created = await activePort.createDesign(activeProjectId, {
+              name: "طرح تازه",
+            });
+            targetId = created.id;
+          } else {
+            targetId = summaries[0].id;
+          }
+        }
+        const loaded = await activePort.getDesign(targetId);
         const [allParts, allDesigns] = await Promise.all([
           activePort.listParts(loaded.projectId),
           activePort.listDesigns(loaded.projectId),
@@ -352,7 +350,7 @@ export function DesignIdeationScreen({
     return () => {
       active = false;
     };
-  }, [activePort, resolvedDesignId, reloadKey]);
+  }, [activePort, activeProjectId, designId, reloadKey]);
 
   // Refresh on external changes, never clobbering unsaved or failed local data.
   useEffect(() => {
@@ -361,9 +359,10 @@ export function DesignIdeationScreen({
       if (!current || event.projectId !== current.projectId) return;
       if (writingCount.current > 0) return;
       if (hasDirtyLocal()) return;
+      const currentId = current.id;
       void (async () => {
         try {
-          const fresh = await activePort.getDesign(resolvedDesignId);
+          const fresh = await activePort.getDesign(currentId);
           const [freshParts, freshDesigns] = await Promise.all([
             activePort.listParts(fresh.projectId),
             activePort.listDesigns(fresh.projectId),
@@ -395,7 +394,7 @@ export function DesignIdeationScreen({
       })();
     });
     return unsubscribe;
-  }, [activePort, resolvedDesignId]);
+  }, [activePort]);
 
   // Flush pending text saves when leaving the page.
   useEffect(() => {

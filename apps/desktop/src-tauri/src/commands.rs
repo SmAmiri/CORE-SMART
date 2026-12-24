@@ -1,5 +1,9 @@
 use std::path::PathBuf;
 
+use coresmart_core::design_ideation::{
+    Design, DesignPatch, DesignSummary, ItemPatch, MigrationReport, NewDesignInput, NewItemInput,
+    NewPartInput, Part as DesignPart, PartPatch,
+};
 use coresmart_core::outline::{Outline, OutlinePlan, OutlineStore};
 use coresmart_core::workshop::{
     CompareRow, Idea, NextWork, NoteKey, Part, RankedIdea, SectionKey, Workshop,
@@ -21,6 +25,7 @@ use crate::projects::{
 };
 use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
+use crate::design_ideation::{self, IdeationError};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
 use crate::workshop::{self, ReportLabels, WorkshopConversion};
 use crate::workspace::{self, HubView, RecentWorkspace};
@@ -714,3 +719,155 @@ pub fn workshop_instruction_text(
 ) -> std::result::Result<String, String> {
     workshop::instruction_text(&workspace::data_dir(), &project_id, &prefix, labels)
 }
+
+/// Migrate legacy outline plans/sections once, with a byte-for-byte backup
+/// and old-to-new id mapping. Safe to call again: existing data is a no-op.
+#[tauri::command]
+pub fn design_ideation_migrate(
+    project_id: String,
+) -> std::result::Result<MigrationReport, IdeationError> {
+    design_ideation::migrate(&workspace::data_dir(), &project_id)
+}
+
+/// List the design summaries of one registered project.
+#[tauri::command]
+pub fn design_ideation_list_designs(
+    project_id: String,
+) -> std::result::Result<Vec<DesignSummary>, IdeationError> {
+    design_ideation::list_designs(&workspace::data_dir(), &project_id)
+}
+
+/// Read one design with derived `partIds`; reading creates no file.
+#[tauri::command]
+pub fn design_ideation_get_design(
+    project_id: String,
+    design_id: String,
+) -> std::result::Result<Design, IdeationError> {
+    design_ideation::get_design(&workspace::data_dir(), &project_id, &design_id)
+}
+
+/// Create one design in the registered project.
+#[tauri::command]
+pub fn design_ideation_create_design(
+    project_id: String,
+    input: NewDesignInput,
+) -> std::result::Result<Design, IdeationError> {
+    design_ideation::create_design(&workspace::data_dir(), &project_id, input)
+}
+
+/// Validate and save the supplied editable fields of one design.
+#[tauri::command]
+pub fn design_ideation_update_design(
+    project_id: String,
+    design_id: String,
+    patch: DesignPatch,
+) -> std::result::Result<Design, IdeationError> {
+    design_ideation::update_design(&workspace::data_dir(), &project_id, &design_id, patch)
+}
+
+/// Delete one design and remove only its id from part membership.
+#[tauri::command]
+pub fn design_ideation_delete_design(
+    project_id: String,
+    design_id: String,
+) -> std::result::Result<(), IdeationError> {
+    design_ideation::delete_design(&workspace::data_dir(), &project_id, &design_id)
+}
+
+/// List all parts of a project; membership lives in `usedByDesignIds`.
+#[tauri::command]
+pub fn design_ideation_list_parts(
+    project_id: String,
+) -> std::result::Result<Vec<DesignPart>, IdeationError> {
+    design_ideation::list_parts(&workspace::data_dir(), &project_id)
+}
+
+/// Read one part by id.
+#[tauri::command]
+pub fn design_ideation_get_part(
+    project_id: String,
+    part_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::get_part(&workspace::data_dir(), &project_id, &part_id)
+}
+
+/// Create a dedicated part and return its stored record.
+#[tauri::command]
+pub fn design_ideation_create_part(
+    project_id: String,
+    design_id: String,
+    input: NewPartInput,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::create_part(&workspace::data_dir(), &project_id, &design_id, input)
+}
+
+/// Update a dedicated part's name and role.
+#[tauri::command]
+pub fn design_ideation_update_part(
+    project_id: String,
+    part_id: String,
+    patch: PartPatch,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::update_part(&workspace::data_dir(), &project_id, &part_id, patch)
+}
+
+/// Attach an existing project part to a design.
+#[tauri::command]
+pub fn design_ideation_attach_part(
+    project_id: String,
+    design_id: String,
+    part_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::attach_part(&workspace::data_dir(), &project_id, &design_id, &part_id)
+}
+
+/// Detach a part from one design and drop that design's cells for it.
+#[tauri::command]
+pub fn design_ideation_detach_part(
+    project_id: String,
+    design_id: String,
+    part_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::detach_part(&workspace::data_dir(), &project_id, &design_id, &part_id)
+}
+
+/// Delete a dedicated (non-shared) part and its matrix cells.
+#[tauri::command]
+pub fn design_ideation_delete_part(
+    project_id: String,
+    part_id: String,
+) -> std::result::Result<(), IdeationError> {
+    design_ideation::delete_part(&workspace::data_dir(), &project_id, &part_id)
+}
+
+/// Add an item to a part; the first item moves an empty part to working.
+#[tauri::command]
+pub fn design_ideation_add_item(
+    project_id: String,
+    part_id: String,
+    input: NewItemInput,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::add_item(&workspace::data_dir(), &project_id, &part_id, input)
+}
+
+/// Update supplied item fields, preserving hidden kind/done fields.
+#[tauri::command]
+pub fn design_ideation_update_item(
+    project_id: String,
+    part_id: String,
+    item_id: String,
+    patch: ItemPatch,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::update_item(&workspace::data_dir(), &project_id, &part_id, &item_id, patch)
+}
+
+/// Delete one item from a part.
+#[tauri::command]
+pub fn design_ideation_delete_item(
+    project_id: String,
+    part_id: String,
+    item_id: String,
+) -> std::result::Result<(), IdeationError> {
+    design_ideation::delete_item(&workspace::data_dir(), &project_id, &part_id, &item_id)
+}
+

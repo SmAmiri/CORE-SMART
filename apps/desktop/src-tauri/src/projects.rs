@@ -426,6 +426,10 @@ pub fn reconnect(
         // copied to the new identity only when none exists there yet.
         coresmart_core::workshop::copy_for_move(data_dir, &old_hash, &hash)
             .map_err(|_| ProjectError::CopyFailed)?;
+        // The project's design ideation document travels the same way
+        // (ADR-0038): copied to the new identity only when none exists yet.
+        coresmart_core::design_ideation::copy_for_move(data_dir, &old_hash, &hash)
+            .map_err(|_| ProjectError::CopyFailed)?;
     }
     let view = open_view(data_dir, &root)?;
     let entry = &mut registry.projects[index];
@@ -1109,6 +1113,37 @@ file = "control/tasks.md"
         assert_eq!(
             open_saved(&data, &added.project.id),
             Err(ProjectError::FolderMissing)
+        );
+    }
+
+    #[test]
+    fn reconnecting_a_moved_folder_copies_design_ideation_when_none_exists_yet() {
+        let data = temp();
+        let root = project("Alpha");
+        let added = add_existing(&data, &root, true).expect("add");
+        let mut old_store = coresmart_core::design_ideation::DesignIdeationStore::new(&data, &root)
+            .expect("old store");
+        let design = old_store
+            .create_design(
+                &added.project.id,
+                coresmart_core::design_ideation::NewDesignInput {
+                    name: "طرح آزمون".to_string(),
+                    ..Default::default()
+                },
+            )
+            .expect("design");
+        let moved = root.parent().expect("parent").join("Alpha-moved");
+        fs::rename(&root, &moved).expect("move");
+        reconnect(&data, &added.project.id, &moved, true).expect("reconnect");
+        let new_store = coresmart_core::design_ideation::DesignIdeationStore::new(&data, &moved)
+            .expect("new store");
+        assert_eq!(
+            new_store.get_design(&design.id).expect("load").name,
+            "طرح آزمون"
+        );
+        assert_eq!(
+            old_store.get_design(&design.id).expect("old kept").name,
+            "طرح آزمون"
         );
     }
 

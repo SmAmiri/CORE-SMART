@@ -3,6 +3,7 @@ mod cockpit;
 mod commands;
 mod dashboard;
 mod decision;
+mod design_ideation;
 mod m7;
 mod onboard;
 mod projects;
@@ -61,6 +62,22 @@ pub fn run() {
             commands::workshop_export_report,
             commands::workshop_report,
             commands::workshop_instruction_text,
+            commands::design_ideation_migrate,
+            commands::design_ideation_list_designs,
+            commands::design_ideation_get_design,
+            commands::design_ideation_create_design,
+            commands::design_ideation_update_design,
+            commands::design_ideation_delete_design,
+            commands::design_ideation_list_parts,
+            commands::design_ideation_get_part,
+            commands::design_ideation_create_part,
+            commands::design_ideation_update_part,
+            commands::design_ideation_attach_part,
+            commands::design_ideation_detach_part,
+            commands::design_ideation_delete_part,
+            commands::design_ideation_add_item,
+            commands::design_ideation_update_item,
+            commands::design_ideation_delete_item,
             commands::cockpit_view,
             commands::dashboard_view,
             commands::board_view,

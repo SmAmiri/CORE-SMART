@@ -18,6 +18,8 @@ import {
   type Item,
   type ItemKind,
   type ItemPatch,
+  type MigrationReport,
+  type NewDesignInput,
   type NewItemInput,
   type NewPartInput,
   type Part,
@@ -29,6 +31,7 @@ import {
 const ITEM_KINDS: ItemKind[] = ["task", "decision", "question"];
 
 const ID_PREFIX: Record<IdKind, string> = {
+  dsn: "dsn_",
   cap: "cap_",
   var: "var_",
   prt: "prt_",
@@ -209,6 +212,64 @@ export class InMemoryDesignIdeationPort implements DesignIdeationPort {
     return this.listDesignsSync(projectId);
   }
 
+  async migrate(projectId: string): Promise<MigrationReport> {
+    return {
+      migrated: false,
+      backupDir: null,
+      mapping: { projectId, plans: {}, sections: {} },
+      warnings: [],
+    };
+  }
+
+  async createDesign(
+    projectId: string,
+    input: NewDesignInput
+  ): Promise<Design> {
+    const name = input.name.trim();
+    if (!name) throw new DesignIdeationError("design-name-empty");
+    if (isDesignNameTaken(this.listDesignsSync(projectId), name)) {
+      throw new DesignIdeationError("design-name-duplicate");
+    }
+    const timestamp = new Date().toISOString();
+    const design: Design = {
+      ...emptyDesign({
+        id: this.newId("dsn"),
+        projectId,
+        name,
+      }),
+      product: input.product ?? "",
+      need: input.need ?? "",
+      form: input.form ?? "",
+      description: input.description ?? "",
+      status: input.status ?? "ideation",
+      originIdeaId: input.originIdeaId ?? null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    this.designs.push(design);
+    this.emit({
+      projectId,
+      designId: design.id,
+      kind: "design",
+    });
+    return this.withDerived(design);
+  }
+
+  async deleteDesign(designId: string): Promise<void> {
+    const design = this.requireDesign(designId);
+    this.designs = this.designs.filter((item) => item.id !== design.id);
+    for (const part of this.parts) {
+      part.usedByDesignIds = part.usedByDesignIds.filter(
+        (id) => id !== design.id
+      );
+    }
+    this.emit({
+      projectId: design.projectId,
+      designId: design.id,
+      kind: "design",
+    });
+  }
+
   async listParts(projectId: string): Promise<Part[]> {
     return this.parts
       .filter((part) => part.projectId === projectId)
@@ -333,6 +394,7 @@ export class InMemoryDesignIdeationPort implements DesignIdeationPort {
     if (input.kind !== undefined) item.kind = input.kind;
     if (input.done !== undefined) item.done = input.done;
     part.items.push(item);
+    if (part.status === "empty") part.status = "working";
     part.updatedAt = new Date().toISOString();
     this.emit({
       projectId: part.projectId,

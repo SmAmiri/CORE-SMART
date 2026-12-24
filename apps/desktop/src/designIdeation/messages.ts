@@ -24,6 +24,12 @@ const ERROR_TEXT: Record<string, string> = {
   "item-not-found": "مورد پیدا نشد.",
   "item-name-empty": "متن مورد نمی‌تواند خالی باشد.",
   "item-kind-invalid": "نوع مورد معتبر نیست.",
+  "design-ideation-invalid": "دادهٔ ذخیره‌شدهٔ ایده‌پردازی طرح معتبر نیست.",
+  "design-ideation-encode": "ذخیرهٔ داده‌های طرح ناموفق بود.",
+  "migration-source-invalid": "دادهٔ قدیمی برای انتقال معتبر نیست.",
+  "migration-conflict": "انتقال دادهٔ قدیمی به‌دلیل تضاد نام ممکن نشد.",
+  "backup-failed": "پشتیبان‌گیری پیش از انتقال ناموفق بود.",
+  io: "دسترسی به داده‌های طرح ممکن نشد.",
 };
 
 export const SAVE_ERROR_MESSAGE =
