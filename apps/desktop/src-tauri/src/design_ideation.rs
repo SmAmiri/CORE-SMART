@@ -38,10 +38,7 @@ fn root_for(data_dir: &Path, project_id: &str) -> Result<PathBuf, IdeationError>
         .map_err(|error| IdeationError::new(error.code(), error.to_string()))
 }
 
-fn store_for(
-    data_dir: &Path,
-    project_id: &str,
-) -> Result<DesignIdeationStore, IdeationError> {
+fn store_for(data_dir: &Path, project_id: &str) -> Result<DesignIdeationStore, IdeationError> {
     let root = root_for(data_dir, project_id)?;
     DesignIdeationStore::new(data_dir, &root)
         .map_err(|error| IdeationError::new(design_ideation_error_code(&error), error.to_string()))
@@ -116,11 +113,7 @@ pub fn list_parts(data_dir: &Path, project_id: &str) -> Result<Vec<Part>, Ideati
         .map_err(|error| IdeationError::new(design_ideation_error_code(&error), error.to_string()))
 }
 
-pub fn get_part(
-    data_dir: &Path,
-    project_id: &str,
-    part_id: &str,
-) -> Result<Part, IdeationError> {
+pub fn get_part(data_dir: &Path, project_id: &str, part_id: &str) -> Result<Part, IdeationError> {
     let store = store_for(data_dir, project_id)?;
     store
         .get_part(part_id)
@@ -175,11 +168,7 @@ pub fn detach_part(
         .map_err(|error| IdeationError::new(design_ideation_error_code(&error), error.to_string()))
 }
 
-pub fn delete_part(
-    data_dir: &Path,
-    project_id: &str,
-    part_id: &str,
-) -> Result<(), IdeationError> {
+pub fn delete_part(data_dir: &Path, project_id: &str, part_id: &str) -> Result<(), IdeationError> {
     let mut store = store_for(data_dir, project_id)?;
     store
         .delete_part(part_id)
@@ -242,7 +231,9 @@ pub fn add_sub_part(
     part_id: &str,
     input: NewSubPartInput,
 ) -> Result<Part, IdeationError> {
-    with_store(data_dir, project_id, |store| store.add_sub_part(part_id, input))
+    with_store(data_dir, project_id, |store| {
+        store.add_sub_part(part_id, input)
+    })
 }
 
 pub fn update_sub_part(

@@ -18,6 +18,7 @@ use ts_rs::TS;
 use crate::board::{self, BoardView};
 use crate::cockpit::{self, CockpitView};
 use crate::decision::{self, CellDiffView, DecisionTarget, ProposalView};
+use crate::design_ideation::{self, IdeationError};
 use crate::m7::{self, CompanionAnswer, DecisionMemoryView, SessionView};
 use crate::onboard::{
     self, BoardProfileMapping, OnboardReport, ProfileSetupView, StatusPreview, TableSelection,
@@ -27,7 +28,6 @@ use crate::projects::{
 };
 use crate::review::{self, GitIndicator, ReviewQueue};
 use crate::search::{self, SearchView};
-use crate::design_ideation::{self, IdeationError};
 use crate::wizard::{self, BindingInput, ManifestDraft, PackChoice};
 use crate::workshop::{self, ReportLabels, WorkshopConversion};
 use crate::workspace::{self, HubView, RecentWorkspace};
@@ -929,12 +929,7 @@ pub fn design_ideation_delete_sub_part(
     part_id: String,
     sub_part_id: String,
 ) -> std::result::Result<DesignPart, IdeationError> {
-    design_ideation::delete_sub_part(
-        &workspace::data_dir(),
-        &project_id,
-        &part_id,
-        &sub_part_id,
-    )
+    design_ideation::delete_sub_part(&workspace::data_dir(), &project_id, &part_id, &sub_part_id)
 }
 
 /// Set manual status when no tasks exist in the selected scope.
@@ -1235,4 +1230,3 @@ pub fn design_ideation_delete_link(
         &link_id,
     )
 }
-

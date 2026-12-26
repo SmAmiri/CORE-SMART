@@ -19,8 +19,8 @@ pub mod audit;
 pub mod board;
 pub mod cockpit;
 pub mod dashboard;
-pub mod design_ideation;
 pub mod decision_memory;
+pub mod design_ideation;
 pub mod error;
 pub mod field;
 pub mod folder_board;
@@ -64,16 +64,16 @@ pub use cockpit::{
 pub use dashboard::{
     build as build_dashboard, DashboardView, FieldLevel, LevelList, LevelRow, RelatedFile,
 };
+pub use decision_memory::{build as build_decision_memory, DecisionMemoryView, DecisionRecord};
 pub use design_ideation::{
     design_ideation_error_code, Capability, CapabilityStatus, CloseTaskInput, Decision,
     DecisionPatch, Design, DesignIdeationStore, DesignPatch, DesignStatus, DesignSummary, DocLink,
     Item, ItemKind, ItemPatch, LinkPatch, LinkRole, MigrationMapping, MigrationReport,
     NewDecisionInput, NewDesignInput, NewItemInput, NewLinkInput, NewPartInput, NewProblemInput,
     NewSubPartInput, NewTaskInput, PartPatch, PartStatus, Problem, ProblemPatch, SubPart,
-    SubPartPatch, Task, TaskPatch, Verdict, Variant, VariantCell, DESIGN_IDEATION_DIR,
+    SubPartPatch, Task, TaskPatch, Variant, VariantCell, Verdict, DESIGN_IDEATION_DIR,
     DESIGN_IDEATION_VERSION, LEGACY_DESIGN_IDEATION_VERSION,
 };
-pub use decision_memory::{build as build_decision_memory, DecisionMemoryView, DecisionRecord};
 pub use error::{Error, Result};
 pub use folder_board::build as build_folder_board;
 pub use frontmatter::{parse as parse_frontmatter, FrontMatter};

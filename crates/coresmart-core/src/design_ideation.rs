@@ -110,18 +110,13 @@ pub struct Item {
 }
 
 /// Part/subpart status, separate from the items and tasks on it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PartStatus {
+    #[default]
     Empty,
     Working,
     Done,
-}
-
-impl Default for PartStatus {
-    fn default() -> Self {
-        Self::Empty
-    }
 }
 
 /// Verdict of a task after closing it.
@@ -718,8 +713,9 @@ impl DesignIdeationStore {
             .join(DESIGN_IDEATION_BACKUPS_DIR)
             .join(&self.hash)
             .join(new_id());
-        fs::create_dir_all(&backup_dir)
-            .map_err(|source| Error::DesignIdeationBackup(backup_dir.display().to_string(), source))?;
+        fs::create_dir_all(&backup_dir).map_err(|source| {
+            Error::DesignIdeationBackup(backup_dir.display().to_string(), source)
+        })?;
         let backup_path = backup_dir.join("design-ideation.json");
         if let Err(source) = fs::write(&backup_path, source_bytes) {
             let _ = fs::remove_dir_all(&backup_dir);
@@ -1092,12 +1088,7 @@ impl DesignIdeationStore {
         })
     }
 
-    pub fn update_item(
-        &mut self,
-        part_id: &str,
-        item_id: &str,
-        patch: ItemPatch,
-    ) -> Result<Part> {
+    pub fn update_item(&mut self, part_id: &str, item_id: &str, patch: ItemPatch) -> Result<Part> {
         self.update_item_at(part_id, item_id, patch, None)
     }
 
@@ -1936,9 +1927,7 @@ impl DesignIdeationStore {
         let mut warnings = Vec::new();
         for plan in &outline.plans {
             let design_id = new_prefixed_id("dsn");
-            mapping
-                .plans
-                .insert(plan.id.clone(), design_id.clone());
+            mapping.plans.insert(plan.id.clone(), design_id.clone());
             warnings.push(format!(
                 "originIdeaId unknown for legacy plan `{}` (design {design_id}); stored null",
                 plan.id
@@ -2226,9 +2215,7 @@ fn check_id<'a>(
         )));
     }
     if !all_ids.insert(id) {
-        return Err(Error::DesignIdeationInvalid(format!(
-            "duplicate id `{id}`"
-        )));
+        return Err(Error::DesignIdeationInvalid(format!("duplicate id `{id}`")));
     }
     Ok(())
 }
@@ -2277,10 +2264,7 @@ fn validate_entries<'a>(
         }
         match task.verdict {
             Some(Verdict::Pass) => {
-                if !task.done
-                    || task.result.trim().is_empty()
-                    || task.evidence.trim().is_empty()
-                {
+                if !task.done || task.result.trim().is_empty() || task.evidence.trim().is_empty() {
                     return Err(Error::DesignIdeationInvalid(format!(
                         "task `{}` has an invalid pass verdict",
                         task.id
@@ -2372,10 +2356,7 @@ fn validate_document(document: &StoreDocument) -> Result<()> {
                 design.id
             )));
         }
-        if !project_names.insert((
-            design.project_id.clone(),
-            normalized_name(&design.name),
-        )) {
+        if !project_names.insert((design.project_id.clone(), normalized_name(&design.name))) {
             return Err(Error::DesignIdeationInvalid(format!(
                 "duplicate design name `{}` in project",
                 design.name
@@ -2642,8 +2623,6 @@ fn copy_file_atomic(from: &Path, to: &Path) -> Result<()> {
     }
     Ok(())
 }
-
-
 
 #[cfg(test)]
 mod tests {
@@ -2939,7 +2918,11 @@ mod tests {
         assert_eq!(reduced.cells[0].variant_id, variant_b);
 
         store.delete_part(&part.id).expect("delete part");
-        assert!(store.get_design(&design.id).expect("design").cells.is_empty());
+        assert!(store
+            .get_design(&design.id)
+            .expect("design")
+            .cells
+            .is_empty());
     }
 
     #[test]
@@ -2964,10 +2947,7 @@ mod tests {
             .expect("section");
         let source_path = data
             .join(OUTLINES_DIR)
-            .join(format!(
-                "{}.json",
-                workspace_id(&root).expect("hash")
-            ));
+            .join(format!("{}.json", workspace_id(&root).expect("hash")));
         let source_before = fs::read(&source_path).expect("source");
 
         let mut store = store_in(&data, &root);
@@ -2975,18 +2955,13 @@ mod tests {
         assert!(report.migrated);
         assert_eq!(report.warnings.len(), 2);
         let backup_dir = PathBuf::from(report.backup_dir.clone().expect("backup dir"));
-        assert!(backup_dir.starts_with(
-            data.join(BACKUPS_DIR)
-                .join(DESIGN_IDEATION_BACKUPS_DIR)
-        ));
+        assert!(backup_dir.starts_with(data.join(BACKUPS_DIR).join(DESIGN_IDEATION_BACKUPS_DIR)));
         assert_eq!(
             fs::read(backup_dir.join("outline.json")).expect("backup outline"),
             source_before
         );
-        let mapping_text =
-            fs::read_to_string(backup_dir.join("mapping.json")).expect("mapping");
-        let mapping: MigrationMapping =
-            serde_json::from_str(&mapping_text).expect("mapping json");
+        let mapping_text = fs::read_to_string(backup_dir.join("mapping.json")).expect("mapping");
+        let mapping: MigrationMapping = serde_json::from_str(&mapping_text).expect("mapping json");
         assert_eq!(mapping, report.mapping);
         assert_eq!(mapping.plans.len(), 2);
         assert_eq!(mapping.sections.len(), 2);
@@ -3001,14 +2976,8 @@ mod tests {
         assert_eq!(first_design.description, "خلاصهٔ اول");
         assert_eq!(first_design.status, Some(DesignStatus::Ideation));
         assert_eq!(first_design.origin_idea_id, None);
-        assert_eq!(
-            mapping.plans.get(&first_plan.id),
-            Some(&first_design.id)
-        );
-        assert_eq!(
-            mapping.plans.get(&second_plan.id),
-            Some(&second_design.id)
-        );
+        assert_eq!(mapping.plans.get(&first_plan.id), Some(&first_design.id));
+        assert_eq!(mapping.plans.get(&second_plan.id), Some(&second_design.id));
 
         let parts = store.list_parts("prj_1").expect("parts");
         assert_eq!(parts.len(), 2);
@@ -3099,9 +3068,7 @@ mod tests {
         let old_hash = store.hash.clone();
 
         copy_for_move(&data, &old_hash, "new_hash").expect("copy");
-        let destination = data
-            .join(DESIGN_IDEATION_DIR)
-            .join("new_hash.json");
+        let destination = data.join(DESIGN_IDEATION_DIR).join("new_hash.json");
         assert_eq!(fs::read(&destination).expect("dest"), source_bytes);
         assert_eq!(fs::read(store.path()).expect("source kept"), source_bytes);
 
@@ -3110,9 +3077,7 @@ mod tests {
         assert_eq!(fs::read(&destination).expect("dest"), b"existing");
         assert_eq!(store.get_design(&design.id).expect("design").name, "طرح");
 
-        let missing = data
-            .join(DESIGN_IDEATION_DIR)
-            .join("never_hash.json");
+        let missing = data.join(DESIGN_IDEATION_DIR).join("never_hash.json");
         copy_for_move(&data, "never_hash", "other_hash").expect("missing source");
         assert!(!missing.exists());
     }
@@ -3363,10 +3328,7 @@ mod tests {
             .expect("close pass");
         assert!(closed_c.sub_parts[0].tasks[0].done);
         assert!(!closed_c.sub_parts[0].tasks[0].current);
-        assert_eq!(
-            closed_c.sub_parts[0].tasks[0].verdict,
-            Some(Verdict::Pass)
-        );
+        assert_eq!(closed_c.sub_parts[0].tasks[0].verdict, Some(Verdict::Pass));
         assert_eq!(closed_c.effective_status(), PartStatus::Working);
         assert!(matches!(
             store.set_current_task(&part.id, &task_c, Some(&sub_id)),
@@ -3494,11 +3456,7 @@ mod tests {
 
         // Reorder accepts every task id exactly once.
         assert!(matches!(
-            store.reorder_tasks(
-                &part.id,
-                vec![task_a.clone(), task_a.clone()],
-                None,
-            ),
+            store.reorder_tasks(&part.id, vec![task_a.clone(), task_a.clone()], None,),
             Err(Error::ReorderInvalid(_))
         ));
         let reordered = store
@@ -3550,7 +3508,10 @@ mod tests {
         assert_eq!(linked.links.len(), 1);
         assert_eq!(linked.links[0].role, LinkRole::Work);
         assert_eq!(linked.links[0].target, "note.md");
-        assert_eq!(fs::read(root.join("note.md")).expect("note after"), before_note);
+        assert_eq!(
+            fs::read(root.join("note.md")).expect("note after"),
+            before_note
+        );
         let after_entries: Vec<_> = fs::read_dir(&root)
             .expect("root dir")
             .map(|entry| entry.expect("entry").file_name())
@@ -3601,7 +3562,9 @@ mod tests {
             .delete_link(&part.id, &link_id, None)
             .expect("delete link");
         assert!(deleted.links.is_empty());
-        assert_eq!(fs::read(root.join("note.md")).expect("note final"), before_note);
+        assert_eq!(
+            fs::read(root.join("note.md")).expect("note final"),
+            before_note
+        );
     }
-
 }

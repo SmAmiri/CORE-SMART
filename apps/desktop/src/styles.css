@@ -916,7 +916,7 @@ ul {
   display: block;
   color: var(--mute);
   direction: ltr;
-  text-align: right;
+  text-align: end;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1020,7 +1020,7 @@ ul {
   min-width: 0;
   margin: 0;
   direction: ltr;
-  text-align: left;
+  text-align: start;
 }
 
 .startpage-err {
