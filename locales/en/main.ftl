@@ -508,3 +508,4 @@ workshop-note-saved = Note saved.
 workshop-discard-unsaved = Unsaved text will be lost. Continue?
 outline-error-load = The home data could not be read.
 outline-error-save = Not saved; the previous data is unchanged.
+build-stamp-label = Build

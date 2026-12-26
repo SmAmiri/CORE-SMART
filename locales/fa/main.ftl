@@ -509,3 +509,4 @@ workshop-note-saved = نظر ذخیره شد.
 workshop-discard-unsaved = متن ذخیره‌نشده از بین می‌رود. ادامه می‌دهی؟
 outline-error-load = نمی‌توان داده‌های صفحهٔ اصلی را خواند.
 outline-error-save = ذخیره نشد؛ داده‌های قبلی تغییری نکردند.
+build-stamp-label = ساخت

@@ -16,6 +16,7 @@ import type { PackChoice } from "./generated/PackChoice";
 import { getBoard } from "./board";
 import { BoardPanel } from "./BoardPanel";
 import { BoardSetup } from "./BoardSetup";
+import { BuildStamp } from "./BuildStamp";
 import {
   ProjectStartCard,
   ProjectsScreen,
@@ -1963,6 +1964,7 @@ export function App() {
           onUpdateStart={(start) => handleUpdateStart(active.opened.project, start)}
         />
       )}
+      <BuildStamp locale={locale} />
     </main>
   );
 }

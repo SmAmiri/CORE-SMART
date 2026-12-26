@@ -1934,3 +1934,25 @@ ul {
     transition: none;
   }
 }
+
+/*
+ * Build stamp: which commit this binary came from, and when it was built. It is
+ * a technical value, so it stays quiet, monospace and out of the way at the
+ * bottom of the shell in both directions.
+ */
+.build-stamp {
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  margin-block-start: 2.5rem;
+  padding-inline: 1.5rem;
+  padding-block-start: 0.6rem;
+  border-block-start: 1px solid var(--line);
+  color: var(--mute);
+  opacity: 0.8;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.build-stamp-label {
+  opacity: 0.85;
+}
