@@ -1,0 +1,322 @@
+#!/usr/bin/env bash
+# Download and run the latest CORE-SMART test pre-release for one branch.
+# The app is launched with isolated data/XDG directories; neither ~/.local/bin
+# nor the normal CORE-SMART data directory is modified.
+set -euo pipefail
+
+REPO="${CORESMART_TEST_REPO:-SmAmiri/CORE-SMART}"
+BASE="${CORESMART_TEST_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/coresmart-test}"
+API="https://api.github.com/repos/$REPO"
+USER_AGENT="coresmart-test-branch"
+
+usage() {
+  cat <<'EOF'
+Usage: test-branch <branch> [--download-only]
+
+Fetch the newest test pre-release for <branch> from SmAmiri/CORE-SMART,
+check its SHA-256, and launch it in an isolated environment.
+
+The run gets its own CORESMART_DATA_DIR and XDG_DATA_HOME / XDG_CONFIG_HOME /
+XDG_CACHE_HOME / XDG_STATE_HOME. The normal CORE-SMART data, WebKit profile,
+and ~/.local/bin/coresmart-desktop are not touched.
+
+Options:
+  --download-only  fetch and verify the binary, but do not launch it
+  -h, --help       show this help
+
+Environment:
+  CORESMART_TEST_REPO  GitHub repository (default: SmAmiri/CORE-SMART)
+  CORESMART_TEST_HOME  cache, isolated runs and logs
+                       (default: ${XDG_DATA_HOME:-$HOME/.local/share}/coresmart-test)
+
+Run logs stay under $CORESMART_TEST_HOME/logs/.
+EOF
+}
+
+BRANCH=""
+DOWNLOAD_ONLY=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --download-only)
+      DOWNLOAD_ONLY=1
+      ;;
+    -*)
+      echo "unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      if [ -n "$BRANCH" ]; then
+        echo "only one branch may be given" >&2
+        usage >&2
+        exit 2
+      fi
+      BRANCH="$1"
+      ;;
+  esac
+  shift
+done
+
+if [ -z "$BRANCH" ]; then
+  usage >&2
+  exit 2
+fi
+BRANCH="${BRANCH#refs/heads/}"
+case "$BRANCH" in
+  *[[:space:]]*)
+    echo "invalid branch name" >&2
+    exit 2
+    ;;
+esac
+
+for tool in curl python3 sha256sum tee find sort xargs cmp date mkdir mktemp mv chmod diff; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "missing required command: $tool" >&2
+    exit 1
+  fi
+done
+
+slug=$(python3 -c 'import re, sys; s = re.sub(r"[^A-Za-z0-9._-]+", "-", sys.argv[1]).strip("-"); print(s or "branch")' "$BRANCH")
+stamp=$(date +%Y%m%d-%H%M%S)
+log_dir="$BASE/logs"
+mkdir -p "$BASE/runs" "$log_dir"
+run_dir=$(mktemp -d "$BASE/runs/$stamp-$slug.XXXXXX")
+LOG="$log_dir/test-$slug-$stamp.log"
+suffix=2
+while [ -e "$LOG" ]; do
+  LOG="$log_dir/test-$slug-$stamp-$suffix.log"
+  suffix=$((suffix + 1))
+done
+
+exec > >(tee "$LOG") 2>&1
+
+echo "CORE-SMART test run"
+echo "  requested branch: $BRANCH"
+echo "  repository:       $REPO"
+echo "  log:              $LOG"
+echo "Fetching pre-release list..."
+
+if ! releases_json=$(curl -fsSL --retry 2 --retry-delay 2 \
+  -H "Accept: application/vnd.github+json" \
+  -H "User-Agent: $USER_AGENT" \
+  "$API/releases?per_page=100"); then
+  echo "Could not read releases from GitHub. Check the network and retry." >&2
+  exit 1
+fi
+
+set +e
+selection=$(
+  printf '%s' "$releases_json" | python3 -c '
+import json, re, sys
+
+branch = sys.argv[1]
+try:
+    releases = json.load(sys.stdin)
+except Exception as exc:
+    print("invalid GitHub API response: %s" % exc, file=sys.stderr)
+    sys.exit(1)
+if not isinstance(releases, list):
+    print("GitHub API did not return a release list", file=sys.stderr)
+    sys.exit(1)
+
+releases.sort(key=lambda r: r.get("published_at") or r.get("created_at") or "", reverse=True)
+marker = re.compile(r"<!--\s*coresmart-test\s*(\{.*?\})\s*-->", re.S)
+for rel in releases:
+    if rel.get("draft") or not rel.get("prerelease"):
+        continue
+    match = marker.search(rel.get("body") or "")
+    if not match:
+        continue
+    try:
+        meta = json.loads(match.group(1))
+    except Exception:
+        continue
+    if meta.get("branch") != branch:
+        continue
+    sha = str(meta.get("sha256", ""))
+    commit = str(meta.get("commit", ""))
+    tag = str(rel.get("tag_name", ""))
+    binary = str(meta.get("binary") or "coresmart-desktop")
+    if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
+        continue
+    if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
+        continue
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", tag) or not re.fullmatch(r"[A-Za-z0-9._-]+", binary):
+        continue
+    assets = {a.get("name"): a for a in rel.get("assets", [])}
+    binary_asset = assets.get(binary)
+    meta_asset = assets.get("coresmart-test.json")
+    if not binary_asset or not meta_asset:
+        continue
+    digest = binary_asset.get("digest") or ""
+    if digest and digest != "sha256:" + sha:
+        continue
+    binary_url = binary_asset.get("browser_download_url", "")
+    meta_url = meta_asset.get("browser_download_url", "")
+    if not binary_url.startswith("https://") or not meta_url.startswith("https://"):
+        continue
+    print("\t".join([tag, commit, sha, binary, binary_url, meta_url]))
+    sys.exit(0)
+
+print("no published pre-release with test metadata for branch %s" % branch, file=sys.stderr)
+sys.exit(3)
+' "$BRANCH"
+)
+rc=$?
+set -e
+
+if [ "$rc" -eq 3 ]; then
+  echo "No test pre-release found for branch: $BRANCH" >&2
+  echo "A build must be published first, with matching branch metadata." >&2
+  exit 1
+elif [ "$rc" -ne 0 ]; then
+  echo "Could not parse the GitHub release list." >&2
+  exit 1
+fi
+
+IFS=$'\t' read -r TAG COMMIT SHA BINARY_NAME BINARY_URL META_URL <<<"$selection"
+if [ -z "${TAG:-}" ] || [ -z "${COMMIT:-}" ] || [ -z "${SHA:-}" ] || \
+   [ -z "${BINARY_NAME:-}" ] || [ -z "${BINARY_URL:-}" ] || [ -z "${META_URL:-}" ]; then
+  echo "Could not read the selected release details." >&2
+  exit 1
+fi
+
+cache_dir="$BASE/releases/$TAG"
+mkdir -p "$cache_dir"
+cached_bin="$cache_dir/$BINARY_NAME"
+cached_meta="$cache_dir/coresmart-test.json"
+tmp_bin=""
+tmp_meta=""
+cleanup() {
+  [ -z "$tmp_bin" ] || rm -f -- "$tmp_bin"
+  [ -z "$tmp_meta" ] || rm -f -- "$tmp_meta"
+}
+trap cleanup EXIT
+
+verify_sha() {
+  [ -f "$1" ] || return 1
+  local actual
+  actual=$(sha256sum -- "$1")
+  actual=${actual%% *}
+  [ "$actual" = "$SHA" ]
+}
+
+echo "Selected test build:"
+echo "  tag:    $TAG"
+echo "  commit: $COMMIT"
+echo "  sha256: $SHA"
+
+if [ -f "$cached_bin" ] && verify_sha "$cached_bin"; then
+  echo "Using cached binary: $cached_bin"
+else
+  echo "Downloading binary ($BINARY_NAME)..."
+  tmp_bin="$cache_dir/.$BINARY_NAME.$$.part"
+  curl -fsSL --retry 3 --retry-delay 2 \
+    -H "User-Agent: $USER_AGENT" \
+    -o "$tmp_bin" "$BINARY_URL"
+  if ! verify_sha "$tmp_bin"; then
+    actual=$(sha256sum -- "$tmp_bin")
+    echo "SHA-256 mismatch for downloaded binary" >&2
+    echo "  expected: $SHA" >&2
+    echo "  actual:   ${actual%% *}" >&2
+    exit 1
+  fi
+  chmod 755 "$tmp_bin"
+  mv -f -- "$tmp_bin" "$cached_bin"
+  tmp_bin=""
+  echo "Verified SHA-256."
+fi
+
+tmp_meta="$cache_dir/.coresmart-test.json.$$.part"
+curl -fsSL --retry 3 --retry-delay 2 \
+  -H "User-Agent: $USER_AGENT" \
+  -o "$tmp_meta" "$META_URL"
+python3 -c '
+import json, sys
+path, branch, commit, sha = sys.argv[1:5]
+with open(path, encoding="utf-8") as fh:
+    meta = json.load(fh)
+if meta.get("branch") != branch or meta.get("commit") != commit or meta.get("sha256") != sha:
+    print("release metadata does not match the selected release", file=sys.stderr)
+    sys.exit(1)
+' "$tmp_meta" "$BRANCH" "$COMMIT" "$SHA"
+mv -f -- "$tmp_meta" "$cached_meta"
+tmp_meta=""
+echo "Release metadata verified: $cached_meta"
+
+if [ "$DOWNLOAD_ONLY" -eq 1 ]; then
+  echo "Download-only finished; the binary was not launched."
+  echo "Log saved: $LOG"
+  exit 0
+fi
+
+orig_data="$HOME/.local/share/CORE-SMART Data"
+orig_profile="$HOME/.local/share/com.coresmart.desktop"
+installed_bin="$HOME/.local/bin/coresmart-desktop"
+
+run_root="$run_dir/isolated"
+test_data="$run_root/data"
+case "$test_data" in
+  "$orig_data"|"$orig_data"/*)
+    echo "Refusing to run: test data path overlaps the normal CORE-SMART data." >&2
+    exit 1
+    ;;
+esac
+
+export CORESMART_DATA_DIR="$test_data"
+export XDG_DATA_HOME="$run_root/xdg-data"
+export XDG_CONFIG_HOME="$run_root/xdg-config"
+export XDG_CACHE_HOME="$run_root/xdg-cache"
+export XDG_STATE_HOME="$run_root/xdg-state"
+mkdir -p "$CORESMART_DATA_DIR" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+
+snapshot() {
+  for path in "$orig_data" "$orig_profile" "$installed_bin"; do
+    if [ -d "$path" ]; then
+      printf 'DIR\t%s\n' "$path"
+      (cd "$path" && find . -printf '%y\t%s\t%T@\t%p\n' | LC_ALL=C sort)
+      (cd "$path" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum)
+    elif [ -f "$path" ]; then
+      printf 'FILE\t%s\n' "$path"
+      sha256sum -- "$path"
+    else
+      printf 'ABSENT\t%s\n' "$path"
+    fi
+  done
+}
+
+snapshot_before="$run_dir/normal-locations-before.sha256"
+snapshot_after="$run_dir/normal-locations-after.sha256"
+snapshot > "$snapshot_before"
+
+echo "Isolated run directory: $run_root"
+echo "  CORESMART_DATA_DIR=$CORESMART_DATA_DIR"
+echo "  XDG_DATA_HOME=$XDG_DATA_HOME"
+echo "  XDG_CONFIG_HOME=$XDG_CONFIG_HOME"
+echo "  XDG_CACHE_HOME=$XDG_CACHE_HOME"
+echo "  XDG_STATE_HOME=$XDG_STATE_HOME"
+echo "Launching CORE-SMART; close its window to finish the test."
+
+set +e
+"$cached_bin"
+app_status=$?
+set -e
+echo "CORE-SMART exited with status $app_status."
+
+snapshot > "$snapshot_after"
+if cmp -s "$snapshot_before" "$snapshot_after"; then
+  echo "Isolation check OK: normal data, WebKit profile, and ~/.local/bin/coresmart-desktop are unchanged."
+else
+  echo "WARNING: a normal CORE-SMART location changed during this run:" >&2
+  diff -u "$snapshot_before" "$snapshot_after" || true
+  echo "Close any other running CORE-SMART window before repeating this test." >&2
+fi
+
+test_files=$(find "$CORESMART_DATA_DIR" -type f | wc -l)
+echo "Isolated data directory files after run: $test_files ($CORESMART_DATA_DIR)"
+echo "Log saved: $LOG"
+exit "$app_status"
