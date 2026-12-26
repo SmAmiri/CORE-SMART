@@ -65,10 +65,13 @@ pub use dashboard::{
     build as build_dashboard, DashboardView, FieldLevel, LevelList, LevelRow, RelatedFile,
 };
 pub use design_ideation::{
-    design_ideation_error_code, Capability, CapabilityStatus, Design, DesignIdeationStore,
-    DesignPatch, DesignStatus, DesignSummary, Item, ItemKind, ItemPatch, MigrationMapping,
-    MigrationReport, NewDesignInput, NewItemInput, NewPartInput, PartPatch, PartStatus, Variant,
-    VariantCell, DESIGN_IDEATION_DIR, DESIGN_IDEATION_VERSION,
+    design_ideation_error_code, Capability, CapabilityStatus, CloseTaskInput, Decision,
+    DecisionPatch, Design, DesignIdeationStore, DesignPatch, DesignStatus, DesignSummary, DocLink,
+    Item, ItemKind, ItemPatch, LinkPatch, LinkRole, MigrationMapping, MigrationReport,
+    NewDecisionInput, NewDesignInput, NewItemInput, NewLinkInput, NewPartInput, NewProblemInput,
+    NewSubPartInput, NewTaskInput, PartPatch, PartStatus, Problem, ProblemPatch, SubPart,
+    SubPartPatch, Task, TaskPatch, Verdict, Variant, VariantCell, DESIGN_IDEATION_DIR,
+    DESIGN_IDEATION_VERSION, LEGACY_DESIGN_IDEATION_VERSION,
 };
 pub use decision_memory::{build as build_decision_memory, DecisionMemoryView, DecisionRecord};
 pub use error::{Error, Result};

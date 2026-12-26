@@ -336,6 +336,54 @@ pub enum Error {
     #[error("invalid item kind: {0}")]
     ItemKindInvalid(String),
 
+    #[error("subpart not found: {0}")]
+    SubPartNotFound(String),
+
+    #[error("subpart name must not be empty")]
+    SubPartNameEmpty,
+
+    #[error("task not found: {0}")]
+    TaskNotFound(String),
+
+    #[error("task name must not be empty")]
+    TaskNameEmpty,
+
+    #[error("invalid task verdict: {0}")]
+    VerdictInvalid(String),
+
+    #[error("a pass verdict requires both result and evidence")]
+    PassRequiresResultEvidence,
+
+    #[error("a finished task cannot become current")]
+    TaskDoneCurrent,
+
+    #[error("decision not found: {0}")]
+    DecisionNotFound(String),
+
+    #[error("decision text must not be empty")]
+    DecisionTextEmpty,
+
+    #[error("problem not found: {0}")]
+    ProblemNotFound(String),
+
+    #[error("problem text must not be empty")]
+    ProblemTextEmpty,
+
+    #[error("link not found: {0}")]
+    LinkNotFound(String),
+
+    #[error("link name must not be empty")]
+    LinkNameEmpty,
+
+    #[error("invalid link role: {0}")]
+    LinkRoleInvalid(String),
+
+    #[error("status is computed while tasks exist")]
+    StatusComputed,
+
+    #[error("invalid reorder list: {0}")]
+    ReorderInvalid(String),
+
     #[error("cannot migrate design ideation from outline: {0}")]
     DesignIdeationMigrationSource(String),
 

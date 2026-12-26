@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
 use coresmart_core::design_ideation::{
-    Design, DesignPatch, DesignSummary, ItemPatch, MigrationReport, NewDesignInput, NewItemInput,
-    NewPartInput, Part as DesignPart, PartPatch,
+    CloseTaskInput, DecisionPatch, Design, DesignPatch, DesignSummary, ItemPatch, LinkPatch,
+    MigrationReport, NewDecisionInput, NewDesignInput, NewItemInput, NewLinkInput, NewPartInput,
+    NewProblemInput, NewSubPartInput, NewTaskInput, Part as DesignPart, PartPatch, PartStatus,
+    ProblemPatch, SubPartPatch, TaskPatch,
 };
 use coresmart_core::outline::{Outline, OutlinePlan, OutlineStore};
 use coresmart_core::workshop::{
@@ -840,14 +842,21 @@ pub fn design_ideation_delete_part(
     design_ideation::delete_part(&workspace::data_dir(), &project_id, &part_id)
 }
 
-/// Add an item to a part; the first item moves an empty part to working.
+/// Add an item to a part or subpart; the first item moves an empty target to working.
 #[tauri::command]
 pub fn design_ideation_add_item(
     project_id: String,
     part_id: String,
+    sub_part_id: Option<String>,
     input: NewItemInput,
 ) -> std::result::Result<DesignPart, IdeationError> {
-    design_ideation::add_item(&workspace::data_dir(), &project_id, &part_id, input)
+    design_ideation::add_item(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        input,
+    )
 }
 
 /// Update supplied item fields, preserving hidden kind/done fields.
@@ -855,19 +864,375 @@ pub fn design_ideation_add_item(
 pub fn design_ideation_update_item(
     project_id: String,
     part_id: String,
+    sub_part_id: Option<String>,
     item_id: String,
     patch: ItemPatch,
 ) -> std::result::Result<DesignPart, IdeationError> {
-    design_ideation::update_item(&workspace::data_dir(), &project_id, &part_id, &item_id, patch)
+    design_ideation::update_item(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &item_id,
+        patch,
+    )
 }
 
-/// Delete one item from a part.
+/// Delete one item from a part or subpart.
 #[tauri::command]
 pub fn design_ideation_delete_item(
     project_id: String,
     part_id: String,
+    sub_part_id: Option<String>,
     item_id: String,
 ) -> std::result::Result<(), IdeationError> {
-    design_ideation::delete_item(&workspace::data_dir(), &project_id, &part_id, &item_id)
+    design_ideation::delete_item(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &item_id,
+    )
+}
+
+/// Add an optional one-level subpart under a part.
+#[tauri::command]
+pub fn design_ideation_add_sub_part(
+    project_id: String,
+    part_id: String,
+    input: NewSubPartInput,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::add_sub_part(&workspace::data_dir(), &project_id, &part_id, input)
+}
+
+/// Update a subpart's free name and description.
+#[tauri::command]
+pub fn design_ideation_update_sub_part(
+    project_id: String,
+    part_id: String,
+    sub_part_id: String,
+    patch: SubPartPatch,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::update_sub_part(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        &sub_part_id,
+        patch,
+    )
+}
+
+/// Delete one subpart; its contents are removed with it.
+#[tauri::command]
+pub fn design_ideation_delete_sub_part(
+    project_id: String,
+    part_id: String,
+    sub_part_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::delete_sub_part(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        &sub_part_id,
+    )
+}
+
+/// Set manual status when no tasks exist in the selected scope.
+#[tauri::command]
+pub fn design_ideation_set_status(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    status: PartStatus,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::set_status(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        status,
+    )
+}
+
+/// Add an ordered task to a part or subpart.
+#[tauri::command]
+pub fn design_ideation_add_task(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    input: NewTaskInput,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::add_task(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        input,
+    )
+}
+
+/// Update a task's name or current point.
+#[tauri::command]
+pub fn design_ideation_update_task(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    task_id: String,
+    patch: TaskPatch,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::update_task(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &task_id,
+        patch,
+    )
+}
+
+/// Delete one task from a part or subpart.
+#[tauri::command]
+pub fn design_ideation_delete_task(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    task_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::delete_task(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &task_id,
+    )
+}
+
+/// Reorder all tasks of the selected scope by supplying every id once.
+#[tauri::command]
+pub fn design_ideation_reorder_tasks(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    ordered_ids: Vec<String>,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::reorder_tasks(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        ordered_ids,
+    )
+}
+
+/// Make one task current across the whole part and its subparts.
+#[tauri::command]
+pub fn design_ideation_set_current_task(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    task_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::set_current_task(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &task_id,
+    )
+}
+
+/// Close a task with a verdict; pass requires result and evidence.
+#[tauri::command]
+pub fn design_ideation_close_task(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    task_id: String,
+    input: CloseTaskInput,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::close_task(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &task_id,
+        input,
+    )
+}
+
+/// Reopen a closed task, clearing its verdict and done flag.
+#[tauri::command]
+pub fn design_ideation_reopen_task(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    task_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::reopen_task(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &task_id,
+    )
+}
+
+/// Add a decision to a part or subpart.
+#[tauri::command]
+pub fn design_ideation_add_decision(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    input: NewDecisionInput,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::add_decision(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        input,
+    )
+}
+
+/// Update a decision's text, answer or closed state.
+#[tauri::command]
+pub fn design_ideation_update_decision(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    decision_id: String,
+    patch: DecisionPatch,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::update_decision(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &decision_id,
+        patch,
+    )
+}
+
+/// Delete one decision from a part or subpart.
+#[tauri::command]
+pub fn design_ideation_delete_decision(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    decision_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::delete_decision(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &decision_id,
+    )
+}
+
+/// Add a problem to a part or subpart.
+#[tauri::command]
+pub fn design_ideation_add_problem(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    input: NewProblemInput,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::add_problem(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        input,
+    )
+}
+
+/// Update a problem's text, answer or closed state.
+#[tauri::command]
+pub fn design_ideation_update_problem(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    problem_id: String,
+    patch: ProblemPatch,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::update_problem(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &problem_id,
+        patch,
+    )
+}
+
+/// Delete one problem from a part or subpart.
+#[tauri::command]
+pub fn design_ideation_delete_problem(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    problem_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::delete_problem(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &problem_id,
+    )
+}
+
+/// Add a text-only document link; files are never read, copied or modified.
+#[tauri::command]
+pub fn design_ideation_add_link(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    input: NewLinkInput,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::add_link(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        input,
+    )
+}
+
+/// Update a document link's role, name or target text.
+#[tauri::command]
+pub fn design_ideation_update_link(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    link_id: String,
+    patch: LinkPatch,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::update_link(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &link_id,
+        patch,
+    )
+}
+
+/// Delete one document link from a part or subpart.
+#[tauri::command]
+pub fn design_ideation_delete_link(
+    project_id: String,
+    part_id: String,
+    sub_part_id: Option<String>,
+    link_id: String,
+) -> std::result::Result<DesignPart, IdeationError> {
+    design_ideation::delete_link(
+        &workspace::data_dir(),
+        &project_id,
+        &part_id,
+        sub_part_id.as_deref(),
+        &link_id,
+    )
 }
 

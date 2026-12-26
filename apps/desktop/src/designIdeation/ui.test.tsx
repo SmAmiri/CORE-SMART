@@ -50,6 +50,11 @@ function part(overrides: Partial<Part> = {}): Part {
     items: [],
     status: "empty",
     subPartIds: [],
+    subParts: [],
+    tasks: [],
+    decisions: [],
+    problems: [],
+    links: [],
     ...overrides,
   };
 }

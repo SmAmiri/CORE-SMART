@@ -28,6 +28,8 @@ export interface DesignIdeationScreenProps {
   projectId?: string;
   designId?: string;
   port?: DesignIdeationPort;
+  onOpenPart?: (partId: string) => void;
+  onDesignLoaded?: (designId: string) => void;
   onBack?: () => void;
 }
 
@@ -69,6 +71,8 @@ export function DesignIdeationScreen({
   projectId,
   designId,
   port,
+  onOpenPart,
+  onDesignLoaded,
   onBack,
 }: DesignIdeationScreenProps) {
   const activeProjectId = projectId ?? "";
@@ -104,6 +108,8 @@ export function DesignIdeationScreen({
   const partBlocked = useRef(new Set<string>());
   const writeChain = useRef<Promise<void>>(Promise.resolve());
   const writingCount = useRef(0);
+  const onDesignLoadedRef = useRef(onDesignLoaded);
+  onDesignLoadedRef.current = onDesignLoaded;
 
   function setDesignBoth(next: Design | null): void {
     designRef.current = next;
@@ -340,6 +346,7 @@ export function DesignIdeationScreen({
         setViewBoth(clampedView);
         setSelectedPartId(ownParts[0]?.id ?? null);
         setLoading(false);
+        onDesignLoadedRef.current?.(ready.id);
       } catch {
         if (!active) return;
         setLoadError(LOAD_ERROR_MESSAGE);
@@ -802,6 +809,14 @@ export function DesignIdeationScreen({
       onItemDone={handleItemDone}
       onAddItem={handleAddItem}
       onCell={handleCell}
+      onOpenPart={
+        onOpenPart
+          ? (partId) => {
+              flushAllPending();
+              onOpenPart(partId);
+            }
+          : undefined
+      }
       onBack={onBack ? handleBack : undefined}
     />
   );

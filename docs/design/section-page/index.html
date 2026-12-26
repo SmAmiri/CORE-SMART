@@ -42,6 +42,11 @@ input{height:40px;border:1px solid var(--line);border-radius:12px;padding:0 10px
 .seg button[aria-pressed=true]{background:var(--g);color:#fff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:760px){#app{padding:16px}.panel{padding:20px}.ptitle h1{font-size:24px}.vine{flex-direction:column;align-items:stretch;flex-wrap:nowrap;margin-inline-start:28px}}
+.tcard{border:1px solid #cdd8c6;border-radius:12px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tcard.now{border:2px solid #9a4d06}
+.tcard input,.tcard select{width:100%;box-sizing:border-box}
+.fold{border-top:1px solid #cdd8c6}
+.fold>summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px}
 </style>
 </head>
 <body>
@@ -57,7 +62,7 @@ const SECS = [
   { t: 'سیستم هوشمند', in: [0, 1], st: 'working', items: [{ n: 'برد', d: 'کنترل همهٔ قطعه‌ها' }, { n: 'پمپ آب', d: '' }, { n: 'مه‌ساز', d: '' }, { n: 'نور', d: 'نور گیاه' }] },
   { t: 'بسته‌بندی', in: [0], st: 'empty', items: [] }
 ];
-const state = { i: 2 };
+const state = { i: 2, p: -1, del: null, form: null, open: { task: true } };
 const app = document.getElementById('app');
 let uid = 0;
 
@@ -81,15 +86,93 @@ function leaf(st, shared, w) {
   t.innerHTML = `<svg width="${w}" height="${Math.round(w * 1.35)}" viewBox="0 0 120 160" aria-hidden="true"><defs><clipPath id="${id}"><rect x="0" y="${160 - 160 * p}" width="120" height="${160 * p}"/></clipPath></defs><path d="${d}" fill="#fff"/><path d="${d}" fill="${fill}" clip-path="url(#${id})"/><path d="${d}" fill="none" stroke="${stroke}" stroke-width="6"/><path d="M60 154 L60 50" stroke="${rib}" stroke-width="3" fill="none" opacity=".7"/></svg>`;
   return t.content.firstChild;
 }
-const go = i => () => { state.i = i; render(); };
-const upd = fn => () => { fn(); render(); };
-const example = { 'بسته‌بندی': 'جعبه، فوم، برچسب' };
+const go = i => () => { Object.assign(state, { i, p: -1, del: null, form: null }); render(); };
+const upd = fn => () => { fn(); save(); render(); };
+/* ---- افزوده‌های داخل پنل: قسمت، کار، تصمیم، مشکل، سند ---- */
+const norm = b => { ['items', 'task', 'ask', 'prob', 'link'].forEach(k => b[k] = b[k] || []); return b; };
+const KEY = 'cs-section-v2';
+try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.length === SECS.length) v.forEach((x, i) => Object.assign(SECS[i], x)); } catch (e) {}
+SECS.forEach(s => { norm(s); s.parts = (s.parts || []).map(norm); });
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SECS)); } catch (e) {} };
+const boxes = s => [s, ...s.parts];
+/* اگر کاری ثبت شده باشد وضعیت حساب می‌شود؛ وگرنه دستی است */
+const stOf = s => {
+  const all = k => boxes(s).flatMap(b => b[k] || []), t = all('task');
+  if (!t.length) return s.st;
+  return [...t, ...all('ask'), ...all('prob')].every(x => x.done) ? 'done' : 'working';
+};
+const btn = (t, fn, cls) => el('button', { class: 'btn sm' + (cls || ''), onClick: upd(fn) }, t);
+const press = (b, on) => { b.setAttribute('aria-pressed', on ? 'true' : 'false'); return b; };
+const field = (o, k, ph) => el('input', { 'aria-label': ph, placeholder: ph, dir: 'auto', value: o[k] || '', onChange: e => { o[k] = e.target.value; save(); } });
+const adder = (ph, fn) => {
+  const i = el('input', { 'aria-label': ph, placeholder: ph, dir: 'auto' });
+  return el('div', { class: 'item' }, i, btn('+ افزودن', () => { const v = i.value.trim(); if (v) fn(v); }));
+};
+const remove = (arr, x, after) => btn(state.del === x ? 'مطمئنی؟ حذف' : 'حذف', () => {
+  if (state.del !== x) { state.del = x; return; }
+  arr.splice(arr.indexOf(x), 1); state.del = null; state.form = null; if (after) after();
+});
+function closer(t) {
+  const f = state.form;
+  const v = (k, n) => press(btn(n, () => { f.v = k; f.err = ''; }), f.v === k);
+  return el('div', null, field(f, 'res', 'نتیجه چه شد؟'), field(f, 'ev', 'شاهد: عکس، گزارش، نتیجهٔ آزمون'),
+    el('div', { class: 'row' }, v('pass', 'قابل عبور'), v('more', 'نیازمند تکمیل'), v('stop', 'متوقف')),
+    f.err ? el('p', { role: 'alert' }, f.err) : null,
+    btn('ثبت تصمیم من', () => {
+      const res = (f.res || '').trim(), ev = (f.ev || '').trim();
+      if (!f.v) { f.err = 'وضعیت را انتخاب کن.'; return; }
+      if (f.v === 'pass' && !(res && ev)) { f.err = 'برای عبور، نتیجه و شاهد لازم است.'; return; }
+      Object.assign(t, { gate: { pass: 'قابل عبور', more: 'نیازمند تکمیل', stop: 'متوقف' }[f.v], res, ev, done: f.v === 'pass' });
+      state.form = null;
+    }), btn('انصراف', () => { state.form = null; }));
+}
+function tasks(s, b) {
+  return [el('h2', null, 'کارها به ترتیب'), ...b.task.map((t, i) => {
+    const move = d => { const j = i + d; if (b.task[j]) [b.task[i], b.task[j]] = [b.task[j], t]; };
+    const now = t.cur && !t.done;
+    return el('div', { class: now ? 'tcard now' : 'tcard' }, field(t, 't', 'نام کار'),
+      el('small', null, (t.done ? '✓ انجام‌شده' : now ? '● کار جاری' : '○ پیش‌رو') + (t.gate ? ' · ' + [t.gate, t.res, t.ev].filter(Boolean).join(' · ') : '')),
+      now ? field(t, 'point', 'نقطهٔ فعلی: تا کجا رسیده‌ای؟') : null,
+      el('div', { class: 'row' },
+        t.done ? btn('بازگشایی', () => { t.done = false; t.gate = ''; })
+          : now ? btn('بستن کار', () => { state.form = { t }; })
+          : btn('کار جاری شود', () => { boxes(s).forEach(x => x.task.forEach(y => { y.cur = false; })); t.cur = true; }),
+        btn('↑', () => move(-1)), btn('↓', () => move(1)), remove(b.task, t)),
+      state.form && state.form.t === t ? closer(t) : null);
+  }), adder('کار تازه', v => b.task.push({ t: v }))];
+}
+function notes(b, k, title, ph, ans) {
+  return [el('h2', null, title), ...b[k].map(x => el('div', { class: 'tcard' }, field(x, 't', title), field(x, 'a', ans),
+    el('div', { class: 'row' }, press(btn(x.done ? '✓ بسته شد' : 'باز است', () => { x.done = !x.done; }), x.done), remove(b[k], x)))),
+    adder(ph, v => b[k].push({ t: v }))];
+}
+/* گروه بازشونده؛ باز یا بسته بودن بین بازسازی‌ها حفظ می‌شود. عنوانِ اول آرایه سرِ گروه می‌شود */
+function fold(key, count, [head, ...body]) {
+  const d = el('details', { class: 'fold' }, el('summary', null, head.textContent + (count ? ' (' + count + ')' : '')), ...body);
+  if (state.open[key]) d.setAttribute('open', '');
+  d.addEventListener('toggle', () => { state.open[key] = d.open; });
+  return d;
+}
+const ROLES = ['سند مرجع', 'فایل کار', 'شواهد', 'آرشیو'];
+function links(b) {
+  const f = {};
+  const sel = el('select', { 'aria-label': 'نوع سند' }, ...ROLES.map(r => el('option', null, r)));
+  const row = x => el('div', { class: 'tcard' },
+    /^https?:\/\//i.test(x.u || '') ? el('a', { href: x.u, target: '_blank', rel: 'noopener' }, x.n) : el('span', null, x.n + (x.u ? ' — ' + x.u : '')),
+    el('div', null, remove(b.link, x)));
+  return [el('h2', null, 'سندها و فایل‌ها'), ...ROLES.flatMap(r => {
+    const l = b.link.filter(x => x.r === r);
+    if (!l.length) return [];
+    return r === 'آرشیو' ? [el('details', null, el('summary', null, r), ...l.map(row))] : [el('small', null, r), ...l.map(row)];
+  }), el('div', { class: 'tcard' }, sel, field(f, 'n', 'نام سند'), field(f, 'u', 'نشانی یا مسیر فایل'),
+    btn('+ افزودن سند', () => { if ((f.n || '').trim()) b.link.push({ r: sel.value, n: f.n.trim(), u: (f.u || '').trim() }); }))];
+}
 
 function page() {
-  const s = SECS[state.i], shared = s.in.length > 1, others = s.in.filter(d => d !== 0);
+  const s = SECS[state.i], q = s.parts[state.p] || null, b = q || s, shared = s.in.length > 1, others = s.in.filter(d => d !== 0);
   const core = el('button', { class: 'core', title: 'بازگشت به طرح (در ماکت وصل نیست)' }, el('span', null, DESIGNS[0]));
   const vine = el('nav', { class: 'vine', 'aria-label': 'بخش‌های طرح' }, ...SECS.map((x, i) => {
-    const b = el('button', { class: 'leafbtn', 'aria-label': x.t + '، ' + STATUS[x.st], onClick: go(i) }, leaf(x.st, x.in.length > 1, 26), el('span', null, x.t));
+    const b = el('button', { class: 'leafbtn', 'aria-label': x.t + '، ' + STATUS[stOf(x)], onClick: go(i) }, leaf(stOf(x), x.in.length > 1, 26), el('span', null, x.t));
     if (i === state.i) b.setAttribute('aria-current', 'true');
     return b;
   }));
@@ -98,22 +181,33 @@ function page() {
     shared ? el('div', { class: 'row' }, el('span', null, 'مشترک با:'), ...others.map(d => el('span', { class: 'badge shared' }, DESIGNS[d]))) : null,
     el('span', { style: 'font-size:13px;color:var(--mut)' }, 'نام و نوع بخش در ایده‌پردازی تعریف شده است. برای تغییر آن‌ها به ایده‌پردازی برو.'),
     el('div', null, el('button', { class: 'btn sm', title: 'در ماکت وصل نیست' }, 'دیدن در ایده‌پردازی')));
-  const na = el('input', { 'aria-label': 'نام مورد تازه', placeholder: 'نام، مثلاً ' + (example[s.t] ? 'جعبه' : 'پمپ آب'), dir: 'auto' });
+  const na = el('input', { 'aria-label': 'نام مورد تازه', placeholder: 'نام مورد', dir: 'auto' });
   const de = el('input', { 'aria-label': 'توضیح کوتاه', placeholder: 'توضیح کوتاه (اختیاری)', dir: 'auto' });
-  const add = upd(() => { const n = na.value.trim(); if (n) s.items.push({ n, d: de.value.trim() }); if (s.st === 'empty' && n) s.st = 'working'; });
-  const list = s.items.length ? s.items.map(it => el('div', { class: 'item' },
+  const add = upd(() => { const n = na.value.trim(); if (n) b.items.push({ n, d: de.value.trim() }); if (s.st === 'empty' && n) s.st = 'working'; });
+  const list = b.items.length ? b.items.map(it => el('div', { class: 'item' },
     el('input', { 'aria-label': 'نام', dir: 'auto', value: it.n, onChange: e => { it.n = e.target.value.trim() || it.n; render(); } }),
     el('input', { 'aria-label': 'توضیح', dir: 'auto', placeholder: 'توضیح کوتاه', value: it.d, onChange: e => { it.d = e.target.value.trim(); } }),
-    el('button', { class: 'x', 'aria-label': 'حذف ' + it.n, onClick: upd(() => { s.items.splice(s.items.indexOf(it), 1); }) }, '×')))
-    : [el('div', { class: 'empty' }, 'هنوز چیزی ثبت نشده. اولین مورد را اضافه کن؛ هر مورد یک نام و یک توضیح کوتاه دارد' + (example[s.t] ? '، مثلاً ' + example[s.t] + '.' : '.'))];
+    el('button', { class: 'x', 'aria-label': 'حذف ' + it.n, onClick: upd(() => { b.items.splice(b.items.indexOf(it), 1); }) }, '×')))
+    : [el('div', { class: 'empty' }, 'هنوز چیزی ثبت نشده. هر مورد یک نام و یک توضیح کوتاه دارد.')];
   const status = el('div', { class: 'seg', role: 'group', 'aria-label': 'وضعیت بخش' }, ...Object.entries(STATUS).map(([k, v]) =>
-    el('button', { 'aria-pressed': s.st === k ? 'true' : 'false', onClick: upd(() => { s.st = k; }) }, v)));
+    el('button', { 'aria-pressed': b.st === k ? 'true' : 'false', onClick: upd(() => { b.st = k; }) }, v)));
+  const pick = (i, label) => press(btn(label, () => { Object.assign(state, { p: i, del: null, form: null }); }), (q ? state.p : -1) === i);
+  const parts = [el('h2', null, 'قسمت‌ها (اختیاری)'),
+    s.parts.length ? el('div', { class: 'row' }, pick(-1, 'کل بخش'), ...s.parts.map((x, i) => pick(i, x.t))) : null,
+    adder('قسمت تازه', v => { s.parts.push(norm({ t: v, st: 'empty' })); state.p = s.parts.length - 1; }),
+    q ? el('div', { class: 'item' }, field(q, 't', 'نام قسمت'), field(q, 'd', 'کار این قسمت'), remove(s.parts, q, () => { state.p = -1; })) : null];
+  const auto = q ? q.task.length : boxes(s).some(x => x.task.length);
   const panel = el('div', { class: 'panel' },
-    el('div', { class: 'row ptitle' }, el('h1', null, s.t), el('span', { class: 'badge' }, STATUS[s.st]), shared ? el('span', { class: 'badge shared' }, 'بخش مشترک') : el('span', { class: 'badge' }, 'ویژهٔ این طرح')),
+    el('div', { class: 'row ptitle' }, el('h1', null, s.t), el('span', { class: 'badge' }, STATUS[stOf(s)]), shared ? el('span', { class: 'badge shared' }, 'بخش مشترک') : el('span', { class: 'badge' }, 'ویژهٔ این طرح')),
     src, shared ? el('div', { class: 'warn' }, 'تغییر این بخش در همهٔ طرح‌هایی که از آن استفاده می‌کنند دیده می‌شود.') : null,
-    el('h2', null, 'آنچه این بخش دارد'), ...list,
-    el('div', { class: 'item' }, na, de, el('button', { class: 'btn sm', onClick: add }, '+ افزودن')),
-    el('h2', null, 'وضعیت بخش'), status);
+    ...parts,
+    fold('items', b.items.length, [el('h2', null, q ? 'آنچه این قسمت دارد' : 'آنچه این بخش دارد'), ...list,
+      el('div', { class: 'item' }, na, de, el('button', { class: 'btn sm', onClick: add }, '+ افزودن'))]),
+    fold('task', b.task.filter(x => !x.done).length, tasks(s, b)),
+    fold('ask', b.ask.filter(x => !x.done).length, notes(b, 'ask', 'تصمیم‌ها', 'تصمیم یا سؤال تازه', 'تصمیم من')),
+    fold('prob', b.prob.filter(x => !x.done).length, notes(b, 'prob', 'مشکلات', 'مشکل تازه', 'راه‌حل')),
+    fold('link', b.link.length, links(b)),
+    el('h2', null, q ? 'وضعیت قسمت' : 'وضعیت بخش'), auto ? el('p', null, STATUS[q ? stOf({ ...q, parts: [] }) : stOf(s)] + ' — از کارها حساب می‌شود.') : status);
   const proj = el('button', { class: 'proj', title: 'صفحهٔ اصلی پروژه (در ماکت وصل نیست)' }, el('bdi', { dir: 'ltr' }, PROJECT.en), ' (' + PROJECT.fa + ')');
   return [proj, top, panel];
 }

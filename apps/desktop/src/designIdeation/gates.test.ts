@@ -60,6 +60,11 @@ function part(id: string, items = 0): Part {
     })),
     status: "empty",
     subPartIds: [],
+    subParts: [],
+    tasks: [],
+    decisions: [],
+    problems: [],
+    links: [],
   };
 }
 

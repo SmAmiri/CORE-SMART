@@ -7,8 +7,10 @@
 use std::path::{Path, PathBuf};
 
 use coresmart_core::design_ideation::{
-    design_ideation_error_code, Design, DesignIdeationStore, DesignPatch, DesignSummary, ItemPatch,
-    MigrationReport, NewDesignInput, NewItemInput, NewPartInput, Part, PartPatch,
+    design_ideation_error_code, CloseTaskInput, DecisionPatch, Design, DesignIdeationStore,
+    DesignPatch, DesignSummary, ItemPatch, LinkPatch, MigrationReport, NewDecisionInput,
+    NewDesignInput, NewItemInput, NewLinkInput, NewPartInput, NewProblemInput, NewSubPartInput,
+    NewTaskInput, Part, PartPatch, PartStatus, ProblemPatch, SubPartPatch, TaskPatch,
 };
 use serde::Serialize;
 
@@ -188,11 +190,12 @@ pub fn add_item(
     data_dir: &Path,
     project_id: &str,
     part_id: &str,
+    sub_part_id: Option<&str>,
     input: NewItemInput,
 ) -> Result<Part, IdeationError> {
     let mut store = store_for(data_dir, project_id)?;
     store
-        .add_item(part_id, input)
+        .add_item_at(part_id, input, sub_part_id)
         .map_err(|error| IdeationError::new(design_ideation_error_code(&error), error.to_string()))
 }
 
@@ -200,12 +203,13 @@ pub fn update_item(
     data_dir: &Path,
     project_id: &str,
     part_id: &str,
+    sub_part_id: Option<&str>,
     item_id: &str,
     patch: ItemPatch,
 ) -> Result<Part, IdeationError> {
     let mut store = store_for(data_dir, project_id)?;
     store
-        .update_item(part_id, item_id, patch)
+        .update_item_at(part_id, item_id, patch, sub_part_id)
         .map_err(|error| IdeationError::new(design_ideation_error_code(&error), error.to_string()))
 }
 
@@ -213,10 +217,262 @@ pub fn delete_item(
     data_dir: &Path,
     project_id: &str,
     part_id: &str,
+    sub_part_id: Option<&str>,
     item_id: &str,
 ) -> Result<(), IdeationError> {
     let mut store = store_for(data_dir, project_id)?;
     store
-        .delete_item(part_id, item_id)
+        .delete_item_at(part_id, item_id, sub_part_id)
         .map_err(|error| IdeationError::new(design_ideation_error_code(&error), error.to_string()))
+}
+
+fn with_store<T>(
+    data_dir: &Path,
+    project_id: &str,
+    change: impl FnOnce(&mut DesignIdeationStore) -> coresmart_core::Result<T>,
+) -> Result<T, IdeationError> {
+    let mut store = store_for(data_dir, project_id)?;
+    change(&mut store)
+        .map_err(|error| IdeationError::new(design_ideation_error_code(&error), error.to_string()))
+}
+
+pub fn add_sub_part(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    input: NewSubPartInput,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| store.add_sub_part(part_id, input))
+}
+
+pub fn update_sub_part(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: &str,
+    patch: SubPartPatch,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.update_sub_part(part_id, sub_part_id, patch)
+    })
+}
+
+pub fn delete_sub_part(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: &str,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.delete_sub_part(part_id, sub_part_id)
+    })
+}
+
+pub fn set_status(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    status: PartStatus,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.set_status(part_id, sub_part_id, status)
+    })
+}
+
+pub fn add_task(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    input: NewTaskInput,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.add_task(part_id, input, sub_part_id)
+    })
+}
+
+pub fn update_task(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    task_id: &str,
+    patch: TaskPatch,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.update_task(part_id, task_id, patch, sub_part_id)
+    })
+}
+
+pub fn delete_task(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    task_id: &str,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.delete_task(part_id, task_id, sub_part_id)
+    })
+}
+
+pub fn reorder_tasks(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    ordered_ids: Vec<String>,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.reorder_tasks(part_id, ordered_ids, sub_part_id)
+    })
+}
+
+pub fn set_current_task(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    task_id: &str,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.set_current_task(part_id, task_id, sub_part_id)
+    })
+}
+
+pub fn close_task(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    task_id: &str,
+    input: CloseTaskInput,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.close_task(part_id, task_id, input, sub_part_id)
+    })
+}
+
+pub fn reopen_task(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    task_id: &str,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.reopen_task(part_id, task_id, sub_part_id)
+    })
+}
+
+pub fn add_decision(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    input: NewDecisionInput,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.add_decision(part_id, input, sub_part_id)
+    })
+}
+
+pub fn update_decision(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    decision_id: &str,
+    patch: DecisionPatch,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.update_decision(part_id, decision_id, patch, sub_part_id)
+    })
+}
+
+pub fn delete_decision(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    decision_id: &str,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.delete_decision(part_id, decision_id, sub_part_id)
+    })
+}
+
+pub fn add_problem(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    input: NewProblemInput,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.add_problem(part_id, input, sub_part_id)
+    })
+}
+
+pub fn update_problem(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    problem_id: &str,
+    patch: ProblemPatch,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.update_problem(part_id, problem_id, patch, sub_part_id)
+    })
+}
+
+pub fn delete_problem(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    problem_id: &str,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.delete_problem(part_id, problem_id, sub_part_id)
+    })
+}
+
+pub fn add_link(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    input: NewLinkInput,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.add_link(part_id, input, sub_part_id)
+    })
+}
+
+pub fn update_link(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    link_id: &str,
+    patch: LinkPatch,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.update_link(part_id, link_id, patch, sub_part_id)
+    })
+}
+
+pub fn delete_link(
+    data_dir: &Path,
+    project_id: &str,
+    part_id: &str,
+    sub_part_id: Option<&str>,
+    link_id: &str,
+) -> Result<Part, IdeationError> {
+    with_store(data_dir, project_id, |store| {
+        store.delete_link(part_id, link_id, sub_part_id)
+    })
 }

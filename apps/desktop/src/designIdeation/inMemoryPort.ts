@@ -9,26 +9,45 @@ import {
   normalizedName,
   sanitizeCells,
   type Capability,
+  type CloseTaskInput,
+  type Decision,
+  type DecisionPatch,
   type Design,
   type DesignChangeEvent,
   type DesignIdeationPort,
   type DesignPatch,
   type DesignSummary,
+  type DocLink,
   type IdKind,
   type Item,
   type ItemKind,
   type ItemPatch,
+  type LinkPatch,
   type MigrationReport,
+  type NewDecisionInput,
   type NewDesignInput,
   type NewItemInput,
+  type NewLinkInput,
   type NewPartInput,
+  type NewProblemInput,
+  type NewSubPartInput,
+  type NewTaskInput,
   type Part,
   type PartPatch,
+  type PartStatus,
+  type Problem,
+  type ProblemPatch,
+  type SubPart,
+  type SubPartPatch,
+  type Task,
+  type TaskPatch,
   type Variant,
   type VariantCell,
 } from "./model";
 
 const ITEM_KINDS: ItemKind[] = ["task", "decision", "question"];
+const VERDICTS = ["pass", "more", "stop"];
+const LINK_ROLES = ["reference", "work", "evidence", "archive"];
 
 const ID_PREFIX: Record<IdKind, string> = {
   dsn: "dsn_",
@@ -36,6 +55,11 @@ const ID_PREFIX: Record<IdKind, string> = {
   var: "var_",
   prt: "prt_",
   itm: "itm_",
+  sub: "sub_",
+  tsk: "tsk_",
+  dec: "dec_",
+  prb: "prb_",
+  lnk: "lnk_",
 };
 
 function cloneVariant(variant: Variant): Variant {
@@ -53,12 +77,44 @@ function cloneDesign(design: Design): Design {
   };
 }
 
+function cloneTask(task: Task): Task {
+  return { ...task };
+}
+
+function cloneDecision(decision: Decision): Decision {
+  return { ...decision };
+}
+
+function cloneProblem(problem: Problem): Problem {
+  return { ...problem };
+}
+
+function cloneLink(link: DocLink): DocLink {
+  return { ...link };
+}
+
+function cloneSubPart(sub: SubPart): SubPart {
+  return {
+    ...sub,
+    items: (sub.items ?? []).map((item) => ({ ...item })),
+    tasks: (sub.tasks ?? []).map(cloneTask),
+    decisions: (sub.decisions ?? []).map(cloneDecision),
+    problems: (sub.problems ?? []).map(cloneProblem),
+    links: (sub.links ?? []).map(cloneLink),
+  };
+}
+
 function clonePart(part: Part): Part {
   return {
     ...part,
     usedByDesignIds: [...part.usedByDesignIds],
-    items: part.items.map((item) => ({ ...item })),
+    items: (part.items ?? []).map((item) => ({ ...item })),
     subPartIds: [...(part.subPartIds ?? [])],
+    subParts: (part.subParts ?? []).map(cloneSubPart),
+    tasks: (part.tasks ?? []).map(cloneTask),
+    decisions: (part.decisions ?? []).map(cloneDecision),
+    problems: (part.problems ?? []).map(cloneProblem),
+    links: (part.links ?? []).map(cloneLink),
   };
 }
 
@@ -289,6 +345,11 @@ export class InMemoryDesignIdeationPort implements DesignIdeationPort {
       items: [],
       status: "empty",
       subPartIds: [],
+      subParts: [],
+      tasks: [],
+      decisions: [],
+      problems: [],
+      links: [],
     };
     this.parts.push(part);
     this.emit({
@@ -379,8 +440,100 @@ export class InMemoryDesignIdeationPort implements DesignIdeationPort {
     });
   }
 
-  async addItem(partId: string, input: NewItemInput): Promise<Part> {
+  private targetFor(
+    partId: string,
+    subPartId?: string | null
+  ): { part: Part; target: Part | SubPart } {
     const part = this.requirePart(partId);
+    if (!subPartId) return { part, target: part };
+    const sub = part.subParts.find((entry) => entry.id === subPartId);
+    if (!sub) throw new DesignIdeationError("subpart-not-found");
+    return { part, target: sub };
+  }
+
+  private touch(part: Part, target: Part | SubPart, kind: DesignChangeEvent["kind"]): Part {
+    const timestamp = new Date().toISOString();
+    target.updatedAt = timestamp;
+    part.updatedAt = timestamp;
+    this.emit({
+      projectId: part.projectId,
+      designId: part.usedByDesignIds[0],
+      partId: part.id,
+      kind,
+    });
+    return clonePart(part);
+  }
+
+  async addSubPart(partId: string, input: NewSubPartInput): Promise<Part> {
+    const part = this.requirePart(partId);
+    const name = input.name.trim();
+    if (!name) throw new DesignIdeationError("subpart-name-empty");
+    const timestamp = new Date().toISOString();
+    const sub: SubPart = {
+      id: this.newId("sub"),
+      name,
+      description: input.description ?? "",
+      items: [],
+      tasks: [],
+      decisions: [],
+      problems: [],
+      links: [],
+      status: "empty",
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    part.subParts.push(sub);
+    part.subPartIds.push(sub.id);
+    return this.touch(part, part, "subpart");
+  }
+
+  async updateSubPart(
+    partId: string,
+    subPartId: string,
+    patch: SubPartPatch
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const sub = target as SubPart;
+    if (patch.name !== undefined) {
+      const name = patch.name.trim();
+      if (!name) throw new DesignIdeationError("subpart-name-empty");
+      sub.name = name;
+    }
+    if (patch.description !== undefined) sub.description = patch.description;
+    return this.touch(part, sub, "subpart");
+  }
+
+  async deleteSubPart(partId: string, subPartId: string): Promise<Part> {
+    const part = this.requirePart(partId);
+    const before = part.subParts.length;
+    part.subParts = part.subParts.filter((sub) => sub.id !== subPartId);
+    if (part.subParts.length === before) {
+      throw new DesignIdeationError("subpart-not-found");
+    }
+    part.subPartIds = part.subPartIds.filter((id) => id !== subPartId);
+    return this.touch(part, part, "subpart");
+  }
+
+  async setStatus(
+    partId: string,
+    subPartId: string | null,
+    status: PartStatus
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const hasTasks =
+      target.tasks.length > 0 ||
+      (target === part && part.subParts.some((sub) => sub.tasks.length > 0));
+    if (hasTasks) throw new DesignIdeationError("status-computed");
+    target.status = status;
+    return this.touch(part, target, "status");
+  }
+
+  async addItem(
+    partId: string,
+    input: NewItemInput,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
     const name = input.name.trim();
     if (!name) throw new DesignIdeationError("item-name-empty");
     if (input.kind !== undefined && !ITEM_KINDS.includes(input.kind)) {
@@ -393,25 +546,19 @@ export class InMemoryDesignIdeationPort implements DesignIdeationPort {
     };
     if (input.kind !== undefined) item.kind = input.kind;
     if (input.done !== undefined) item.done = input.done;
-    part.items.push(item);
-    if (part.status === "empty") part.status = "working";
-    part.updatedAt = new Date().toISOString();
-    this.emit({
-      projectId: part.projectId,
-      designId: part.usedByDesignIds[0],
-      partId: part.id,
-      kind: "item",
-    });
-    return clonePart(part);
+    target.items.push(item);
+    if (target.status === "empty") target.status = "working";
+    return this.touch(part, target, "item");
   }
 
   async updateItem(
     partId: string,
     itemId: string,
-    patch: ItemPatch
+    patch: ItemPatch,
+    subPartId?: string | null
   ): Promise<Part> {
-    const part = this.requirePart(partId);
-    const item = part.items.find((entry) => entry.id === itemId);
+    const { part, target } = this.targetFor(partId, subPartId);
+    const item = target.items.find((entry) => entry.id === itemId);
     if (!item) throw new DesignIdeationError("item-not-found");
     if (patch.name !== undefined) {
       const name = patch.name.trim();
@@ -426,26 +573,319 @@ export class InMemoryDesignIdeationPort implements DesignIdeationPort {
       item.kind = patch.kind;
     }
     if (patch.done !== undefined) item.done = patch.done;
-    part.updatedAt = new Date().toISOString();
-    this.emit({
-      projectId: part.projectId,
-      designId: part.usedByDesignIds[0],
-      partId: part.id,
-      kind: "item",
-    });
-    return clonePart(part);
+    return this.touch(part, target, "item");
   }
 
-  async deleteItem(partId: string, itemId: string): Promise<void> {
-    const part = this.requirePart(partId);
-    part.items = part.items.filter((item) => item.id !== itemId);
-    part.updatedAt = new Date().toISOString();
-    this.emit({
-      projectId: part.projectId,
-      designId: part.usedByDesignIds[0],
-      partId: part.id,
-      kind: "item",
+  async deleteItem(
+    partId: string,
+    itemId: string,
+    subPartId?: string | null
+  ): Promise<void> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const before = target.items.length;
+    target.items = target.items.filter((item) => item.id !== itemId);
+    if (target.items.length === before) {
+      throw new DesignIdeationError("item-not-found");
+    }
+    this.touch(part, target, "item");
+  }
+
+  async addTask(
+    partId: string,
+    input: NewTaskInput,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const name = input.name.trim();
+    if (!name) throw new DesignIdeationError("task-name-empty");
+    const timestamp = new Date().toISOString();
+    const task: Task = {
+      id: this.newId("tsk"),
+      name,
+      current: false,
+      currentPoint: "",
+      result: "",
+      evidence: "",
+      done: false,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    target.tasks.push(task);
+    return this.touch(part, target, "task");
+  }
+
+  async updateTask(
+    partId: string,
+    taskId: string,
+    patch: TaskPatch,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const task = target.tasks.find((entry) => entry.id === taskId);
+    if (!task) throw new DesignIdeationError("task-not-found");
+    if (patch.name !== undefined) {
+      const name = patch.name.trim();
+      if (!name) throw new DesignIdeationError("task-name-empty");
+      task.name = name;
+    }
+    if (patch.currentPoint !== undefined) task.currentPoint = patch.currentPoint;
+    return this.touch(part, target, "task");
+  }
+
+  async deleteTask(
+    partId: string,
+    taskId: string,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const before = target.tasks.length;
+    target.tasks = target.tasks.filter((task) => task.id !== taskId);
+    if (target.tasks.length === before) {
+      throw new DesignIdeationError("task-not-found");
+    }
+    return this.touch(part, target, "task");
+  }
+
+  async reorderTasks(
+    partId: string,
+    orderedIds: string[],
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const existing = new Set(target.tasks.map((task) => task.id));
+    const seen = new Set(orderedIds);
+    if (
+      orderedIds.length !== target.tasks.length ||
+      seen.size !== orderedIds.length ||
+      orderedIds.some((id) => !existing.has(id))
+    ) {
+      throw new DesignIdeationError("reorder-invalid");
+    }
+    const byId = new Map(target.tasks.map((task) => [task.id, task]));
+    target.tasks = orderedIds.map((id) => byId.get(id)!);
+    return this.touch(part, target, "task");
+  }
+
+  async setCurrentTask(
+    partId: string,
+    taskId: string,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const chosen = target.tasks.find((task) => task.id === taskId);
+    if (!chosen) throw new DesignIdeationError("task-not-found");
+    if (chosen.done) throw new DesignIdeationError("task-done-current");
+    for (const task of part.tasks) task.current = false;
+    for (const sub of part.subParts) {
+      for (const task of sub.tasks) task.current = false;
+    }
+    chosen.current = true;
+    return this.touch(part, target, "task");
+  }
+
+  async closeTask(
+    partId: string,
+    taskId: string,
+    input: CloseTaskInput,
+    subPartId?: string | null
+  ): Promise<Part> {
+    if (!VERDICTS.includes(input.verdict)) {
+      throw new DesignIdeationError("verdict-invalid");
+    }
+    const result = input.result.trim();
+    const evidence = input.evidence.trim();
+    if (input.verdict === "pass" && (!result || !evidence)) {
+      throw new DesignIdeationError("pass-requires-result-evidence");
+    }
+    const { part, target } = this.targetFor(partId, subPartId);
+    const task = target.tasks.find((entry) => entry.id === taskId);
+    if (!task) throw new DesignIdeationError("task-not-found");
+    task.result = result;
+    task.evidence = evidence;
+    task.verdict = input.verdict;
+    task.done = input.verdict === "pass";
+    if (task.done) task.current = false;
+    return this.touch(part, target, "task");
+  }
+
+  async reopenTask(
+    partId: string,
+    taskId: string,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const task = target.tasks.find((entry) => entry.id === taskId);
+    if (!task) throw new DesignIdeationError("task-not-found");
+    task.done = false;
+    delete task.verdict;
+    return this.touch(part, target, "task");
+  }
+
+  async addDecision(
+    partId: string,
+    input: NewDecisionInput,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const text = input.text.trim();
+    if (!text) throw new DesignIdeationError("decision-text-empty");
+    const timestamp = new Date().toISOString();
+    target.decisions.push({
+      id: this.newId("dec"),
+      text,
+      answer: input.answer ?? "",
+      done: false,
+      createdAt: timestamp,
+      updatedAt: timestamp,
     });
+    return this.touch(part, target, "decision");
+  }
+
+  async updateDecision(
+    partId: string,
+    decisionId: string,
+    patch: DecisionPatch,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const decision = target.decisions.find((entry) => entry.id === decisionId);
+    if (!decision) throw new DesignIdeationError("decision-not-found");
+    if (patch.text !== undefined) {
+      const text = patch.text.trim();
+      if (!text) throw new DesignIdeationError("decision-text-empty");
+      decision.text = text;
+    }
+    if (patch.answer !== undefined) decision.answer = patch.answer;
+    if (patch.done !== undefined) decision.done = patch.done;
+    return this.touch(part, target, "decision");
+  }
+
+  async deleteDecision(
+    partId: string,
+    decisionId: string,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const before = target.decisions.length;
+    target.decisions = target.decisions.filter((entry) => entry.id !== decisionId);
+    if (target.decisions.length === before) {
+      throw new DesignIdeationError("decision-not-found");
+    }
+    return this.touch(part, target, "decision");
+  }
+
+  async addProblem(
+    partId: string,
+    input: NewProblemInput,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const text = input.text.trim();
+    if (!text) throw new DesignIdeationError("problem-text-empty");
+    const timestamp = new Date().toISOString();
+    target.problems.push({
+      id: this.newId("prb"),
+      text,
+      answer: input.answer ?? "",
+      done: false,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+    return this.touch(part, target, "problem");
+  }
+
+  async updateProblem(
+    partId: string,
+    problemId: string,
+    patch: ProblemPatch,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const problem = target.problems.find((entry) => entry.id === problemId);
+    if (!problem) throw new DesignIdeationError("problem-not-found");
+    if (patch.text !== undefined) {
+      const text = patch.text.trim();
+      if (!text) throw new DesignIdeationError("problem-text-empty");
+      problem.text = text;
+    }
+    if (patch.answer !== undefined) problem.answer = patch.answer;
+    if (patch.done !== undefined) problem.done = patch.done;
+    return this.touch(part, target, "problem");
+  }
+
+  async deleteProblem(
+    partId: string,
+    problemId: string,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const before = target.problems.length;
+    target.problems = target.problems.filter((entry) => entry.id !== problemId);
+    if (target.problems.length === before) {
+      throw new DesignIdeationError("problem-not-found");
+    }
+    return this.touch(part, target, "problem");
+  }
+
+  async addLink(
+    partId: string,
+    input: NewLinkInput,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    if (!LINK_ROLES.includes(input.role)) {
+      throw new DesignIdeationError("link-role-invalid");
+    }
+    const name = input.name.trim();
+    if (!name) throw new DesignIdeationError("link-name-empty");
+    const timestamp = new Date().toISOString();
+    target.links.push({
+      id: this.newId("lnk"),
+      role: input.role,
+      name,
+      target: (input.target ?? "").trim(),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+    return this.touch(part, target, "link");
+  }
+
+  async updateLink(
+    partId: string,
+    linkId: string,
+    patch: LinkPatch,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const link = target.links.find((entry) => entry.id === linkId);
+    if (!link) throw new DesignIdeationError("link-not-found");
+    if (patch.role !== undefined) {
+      if (!LINK_ROLES.includes(patch.role)) {
+        throw new DesignIdeationError("link-role-invalid");
+      }
+      link.role = patch.role;
+    }
+    if (patch.name !== undefined) {
+      const name = patch.name.trim();
+      if (!name) throw new DesignIdeationError("link-name-empty");
+      link.name = name;
+    }
+    if (patch.target !== undefined) link.target = patch.target.trim();
+    return this.touch(part, target, "link");
+  }
+
+  async deleteLink(
+    partId: string,
+    linkId: string,
+    subPartId?: string | null
+  ): Promise<Part> {
+    const { part, target } = this.targetFor(partId, subPartId);
+    const before = target.links.length;
+    target.links = target.links.filter((entry) => entry.id !== linkId);
+    if (target.links.length === before) {
+      throw new DesignIdeationError("link-not-found");
+    }
+    return this.touch(part, target, "link");
   }
 
   subscribe(listener: (event: DesignChangeEvent) => void): () => void {
@@ -461,20 +901,27 @@ export class InMemoryDesignIdeationPort implements DesignIdeationPort {
     do {
       this.counter += 1;
       id = `${prefix}${String(this.counter).padStart(4, "0")}`;
-    } while (
-      this.designs.some((design) => design.id === id) ||
-      this.parts.some(
-        (part) =>
-          part.id === id ||
-          part.items.some((item) => item.id === id)
-      ) ||
-      this.designs.some(
-        (design) =>
-          design.capabilities.some((capability) => capability.id === id) ||
-          design.variants.some((variant) => variant.id === id)
-      )
-    );
+    } while (this.hasId(id));
     return id;
+  }
+
+  private hasId(id: string): boolean {
+    if (this.designs.some((design) =>
+      design.id === id ||
+      design.capabilities.some((capability) => capability.id === id) ||
+      design.variants.some((variant) => variant.id === id)
+    )) return true;
+    const targetHas = (target: Part | SubPart): boolean =>
+      target.items.some((item) => item.id === id) ||
+      target.tasks.some((task) => task.id === id) ||
+      target.decisions.some((decision) => decision.id === id) ||
+      target.problems.some((problem) => problem.id === id) ||
+      target.links.some((link) => link.id === id);
+    return this.parts.some((part) =>
+      part.id === id ||
+      targetHas(part) ||
+      part.subParts.some((sub) => sub.id === id || targetHas(sub))
+    );
   }
 }
 

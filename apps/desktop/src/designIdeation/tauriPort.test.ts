@@ -39,6 +39,11 @@ function part(overrides: Partial<Part> = {}): Part {
     items: [],
     status: "empty",
     subPartIds: [],
+    subParts: [],
+    tasks: [],
+    decisions: [],
+    problems: [],
+    links: [],
     ...overrides,
   };
 }
@@ -94,6 +99,7 @@ describe("real Tauri DesignIdeationPort", () => {
       projectId: "prj_1",
       partId: part().id,
       itemId: "itm_01HZ0000000000000000000000",
+      subPartId: null,
       patch: { done: true },
     });
   });

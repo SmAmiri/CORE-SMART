@@ -16,6 +16,11 @@ const PREFIX: Record<IdKind, string> = {
   var: "var_",
   prt: "prt_",
   itm: "itm_",
+  sub: "sub_",
+  tsk: "tsk_",
+  dec: "dec_",
+  prb: "prb_",
+  lnk: "lnk_",
 };
 
 let lastTime = -1;
@@ -66,7 +71,7 @@ export function newUlid(now: number = Date.now()): string {
   return encodeBase32(BigInt(time), 10) + encodeBase32(lastRandom, 16);
 }
 
-/** A prefixed ULID: `cap_…`, `var_…`, `prt_…`, `itm_…` or `dsn_…`. */
+/** A prefixed ULID: `cap_…`, `var_…`, `prt_…`, `itm_…`, `sub_…`, `tsk_…`, `dec_…`, `prb_…`, `lnk_…` or `dsn_…`. */
 export function newPrefixedId(kind: IdKind): string {
   return `${PREFIX[kind]}${newUlid()}`;
 }

@@ -27,6 +27,8 @@ import type { IdeationView } from "./generated/IdeationView";
 import { ProjectHome, type HomeTarget } from "./ProjectHome";
 import { WorkshopScreen } from "./WorkshopScreen";
 import { DesignIdeationScreen } from "./designIdeation/DesignIdeationScreen";
+import { SectionScreen } from "./sectionPage/SectionScreen";
+import { ideationRoute, parseRoute, partRoute, projectHomeRoute } from "./routes";
 import { outlineAddPlan, outlineSavePlan, outlineSaveSummary, outlineView } from "./outline";
 import type { Outline } from "./generated/Outline";
 import { getFolderBoard } from "./folderBoard";
@@ -163,7 +165,11 @@ function ProjectScreen({
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
   const [cockpitError, setCockpitError] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"home" | "workshop" | "design-ideation" | "hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("home");
+  const [screen, setScreen] = useState<"home" | "workshop" | "design-ideation" | "section-page" | "hub" | "dashboard" | "cockpit" | "board" | "onboard" | "folder-board" | "thinking" | "search">("home");
+  const [sectionPartId, setSectionPartId] = useState<string | null>(null);
+  const [ideationDesignId, setIdeationDesignId] = useState<string | undefined>(undefined);
+  const routeProjectId = project?.id ?? "";
+  const initialRouteHandled = useRef(false);
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -212,8 +218,68 @@ function ProjectScreen({
 
   // The design ideation page is also a full-page screen with its own top bar.
   useEffect(() => {
-    if (screen === "design-ideation") onHomeChange(true);
+    if (screen === "design-ideation" || screen === "section-page") onHomeChange(true);
   }, [screen, onHomeChange]);
+
+  // Deep links: when the project opens, honor a part or ideation path for it.
+  useEffect(() => {
+    if (initialRouteHandled.current || !routeProjectId || typeof window === "undefined") return;
+    initialRouteHandled.current = true;
+    const route = parseRoute(window.location.pathname, window.location.search);
+    if (route.kind === "home" || route.projectId !== routeProjectId) return;
+    if (route.kind === "part") {
+      setSectionPartId(route.partId);
+      setIdeationDesignId(route.designId);
+      setScreen("section-page");
+    } else if (route.kind === "ideation") {
+      setIdeationDesignId(route.designId);
+      setScreen("design-ideation");
+    }
+  }, [routeProjectId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !routeProjectId) return;
+    function onPopState(): void {
+      const route = parseRoute(window.location.pathname, window.location.search);
+      if (route.kind !== "home" && route.projectId !== routeProjectId) return;
+      if (route.kind === "part") {
+        setSectionPartId(route.partId);
+        setIdeationDesignId(route.designId);
+        setScreen("section-page");
+      } else if (route.kind === "ideation") {
+        setIdeationDesignId(route.designId);
+        setScreen("design-ideation");
+      } else if (route.kind === "project") {
+        setScreen("home");
+      }
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [routeProjectId]);
+
+  function pushPath(path: string): void {
+    if (typeof window !== "undefined" && window.location.pathname !== path) {
+      window.history.pushState({}, "", path);
+    }
+  }
+
+  function openPart(partId: string, designId?: string): void {
+    setSectionPartId(partId);
+    if (designId) setIdeationDesignId(designId);
+    setScreen("section-page");
+    if (routeProjectId) pushPath(partRoute(routeProjectId, partId, designId ?? ideationDesignId));
+  }
+
+  function openIdeation(designId?: string): void {
+    if (designId) setIdeationDesignId(designId);
+    setScreen("design-ideation");
+    if (routeProjectId && designId) pushPath(ideationRoute(routeProjectId, designId));
+  }
+
+  function goHome(): void {
+    setScreen("home");
+    if (routeProjectId) pushPath(projectHomeRoute(routeProjectId));
+  }
 
   // The home outline (ADR-0034): read on open, written only on an explicit
   // save or "+". The core title is the project's one name (activeName).
@@ -896,7 +962,23 @@ function ProjectScreen({
             <DesignIdeationScreen
               projectId={project?.id ?? ""}
               projectName={activeName}
+              designId={ideationDesignId}
+              onOpenPart={(partId) => openPart(partId, ideationDesignId)}
+              onDesignLoaded={(designId) => {
+                setIdeationDesignId(designId);
+                if (routeProjectId) pushPath(ideationRoute(routeProjectId, designId));
+              }}
               onBack={() => setScreen("home")}
+            />
+          ) : screen === "section-page" && sectionPartId ? (
+            <SectionScreen
+              projectId={project?.id ?? ""}
+              projectName={activeName}
+              partId={sectionPartId}
+              designId={ideationDesignId}
+              onSelectPart={(partId) => openPart(partId, ideationDesignId)}
+              onOpenIdeation={(designId) => openIdeation(designId)}
+              onHome={() => goHome()}
             />
           ) : (
             <>

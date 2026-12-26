@@ -97,6 +97,7 @@ export interface DesignIdeationPageProps {
     input: { name: string; kind: ItemKind }
   ) => Promise<boolean> | boolean;
   onCell: (partId: string, variantId: string, text: string) => void;
+  onOpenPart?: (partId: string) => void;
   onBack?: () => void;
 }
 
@@ -134,6 +135,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
     onItemDone,
     onAddItem,
     onCell,
+    onOpenPart,
     onBack,
   } = props;
 
@@ -726,6 +728,17 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                         اصلی فقط در صفحهٔ بخش انجام می‌شود.
                       </p>
                     ) : null}
+                    {onOpenPart ? (
+                      <p>
+                        <button
+                          type="button"
+                          className="di-btn di-btn-sm"
+                          onClick={() => onOpenPart(selectedPart.id)}
+                        >
+                          باز کردن صفحهٔ بخش
+                        </button>
+                      </p>
+                    ) : null}
                     <button
                       type="button"
                       className="di-btn di-btn-sm"
@@ -940,19 +953,31 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                       ))}
                     </div>
                     <p>
-                      <button
-                        type="button"
-                        className="di-btn di-btn-pri"
-                        disabled
-                        title="به‌زودی"
-                        aria-describedby="di-part-soon"
-                      >
-                        باز کردن صفحهٔ بخش
-                      </button>
+                      {onOpenPart ? (
+                        <button
+                          type="button"
+                          className="di-btn di-btn-pri"
+                          onClick={() => onOpenPart(selectedPart.id)}
+                        >
+                          باز کردن صفحهٔ بخش
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="di-btn di-btn-pri"
+                          disabled
+                          title="به‌زودی"
+                          aria-describedby="di-part-soon"
+                        >
+                          باز کردن صفحهٔ بخش
+                        </button>
+                      )}
                     </p>
-                    <p id="di-part-soon" className="di-g di-soon">
-                      به‌زودی
-                    </p>
+                    {!onOpenPart ? (
+                      <p id="di-part-soon" className="di-g di-soon">
+                        به‌زودی
+                      </p>
+                    ) : null}
                   </>
                 ) : null}
               </>

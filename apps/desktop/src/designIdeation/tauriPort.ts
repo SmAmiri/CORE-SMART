@@ -8,6 +8,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { newPrefixedId } from "./ids";
 import {
   DesignIdeationError,
+  type CloseTaskInput,
+  type DecisionPatch,
   type Design,
   type DesignChangeEvent,
   type DesignIdeationPort,
@@ -15,12 +17,22 @@ import {
   type DesignSummary,
   type IdKind,
   type ItemPatch,
+  type LinkPatch,
   type MigrationReport,
+  type NewDecisionInput,
   type NewDesignInput,
   type NewItemInput,
+  type NewLinkInput,
   type NewPartInput,
+  type NewProblemInput,
+  type NewSubPartInput,
+  type NewTaskInput,
   type Part,
   type PartPatch,
+  type PartStatus,
+  type ProblemPatch,
+  type SubPartPatch,
+  type TaskPatch,
 } from "./model";
 
 const KEBAB_CODE = /^[a-z][a-z0-9-]*$/;
@@ -161,9 +173,14 @@ export function createTauriDesignIdeationPort(
       emit({ projectId, partId, kind: "part" });
     },
 
-    async addItem(partId: string, input: NewItemInput): Promise<Part> {
+    async addItem(
+      partId: string,
+      input: NewItemInput,
+      subPartId?: string | null
+    ): Promise<Part> {
       const part = await callInProject<Part>("design_ideation_add_item", {
         partId,
+        subPartId: subPartId ?? null,
         input,
       });
       emit({ projectId, partId, kind: "item" });
@@ -173,22 +190,299 @@ export function createTauriDesignIdeationPort(
     async updateItem(
       partId: string,
       itemId: string,
-      patch: ItemPatch
+      patch: ItemPatch,
+      subPartId?: string | null
     ): Promise<Part> {
       const part = await callInProject<Part>(
         "design_ideation_update_item",
-        { partId, itemId, patch }
+        { partId, subPartId: subPartId ?? null, itemId, patch }
       );
       emit({ projectId, partId, kind: "item" });
       return part;
     },
 
-    async deleteItem(partId: string, itemId: string): Promise<void> {
+    async deleteItem(
+      partId: string,
+      itemId: string,
+      subPartId?: string | null
+    ): Promise<void> {
       await callInProject<void>("design_ideation_delete_item", {
         partId,
+        subPartId: subPartId ?? null,
         itemId,
       });
       emit({ projectId, partId, kind: "item" });
+    },
+
+    async addSubPart(partId: string, input: NewSubPartInput): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_add_sub_part", {
+        partId,
+        input,
+      });
+      emit({ projectId, partId, kind: "subpart" });
+      return part;
+    },
+
+    async updateSubPart(
+      partId: string,
+      subPartId: string,
+      patch: SubPartPatch
+    ): Promise<Part> {
+      const part = await callInProject<Part>(
+        "design_ideation_update_sub_part",
+        { partId, subPartId, patch }
+      );
+      emit({ projectId, partId, kind: "subpart" });
+      return part;
+    },
+
+    async deleteSubPart(partId: string, subPartId: string): Promise<Part> {
+      const part = await callInProject<Part>(
+        "design_ideation_delete_sub_part",
+        { partId, subPartId }
+      );
+      emit({ projectId, partId, kind: "subpart" });
+      return part;
+    },
+
+    async setStatus(
+      partId: string,
+      subPartId: string | null,
+      status: PartStatus
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_set_status", {
+        partId,
+        subPartId: subPartId ?? null,
+        status,
+      });
+      emit({ projectId, partId, kind: "status" });
+      return part;
+    },
+
+    async addTask(
+      partId: string,
+      input: NewTaskInput,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_add_task", {
+        partId,
+        subPartId: subPartId ?? null,
+        input,
+      });
+      emit({ projectId, partId, kind: "task" });
+      return part;
+    },
+
+    async updateTask(
+      partId: string,
+      taskId: string,
+      patch: TaskPatch,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_update_task", {
+        partId,
+        subPartId: subPartId ?? null,
+        taskId,
+        patch,
+      });
+      emit({ projectId, partId, kind: "task" });
+      return part;
+    },
+
+    async deleteTask(
+      partId: string,
+      taskId: string,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_delete_task", {
+        partId,
+        subPartId: subPartId ?? null,
+        taskId,
+      });
+      emit({ projectId, partId, kind: "task" });
+      return part;
+    },
+
+    async reorderTasks(
+      partId: string,
+      orderedIds: string[],
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>(
+        "design_ideation_reorder_tasks",
+        { partId, subPartId: subPartId ?? null, orderedIds }
+      );
+      emit({ projectId, partId, kind: "task" });
+      return part;
+    },
+
+    async setCurrentTask(
+      partId: string,
+      taskId: string,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>(
+        "design_ideation_set_current_task",
+        { partId, subPartId: subPartId ?? null, taskId }
+      );
+      emit({ projectId, partId, kind: "task" });
+      return part;
+    },
+
+    async closeTask(
+      partId: string,
+      taskId: string,
+      input: CloseTaskInput,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_close_task", {
+        partId,
+        subPartId: subPartId ?? null,
+        taskId,
+        input,
+      });
+      emit({ projectId, partId, kind: "task" });
+      return part;
+    },
+
+    async reopenTask(
+      partId: string,
+      taskId: string,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_reopen_task", {
+        partId,
+        subPartId: subPartId ?? null,
+        taskId,
+      });
+      emit({ projectId, partId, kind: "task" });
+      return part;
+    },
+
+    async addDecision(
+      partId: string,
+      input: NewDecisionInput,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_add_decision", {
+        partId,
+        subPartId: subPartId ?? null,
+        input,
+      });
+      emit({ projectId, partId, kind: "decision" });
+      return part;
+    },
+
+    async updateDecision(
+      partId: string,
+      decisionId: string,
+      patch: DecisionPatch,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>(
+        "design_ideation_update_decision",
+        { partId, subPartId: subPartId ?? null, decisionId, patch }
+      );
+      emit({ projectId, partId, kind: "decision" });
+      return part;
+    },
+
+    async deleteDecision(
+      partId: string,
+      decisionId: string,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>(
+        "design_ideation_delete_decision",
+        { partId, subPartId: subPartId ?? null, decisionId }
+      );
+      emit({ projectId, partId, kind: "decision" });
+      return part;
+    },
+
+    async addProblem(
+      partId: string,
+      input: NewProblemInput,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_add_problem", {
+        partId,
+        subPartId: subPartId ?? null,
+        input,
+      });
+      emit({ projectId, partId, kind: "problem" });
+      return part;
+    },
+
+    async updateProblem(
+      partId: string,
+      problemId: string,
+      patch: ProblemPatch,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>(
+        "design_ideation_update_problem",
+        { partId, subPartId: subPartId ?? null, problemId, patch }
+      );
+      emit({ projectId, partId, kind: "problem" });
+      return part;
+    },
+
+    async deleteProblem(
+      partId: string,
+      problemId: string,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>(
+        "design_ideation_delete_problem",
+        { partId, subPartId: subPartId ?? null, problemId }
+      );
+      emit({ projectId, partId, kind: "problem" });
+      return part;
+    },
+
+    async addLink(
+      partId: string,
+      input: NewLinkInput,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_add_link", {
+        partId,
+        subPartId: subPartId ?? null,
+        input,
+      });
+      emit({ projectId, partId, kind: "link" });
+      return part;
+    },
+
+    async updateLink(
+      partId: string,
+      linkId: string,
+      patch: LinkPatch,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_update_link", {
+        partId,
+        subPartId: subPartId ?? null,
+        linkId,
+        patch,
+      });
+      emit({ projectId, partId, kind: "link" });
+      return part;
+    },
+
+    async deleteLink(
+      partId: string,
+      linkId: string,
+      subPartId?: string | null
+    ): Promise<Part> {
+      const part = await callInProject<Part>("design_ideation_delete_link", {
+        partId,
+        subPartId: subPartId ?? null,
+        linkId,
+      });
+      emit({ projectId, partId, kind: "link" });
+      return part;
     },
 
     subscribe(listener: (event: DesignChangeEvent) => void): () => void {

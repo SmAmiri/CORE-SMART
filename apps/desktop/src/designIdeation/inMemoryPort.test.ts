@@ -7,6 +7,8 @@ import {
   isItemOpen,
   itemKindLabel,
   openItemCount,
+  partEffectiveStatus,
+  subPartEffectiveStatus,
   withoutVariant,
   type Design,
   type Part,
@@ -38,6 +40,11 @@ function part(
     items: [],
     status: "empty",
     subPartIds: [],
+    subParts: [],
+    tasks: [],
+    decisions: [],
+    problems: [],
+    links: [],
     ...overrides,
   };
 }
@@ -302,5 +309,80 @@ describe("U5 — optional kind and done on items", () => {
     listener.mockClear();
     await port.updateDesign("d1", { name: "نام تازه" });
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("section page model through the port", () => {
+  it("supports one-level subparts with the same structure and removes them on delete", async () => {
+    const port = createInMemoryDesignIdeationPort({
+      designs: [design("d1", "طرح یک")],
+      parts: [part("p1", "بخش یک", ["d1"])],
+    });
+    const withSub = await port.addSubPart("p1", { name: "قسمت الف", description: "کار" });
+    expect(withSub.subParts).toHaveLength(1);
+    expect(withSub.subPartIds).toEqual([withSub.subParts[0].id]);
+    const subId = withSub.subParts[0].id;
+    const withItem = await port.addItem("p1", { name: "مورد" }, subId);
+    expect(withItem.subParts[0].items[0].name).toBe("مورد");
+    expect(withItem.items).toHaveLength(0);
+    const deleted = await port.deleteSubPart("p1", subId);
+    expect(deleted.subParts).toHaveLength(0);
+    expect(deleted.subPartIds).toEqual([]);
+  });
+
+  it("rejects pass without result and evidence, keeps one current task, and computes status", async () => {
+    const port = createInMemoryDesignIdeationPort({
+      designs: [design("d1", "طرح یک")],
+      parts: [part("p1", "بخش یک", ["d1"])],
+    });
+    const withSub = await port.addSubPart("p1", { name: "قسمت" });
+    const subId = withSub.subParts[0].id;
+    const first = await port.addTask("p1", { name: "کار یک" });
+    const taskId = first.tasks[0].id;
+    await port.setCurrentTask("p1", taskId, null);
+    await port.addTask("p1", { name: "کار دو" }, subId);
+    const partWithTwo = (await port.listParts("p1"))[0];
+    const subTaskId = partWithTwo.subParts[0].tasks[0].id;
+    const switched = await port.setCurrentTask("p1", subTaskId, subId);
+    expect(switched.tasks[0].current).toBe(false);
+    expect(switched.subParts[0].tasks[0].current).toBe(true);
+    await expect(
+      port.closeTask("p1", taskId, { verdict: "pass", result: "نتیجه", evidence: "" }, null)
+    ).rejects.toMatchObject({ code: "pass-requires-result-evidence" });
+    const closed = await port.closeTask(
+      "p1",
+      taskId,
+      { verdict: "pass", result: "نتیجه", evidence: "شاهد" },
+      null
+    );
+    expect(partEffectiveStatus(closed)).toBe("working");
+    expect(subPartEffectiveStatus(closed.subParts[0])).toBe("working");
+    await expect(
+      port.setStatus("p1", null, "done")
+    ).rejects.toMatchObject({ code: "status-computed" });
+    await port.closeTask("p1", subTaskId, { verdict: "stop", result: "", evidence: "" }, subId);
+    await port.updateTask("p1", subTaskId, { currentPoint: "" }, subId);
+    await port.closeTask("p1", subTaskId, { verdict: "pass", result: "نتیجه", evidence: "شاهد" }, subId);
+    const allClosed = (await port.listParts("p1"))[0];
+    expect(partEffectiveStatus(allClosed)).toBe("done");
+  });
+
+  it("keeps manual status when no task exists and supports decision/problem/link CRUD", async () => {
+    const port = createInMemoryDesignIdeationPort({
+      designs: [design("d1", "طرح یک")],
+      parts: [part("p1", "بخش یک", ["d1"])],
+    });
+    const manual = await port.setStatus("p1", null, "working");
+    expect(manual.status).toBe("working");
+    let updated = await port.addDecision("p1", { text: "تصمیم", answer: "" });
+    expect(updated.decisions).toHaveLength(1);
+    updated = await port.addProblem("p1", { text: "مشکل", answer: "راه" });
+    expect(updated.problems).toHaveLength(1);
+    updated = await port.addLink("p1", { role: "archive", name: "سند", target: "file.txt" });
+    expect(updated.links[0].role).toBe("archive");
+    await expect(
+      port.addLink("p1", { role: "bogus" as never, name: "بد", target: "" })
+    ).rejects.toMatchObject({ code: "link-role-invalid" });
   });
 });

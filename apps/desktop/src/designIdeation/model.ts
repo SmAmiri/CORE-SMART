@@ -12,6 +12,27 @@ export type CapabilityStatus = "required" | "optional" | "later";
 export type ItemKind = "task" | "decision" | "question";
 export type DesignStatus = "ideation" | "active" | "archived";
 export type PartStatus = "empty" | "working" | "done";
+export type Verdict = "pass" | "more" | "stop";
+export type LinkRole = "reference" | "work" | "evidence" | "archive";
+
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  pass: "قابل عبور",
+  more: "نیازمند تکمیل",
+  stop: "متوقف",
+};
+
+export const LINK_ROLE_LABEL: Record<LinkRole, string> = {
+  reference: "سند مرجع",
+  work: "فایل کار",
+  evidence: "شواهد",
+  archive: "آرشیو",
+};
+
+export const PART_STATUS_LABEL: Record<PartStatus, string> = {
+  empty: "خالی",
+  working: "در حال کار",
+  done: "کامل",
+};
 
 export const CAPABILITY_STATUS_LABEL: Record<CapabilityStatus, string> = {
   required: "لازم",
@@ -56,6 +77,61 @@ export interface Item {
   done?: boolean;
 }
 
+export interface Task {
+  id: string;
+  name: string;
+  current: boolean;
+  currentPoint: string;
+  result: string;
+  evidence: string;
+  verdict?: Verdict;
+  done: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Decision {
+  id: string;
+  text: string;
+  answer: string;
+  done: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Problem {
+  id: string;
+  text: string;
+  answer: string;
+  done: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface DocLink {
+  id: string;
+  role: LinkRole;
+  name: string;
+  /** Only stored as text; files are never read, copied or modified. */
+  target: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface SubPart {
+  id: string;
+  name: string;
+  description: string;
+  items: Item[];
+  tasks: Task[];
+  decisions: Decision[];
+  problems: Problem[];
+  links: DocLink[];
+  status: PartStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface Part {
   id: string;
   projectId: string;
@@ -66,6 +142,11 @@ export interface Part {
   items: Item[];
   status: PartStatus;
   subPartIds: string[];
+  subParts: SubPart[];
+  tasks: Task[];
+  decisions: Decision[];
+  problems: Problem[];
+  links: DocLink[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -154,13 +235,54 @@ export interface NewItemInput {
 
 export type ItemPatch = Partial<Pick<Item, "name" | "description" | "kind" | "done">>;
 
-export type IdKind = "dsn" | "cap" | "var" | "prt" | "itm";
+export interface NewSubPartInput {
+  name: string;
+  description?: string;
+}
+
+export type SubPartPatch = Partial<Pick<SubPart, "name" | "description">>;
+
+export interface NewTaskInput {
+  name: string;
+}
+
+export type TaskPatch = Partial<Pick<Task, "name" | "currentPoint">>;
+
+export interface CloseTaskInput {
+  verdict: Verdict;
+  result: string;
+  evidence: string;
+}
+
+export interface NewDecisionInput {
+  text: string;
+  answer?: string;
+}
+
+export type DecisionPatch = Partial<Pick<Decision, "text" | "answer" | "done">>;
+
+export interface NewProblemInput {
+  text: string;
+  answer?: string;
+}
+
+export type ProblemPatch = Partial<Pick<Problem, "text" | "answer" | "done">>;
+
+export interface NewLinkInput {
+  role: LinkRole;
+  name: string;
+  target?: string;
+}
+
+export type LinkPatch = Partial<Pick<DocLink, "role" | "name" | "target">>;
+
+export type IdKind = "dsn" | "cap" | "var" | "prt" | "itm" | "sub" | "tsk" | "dec" | "prb" | "lnk";
 
 export interface DesignChangeEvent {
   projectId: string;
   designId?: string;
   partId?: string;
-  kind: "design" | "part" | "item" | "designs";
+  kind: "design" | "part" | "item" | "designs" | "subpart" | "task" | "decision" | "problem" | "link" | "status";
 }
 
 /** Persian error shown when a port write fails; never drops local data. */
@@ -209,12 +331,32 @@ export interface DesignIdeationPort {
   detachPart(designId: string, partId: string): Promise<Part>;
   /** TODO(base): delete a dedicated part and its matrix cells after explicit confirmation; reject shared parts (use detachPart). */
   deletePart(partId: string): Promise<void>;
-  /** TODO(base): add an item to a part; omitted kind/done stay undefined and mean kind-less/open. */
-  addItem(partId: string, input: NewItemInput): Promise<Part>;
+  /** TODO(base): add an item to a part or subpart; omitted kind/done stay undefined and mean kind-less/open. */
+  addItem(partId: string, input: NewItemInput, subPartId?: string | null): Promise<Part>;
   /** TODO(base): update an item while preserving every untouched field, including hidden ones. */
-  updateItem(partId: string, itemId: string, patch: ItemPatch): Promise<Part>;
-  /** TODO(base): delete one item from a part. */
-  deleteItem(partId: string, itemId: string): Promise<void>;
+  updateItem(partId: string, itemId: string, patch: ItemPatch, subPartId?: string | null): Promise<Part>;
+  /** TODO(base): delete one item from a part or subpart. */
+  deleteItem(partId: string, itemId: string, subPartId?: string | null): Promise<void>;
+  addSubPart(partId: string, input: NewSubPartInput): Promise<Part>;
+  updateSubPart(partId: string, subPartId: string, patch: SubPartPatch): Promise<Part>;
+  deleteSubPart(partId: string, subPartId: string): Promise<Part>;
+  setStatus(partId: string, subPartId: string | null, status: PartStatus): Promise<Part>;
+  addTask(partId: string, input: NewTaskInput, subPartId?: string | null): Promise<Part>;
+  updateTask(partId: string, taskId: string, patch: TaskPatch, subPartId?: string | null): Promise<Part>;
+  deleteTask(partId: string, taskId: string, subPartId?: string | null): Promise<Part>;
+  reorderTasks(partId: string, orderedIds: string[], subPartId?: string | null): Promise<Part>;
+  setCurrentTask(partId: string, taskId: string, subPartId?: string | null): Promise<Part>;
+  closeTask(partId: string, taskId: string, input: CloseTaskInput, subPartId?: string | null): Promise<Part>;
+  reopenTask(partId: string, taskId: string, subPartId?: string | null): Promise<Part>;
+  addDecision(partId: string, input: NewDecisionInput, subPartId?: string | null): Promise<Part>;
+  updateDecision(partId: string, decisionId: string, patch: DecisionPatch, subPartId?: string | null): Promise<Part>;
+  deleteDecision(partId: string, decisionId: string, subPartId?: string | null): Promise<Part>;
+  addProblem(partId: string, input: NewProblemInput, subPartId?: string | null): Promise<Part>;
+  updateProblem(partId: string, problemId: string, patch: ProblemPatch, subPartId?: string | null): Promise<Part>;
+  deleteProblem(partId: string, problemId: string, subPartId?: string | null): Promise<Part>;
+  addLink(partId: string, input: NewLinkInput, subPartId?: string | null): Promise<Part>;
+  updateLink(partId: string, linkId: string, patch: LinkPatch, subPartId?: string | null): Promise<Part>;
+  deleteLink(partId: string, linkId: string, subPartId?: string | null): Promise<Part>;
   /** TODO(base): subscribe to change events from storage; return an unsubscribe function. */
   subscribe(listener: (event: DesignChangeEvent) => void): () => void;
   /** TODO(base): generate a prefixed ULID (`cap_`, `var_`, `prt_`, `itm_`). */
@@ -320,4 +462,51 @@ export function isDesignNameTaken(
   return designs.some(
     (design) => design.id !== exceptId && normalizedName(design.name) === target
   );
+}
+
+
+/** Effective status for a subpart alone. */
+export function subPartEffectiveStatus(subPart: SubPart): PartStatus {
+  if (subPart.tasks.length === 0) return subPart.status;
+  const closed = [
+    ...subPart.tasks.map((task) => task.done),
+    ...subPart.decisions.map((decision) => decision.done),
+    ...subPart.problems.map((problem) => problem.done),
+  ].every(Boolean);
+  return closed ? "done" : "working";
+}
+
+/** Effective status for a part including all its subparts. */
+export function partEffectiveStatus(part: Part): PartStatus {
+  const subParts = part.subParts ?? [];
+  const tasks = [...(part.tasks ?? []), ...subParts.flatMap((sub) => sub.tasks ?? [])];
+  if (tasks.length === 0) return part.status;
+  const closed = [
+    ...tasks.map((task) => task.done),
+    ...(part.decisions ?? []).map((decision) => decision.done),
+    ...(part.problems ?? []).map((problem) => problem.done),
+    ...subParts.flatMap((sub) => [
+      ...(sub.decisions ?? []).map((decision) => decision.done),
+      ...(sub.problems ?? []).map((problem) => problem.done),
+    ]),
+  ].every(Boolean);
+  return closed ? "done" : "working";
+}
+
+export function targetEffectiveStatus(part: Part, subPartId: string | null): PartStatus {
+  if (!subPartId) return partEffectiveStatus(part);
+  const sub = (part.subParts ?? []).find((entry) => entry.id === subPartId);
+  return sub ? subPartEffectiveStatus(sub) : partEffectiveStatus(part);
+}
+
+export function openTaskCount(tasks: Task[]): number {
+  return tasks.filter((task) => !task.done).length;
+}
+
+export function openDecisionCount(decisions: Decision[]): number {
+  return decisions.filter((decision) => !decision.done).length;
+}
+
+export function openProblemCount(problems: Problem[]): number {
+  return problems.filter((problem) => !problem.done).length;
 }
