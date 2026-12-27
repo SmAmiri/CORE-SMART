@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Block accidental pushes to main. Publish only through
+# scripts/publish-approved.sh after the owner explicitly approved the change.
+set -euo pipefail
+
+blocked=0
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main) blocked=1 ;;
+  esac
+done
+
+if [ "$blocked" -eq 1 ] && [ "${CORESMART_APPROVED:-0}" != "1" ]; then
+  cat >&2 <<'EOF'
+push to main blocked: owner approval is required.
+Wait for the owner's explicit approval, then publish with:
+  scripts/publish-approved.sh --approved -m "commit message"
+EOF
+  exit 1
+fi
