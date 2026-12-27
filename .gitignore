@@ -7,3 +7,32 @@ node_modules/
 apps/desktop/dist/
 apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/target/
+
+# Downloaded archives and installers (keep outside the repo)
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.AppImage
+*.appimage
+*.exe
+*.msi
+*.dmg
+*.pkg
+*.deb
+*.rpm
+
+# Native binaries and libraries
+*.so
+*.so.*
+*.dylib
+*.dll
+*.bin
+
+# Saved web pages (assets folder; review companion HTML before commit)
+*_files/
+*.mhtml
+*.mht
+*.webarchive
