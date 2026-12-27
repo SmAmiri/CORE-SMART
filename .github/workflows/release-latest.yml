@@ -1,0 +1,197 @@
+name: Release latest
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-latest
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-22.04
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+      CI_RUN_ID: ${{ github.event.workflow_run.id }}
+      CI_RUN_URL: ${{ github.event.workflow_run.html_url }}
+    steps:
+      - name: Check out verified main commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install Linux, AppImage and zsync tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl wget file libssl-dev libxdo-dev \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            patchelf libfuse2 zsync
+
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Require a clean tree so Build Stamp is not dirty
+        run: test -z "$(git status --porcelain)"
+
+      - name: Build release AppImage with Build Stamp
+        working-directory: apps/desktop
+        env:
+          CORESMART_BUILD_STAMP_ECHO: "1"
+        run: |
+          set -o pipefail
+          npx tauri build --bundles appimage 2>&1 | tee /tmp/tauri-release-build.log
+
+      - name: Verify Build Stamp matches the clean commit
+        run: |
+          set -euo pipefail
+          short="${RELEASE_SHA:0:7}"
+          grep -F "build stamp: ${short} " /tmp/tauri-release-build.log
+          if grep -Fq "build stamp: ${short}-dirty " /tmp/tauri-release-build.log; then
+            echo "Build Stamp marked the release tree dirty" >&2
+            exit 1
+          fi
+
+      - name: Prepare fixed release assets
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          src="target/release/bundle/appimage/CORE-SMART_${version}_amd64.AppImage"
+          test -f "$src"
+          rm -rf release
+          mkdir -p release
+          cp "$src" release/CORE-SMART-linux-x86_64.AppImage
+          chmod +x release/CORE-SMART-linux-x86_64.AppImage
+          cd release
+          sha256sum CORE-SMART-linux-x86_64.AppImage > CORE-SMART-linux-x86_64.AppImage.sha256
+          printf '%s\n' "$RELEASE_SHA" > COMMIT
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/CORE-SMART-linux-x86_64.AppImage"
+          zsyncmake -e -C \
+            -u "$url" \
+            -f CORE-SMART-linux-x86_64.AppImage \
+            -o CORE-SMART-linux-x86_64.AppImage.zsync \
+            CORE-SMART-linux-x86_64.AppImage
+          test -s CORE-SMART-linux-x86_64.AppImage.zsync
+
+      - name: Smoke-test AppImage structure
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/coresmart-appimage-smoke
+          mkdir -p /tmp/coresmart-appimage-smoke
+          cd /tmp/coresmart-appimage-smoke
+          "$GITHUB_WORKSPACE/release/CORE-SMART-linux-x86_64.AppImage" --appimage-extract >/dev/null
+          test -x squashfs-root/AppRun
+          test -n "$(find squashfs-root -type f -name coresmart-desktop -print -quit)"
+
+      - name: Publish to fixed latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          short="${RELEASE_SHA:0:7}"
+
+          # The workflow_run trigger already requires CI success. Check each
+          # named CI job as well so a partially skipped run can never publish.
+          gh run view "$CI_RUN_ID" --repo "$GITHUB_REPOSITORY" --json jobs > /tmp/ci-jobs.json
+          for job in rust docs desktop acceptance; do
+            state=$(jq -r --arg name "$job" '.jobs[] | select(.name == $name) | .conclusion' /tmp/ci-jobs.json | head -n1)
+            if [ "$state" != "success" ]; then
+              echo "CI job '$job' is not successful: ${state:-missing}" >&2
+              exit 1
+            fi
+          done
+
+          # Do not replace latest with a commit that main has already moved past.
+          current_main=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)
+          if [ "$current_main" != "$RELEASE_SHA" ]; then
+            echo "main moved to ${current_main}; skipping older commit ${RELEASE_SHA}."
+            exit 0
+          fi
+
+          # Keep the fixed tag latest pointing at the commit this build came from.
+          git tag -f latest "$RELEASE_SHA"
+          git push --force origin refs/tags/latest
+
+          cat > /tmp/latest-release-notes.md <<EOF
+          Automated release build of \`main\` after every CI job passed.
+
+          - Commit: \`${RELEASE_SHA}\` (\`${short}\`)
+          - CI run: ${CI_RUN_URL}
+          - Build Stamp: \`${short}\` plus the UTC build time, embedded at build time
+          - Target: Linux x86_64 AppImage for Arch-based desktops such as Omarchy
+
+          ### Assets
+
+          - \`CORE-SMART-linux-x86_64.AppImage\` — executable
+          - \`CORE-SMART-linux-x86_64.AppImage.zsync\` — incremental update metadata
+          - \`CORE-SMART-linux-x86_64.AppImage.sha256\` — SHA-256 checksum
+          - \`COMMIT\` — full commit SHA
+
+          ### Run on Arch / Omarchy
+
+          \`\`\`bash
+          chmod +x CORE-SMART-linux-x86_64.AppImage
+          ./CORE-SMART-linux-x86_64.AppImage
+          \`\`\`
+
+          Verify and update:
+
+          \`\`\`bash
+          sha256sum -c CORE-SMART-linux-x86_64.AppImage.sha256
+          zsync https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/CORE-SMART-linux-x86_64.AppImage.zsync
+          \`\`\`
+
+          On Arch/Omarchy, the AppImage needs the system WebKitGTK 4.1 and GTK 3
+          libraries (and \`zsync\` for updates):
+
+          \`\`\`bash
+          sudo pacman -S --needed webkit2gtk-4.1 gtk3 zsync
+          \`\`\`
+
+          The AppImage is built on Ubuntu 22.04 x86_64 for compatibility with
+          newer glibc systems such as Arch/Omarchy. If FUSE is unavailable, run
+          it with \`--appimage-extract-and-run\`.
+          EOF
+
+          if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit latest \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "latest" \
+              --notes-file /tmp/latest-release-notes.md \
+              --latest --prerelease=false --draft=false
+          else
+            gh release create latest \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "latest" \
+              --notes-file /tmp/latest-release-notes.md \
+              --target "$RELEASE_SHA" \
+              --latest
+          fi
+
+          gh release upload latest \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber \
+            release/CORE-SMART-linux-x86_64.AppImage \
+            release/CORE-SMART-linux-x86_64.AppImage.zsync \
+            release/CORE-SMART-linux-x86_64.AppImage.sha256 \
+            release/COMMIT

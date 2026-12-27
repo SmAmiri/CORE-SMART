@@ -109,6 +109,42 @@ development packages (CI installs `libwebkit2gtk-4.1-dev` and
 `librsvg2-dev`). The deb declares `libwebkit2gtk-4.1-0` and
 `libgtk-3-0`; package metadata contains no personal data.
 
+### Automatic `latest` release
+
+Every push to `main` runs CI. After all four CI jobs (`rust`, `docs`,
+`desktop`, `acceptance`) pass, the `Release latest` workflow builds the
+AppImage from that exact commit with the Build Stamp embedded and updates the
+fixed GitHub release [`latest`](https://github.com/SmAmiri/CORE-SMART/releases/tag/latest).
+The workflow only publishes when `main` still points at that verified commit.
+
+The fixed release carries four assets with stable names:
+
+- `CORE-SMART-linux-x86_64.AppImage` — the executable;
+- `CORE-SMART-linux-x86_64.AppImage.sha256` — its SHA-256 checksum;
+- `COMMIT` — the full commit SHA the binary was built from;
+- `CORE-SMART-linux-x86_64.AppImage.zsync` — zsync metadata for incremental
+  updates.
+
+The AppImage is built on Ubuntu 22.04 x86_64 so it runs on newer glibc
+systems such as Arch-based desktops including Omarchy. On Arch/Omarchy, install the system webview and zsync packages once, then run:
+
+```bash
+sudo pacman -S --needed webkit2gtk-4.1 gtk3 zsync
+chmod +x CORE-SMART-linux-x86_64.AppImage
+sha256sum -c CORE-SMART-linux-x86_64.AppImage.sha256
+./CORE-SMART-linux-x86_64.AppImage
+```
+
+The Tauri webview uses the system WebKitGTK 4.1 (`webkit2gtk-4.1` on Arch)
+and GTK 3. If FUSE is unavailable, launch the AppImage with
+`--appimage-extract-and-run`.
+
+To update an existing copy in the current directory:
+
+```bash
+zsync https://github.com/SmAmiri/CORE-SMART/releases/download/latest/CORE-SMART-linux-x86_64.AppImage.zsync
+```
+
 ### Desktop app for one user (no terminal at launch time)
 
 On Arch-based desktops such as Omarchy, build once and install into your own
