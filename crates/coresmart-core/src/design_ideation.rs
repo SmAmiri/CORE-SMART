@@ -1901,18 +1901,11 @@ impl DesignIdeationStore {
         if outline.plans.is_empty() && outline.sections.is_empty() {
             return Ok(empty_report(project_id));
         }
-        let mut seen_names = HashSet::new();
         for plan in &outline.plans {
             if plan.title.trim().is_empty() {
                 return Err(Error::DesignIdeationMigrationConflict(format!(
                     "legacy plan `{}` has an empty title",
                     plan.id
-                )));
-            }
-            if !seen_names.insert(normalized_name(&plan.title)) {
-                return Err(Error::DesignIdeationMigrationConflict(format!(
-                    "legacy plan title `{}` is duplicated",
-                    plan.title
                 )));
             }
         }
@@ -1925,9 +1918,24 @@ impl DesignIdeationStore {
             sections: BTreeMap::new(),
         };
         let mut warnings = Vec::new();
+        let mut used_names = HashSet::new();
+        let reserved_names: HashSet<String> = outline
+            .plans
+            .iter()
+            .map(|plan| normalized_name(&plan.title))
+            .collect();
         for plan in &outline.plans {
             let design_id = new_prefixed_id("dsn");
             mapping.plans.insert(plan.id.clone(), design_id.clone());
+            let original_name = nfc(plan.title.trim());
+            let design_name =
+                unique_legacy_design_name(&original_name, &mut used_names, &reserved_names);
+            if design_name != original_name {
+                warnings.push(format!(
+                    "legacy plan `{}` title `{original_name}` was duplicated; renamed to `{design_name}`",
+                    plan.id
+                ));
+            }
             warnings.push(format!(
                 "originIdeaId unknown for legacy plan `{}` (design {design_id}); stored null",
                 plan.id
@@ -1935,7 +1943,7 @@ impl DesignIdeationStore {
             document.designs.push(Design {
                 id: design_id,
                 project_id: project_id.to_string(),
-                name: nfc(plan.title.trim()),
+                name: design_name,
                 product: String::new(),
                 need: String::new(),
                 form: String::new(),
@@ -2170,6 +2178,35 @@ fn clean_link_name(value: &str) -> Result<String> {
 
 fn normalized_name(name: &str) -> String {
     nfc(name.trim()).to_lowercase()
+}
+
+fn persian_number(value: u32) -> String {
+    const DIGITS: [char; 10] = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+    value
+        .to_string()
+        .chars()
+        .map(|digit| DIGITS[digit.to_digit(10).expect("ascii digit") as usize])
+        .collect()
+}
+
+/// Legacy outlines allowed duplicate plan titles while design names are
+/// unique per project. Keep every plan and give later duplicates a numbered
+/// suffix, skipping titles already present in the source outline.
+fn unique_legacy_design_name(
+    base: &str,
+    used_names: &mut HashSet<String>,
+    reserved_names: &HashSet<String>,
+) -> String {
+    let mut candidate = base.to_string();
+    let mut suffix = 2u32;
+    while used_names.contains(&normalized_name(&candidate))
+        || (candidate != base && reserved_names.contains(&normalized_name(&candidate)))
+    {
+        candidate = format!("{base} {}", persian_number(suffix));
+        suffix += 1;
+    }
+    used_names.insert(normalized_name(&candidate));
+    candidate
 }
 
 fn name_taken(
@@ -3010,16 +3047,143 @@ mod tests {
     }
 
     #[test]
-    fn migration_conflicts_and_corrupt_sources_fail_without_writing() {
+    fn migrates_three_untitled_plans_without_losing_any_design() {
         let data = temp();
         let root = root_with_file();
         let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
+        let first_plan = outline_store
+            .add_plan("طرح بی‌نام".to_string(), "خلاصهٔ اول".to_string())
+            .expect("first plan");
+        let second_plan = outline_store
+            .add_plan("طرح بی‌نام".to_string(), "خلاصهٔ دوم".to_string())
+            .expect("second plan");
+        let third_plan = outline_store
+            .add_plan("طرح بی‌نام".to_string(), "خلاصهٔ سوم".to_string())
+            .expect("third plan");
         outline_store
-            .add_plan("تکراری".to_string(), String::new())
-            .expect("plan");
-        outline_store
-            .add_plan("تکراری".to_string(), String::new())
-            .expect("plan");
+            .add_section(
+                "بخش مشترک".to_string(),
+                vec![
+                    first_plan.id.clone(),
+                    second_plan.id.clone(),
+                    third_plan.id.clone(),
+                ],
+            )
+            .expect("shared section");
+        let source_path = data
+            .join(OUTLINES_DIR)
+            .join(format!("{}.json", workspace_id(&root).expect("hash")));
+        let source_before = fs::read(&source_path).expect("source before");
+
+        let mut store = store_in(&data, &root);
+        let report = store.migrate_from_outline("prj_1").expect("migrate");
+        assert!(report.migrated);
+
+        // The legacy outline stays byte-for-byte intact and is backed up.
+        assert_eq!(fs::read(&source_path).expect("source after"), source_before);
+        let backup_dir = PathBuf::from(report.backup_dir.clone().expect("backup dir"));
+        assert_eq!(
+            fs::read(backup_dir.join("outline.json")).expect("backup outline"),
+            source_before
+        );
+
+        let designs = store.list_designs("prj_1").expect("designs");
+        assert_eq!(designs.len(), 3);
+        assert_eq!(
+            designs
+                .iter()
+                .map(|design| design.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["طرح بی‌نام", "طرح بی‌نام ۲", "طرح بی‌نام ۳"]
+        );
+        assert_eq!(
+            report.mapping.plans.get(&first_plan.id),
+            Some(&designs[0].id)
+        );
+        assert_eq!(
+            report.mapping.plans.get(&second_plan.id),
+            Some(&designs[1].id)
+        );
+        assert_eq!(
+            report.mapping.plans.get(&third_plan.id),
+            Some(&designs[2].id)
+        );
+        let descriptions: Vec<_> = designs
+            .iter()
+            .map(|summary| store.get_design(&summary.id).expect("design").description)
+            .collect();
+        assert_eq!(descriptions, vec!["خلاصهٔ اول", "خلاصهٔ دوم", "خلاصهٔ سوم"]);
+        let parts = store.list_parts("prj_1").expect("parts");
+        assert_eq!(parts.len(), 1);
+        assert_eq!(
+            parts[0].used_by_design_ids,
+            vec![
+                designs[0].id.clone(),
+                designs[1].id.clone(),
+                designs[2].id.clone()
+            ]
+        );
+    }
+
+    #[test]
+    fn migrates_untitled_plans_around_an_existing_numbered_title_without_duplicates() {
+        for titles in [
+            ["طرح بی‌نام", "طرح بی‌نام", "طرح بی‌نام ۲"],
+            ["طرح بی‌نام ۲", "طرح بی‌نام", "طرح بی‌نام"],
+        ] {
+            let data = temp();
+            let root = root_with_file();
+            let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
+            let descriptions = ["خلاصهٔ اول", "خلاصهٔ دوم", "خلاصهٔ سوم"];
+            for (index, title) in titles.iter().enumerate() {
+                outline_store
+                    .add_plan((*title).to_string(), descriptions[index].to_string())
+                    .expect("plan");
+            }
+            let mut store = store_in(&data, &root);
+            let report = store.migrate_from_outline("prj_1").expect("migrate");
+            assert!(report.migrated);
+
+            let designs = store.list_designs("prj_1").expect("designs");
+            assert_eq!(designs.len(), 3);
+            let names: HashSet<String> = designs
+                .iter()
+                .map(|design| normalized_name(&design.name))
+                .collect();
+            assert_eq!(names.len(), 3);
+            assert_eq!(
+                names,
+                ["طرح بی‌نام", "طرح بی‌نام ۲", "طرح بی‌نام ۳"]
+                    .into_iter()
+                    .map(normalized_name)
+                    .collect()
+            );
+            let saved_descriptions: Vec<_> = designs
+                .iter()
+                .map(|summary| store.get_design(&summary.id).expect("design").description)
+                .collect();
+            assert_eq!(saved_descriptions, descriptions);
+        }
+    }
+
+    #[test]
+    fn migration_conflicts_and_corrupt_sources_fail_without_writing() {
+        let data = temp();
+        let root = root_with_file();
+        let hash = workspace_id(&root).expect("hash");
+        let outlines_dir = data.join(OUTLINES_DIR);
+        fs::create_dir_all(&outlines_dir).expect("outlines");
+        fs::write(
+            outlines_dir.join(format!("{hash}.json")),
+            serde_json::json!({
+                "version": 1,
+                "project_summary": "",
+                "plans": [{"id": "plan-1", "title": "   ", "summary": ""}],
+                "sections": []
+            })
+            .to_string(),
+        )
+        .expect("empty title outline");
         let mut store = store_in(&data, &root);
         assert!(matches!(
             store.migrate_from_outline("prj_1"),

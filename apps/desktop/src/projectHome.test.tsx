@@ -310,7 +310,8 @@ describe("project home graph", () => {
     expect(app).toContain("onAddPlan={() => void handleAddPlan()}");
     const handler = app.slice(app.indexOf("async function handleAddPlan"));
     const body = handler.slice(0, handler.indexOf("\n  }"));
-    expect(body).toContain('const title = translate(locale, "home-plan-untitled");');
+    expect(body).toContain('translate(locale, "home-plan-untitled")');
+    expect(body).toContain("nextUntitledPlanTitle(");
     expect(body).toContain("outlineAddPlan(rootPath, title,");
     expect(body).not.toContain('outlineAddPlan(rootPath, "",');
   });

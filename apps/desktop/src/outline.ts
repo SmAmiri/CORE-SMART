@@ -1,6 +1,28 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Outline } from "./generated/Outline";
 import type { OutlinePlan } from "./generated/OutlinePlan";
+import type { Locale } from "./i18n";
+import { formatCount } from "./status";
+
+function normalizedPlanTitle(title: string): string {
+  return title.trim().toLocaleLowerCase();
+}
+
+/** Next free title for the home "+", so repeated clicks stay distinct. */
+export function nextUntitledPlanTitle(
+  base: string,
+  plans: readonly Pick<OutlinePlan, "title">[],
+  locale: Locale = "fa"
+): string {
+  const taken = new Set(plans.map((plan) => normalizedPlanTitle(plan.title)));
+  if (!taken.has(normalizedPlanTitle(base))) return base;
+  let index = 2;
+  for (;;) {
+    const candidate = `${base} ${formatCount(locale, index)}`;
+    if (!taken.has(normalizedPlanTitle(candidate))) return candidate;
+    index += 1;
+  }
+}
 
 /** Read the CORE-SMART-owned home outline; opening writes nothing (ADR-0034). */
 export function outlineView(root: string): Promise<Outline> {

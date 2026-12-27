@@ -30,7 +30,13 @@ import { WorkshopScreen } from "./WorkshopScreen";
 import { DesignIdeationScreen } from "./designIdeation/DesignIdeationScreen";
 import { SectionScreen } from "./sectionPage/SectionScreen";
 import { ideationRoute, parseRoute, partRoute, projectHomeRoute } from "./routes";
-import { outlineAddPlan, outlineSavePlan, outlineSaveSummary, outlineView } from "./outline";
+import {
+  nextUntitledPlanTitle,
+  outlineAddPlan,
+  outlineSavePlan,
+  outlineSaveSummary,
+  outlineView,
+} from "./outline";
 import type { Outline } from "./generated/Outline";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
@@ -336,8 +342,13 @@ function ProjectScreen({
     if (!rootPath) return;
     // The core requires a name (clean_title rejects an empty one), so the
     // "+" starts from the same untitled label the buds and crumbs fall back
-    // to; the overview edit opens so the user can rename it right away.
-    const title = translate(locale, "home-plan-untitled");
+    // to, numbered when earlier plans already use it; the overview edit
+    // opens so the user can rename it right away.
+    const title = nextUntitledPlanTitle(
+      translate(locale, "home-plan-untitled"),
+      outline?.plans ?? [],
+      locale
+    );
     setOutlineBusy(true);
     setOutlineError(null);
     try {
