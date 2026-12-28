@@ -336,14 +336,31 @@ pub fn list_projects() -> std::result::Result<Vec<ProjectSummary>, String> {
     projects::list(&workspace::data_dir()).map_err(|error| error.code().to_string())
 }
 
-/// Open an existing folder and register it; its path is saved only on consent.
+/// Inspect a chosen folder read-only for "add existing"; writes nothing.
+#[tauri::command]
+pub fn inspect_existing_project(
+    path: String,
+) -> std::result::Result<projects::InspectExistingProject, String> {
+    projects::inspect_existing(&workspace::data_dir(), &PathBuf::from(path))
+        .map_err(|error| error.code().to_string())
+}
+
+/// Open an existing folder and register it. A valid CORE-SMART folder is
+/// added without writing inside; an ordinary folder gets only the minimal
+/// `coresmart.toml` (previewed first). Its path is saved only on consent.
 #[tauri::command]
 pub fn add_existing_project(
     path: String,
     remember: bool,
+    name: Option<String>,
 ) -> std::result::Result<OpenedProject, String> {
-    projects::add_existing(&workspace::data_dir(), &PathBuf::from(path), remember)
-        .map_err(|error| error.code().to_string())
+    projects::add_existing_with_name(
+        &workspace::data_dir(),
+        &PathBuf::from(path),
+        name.as_deref(),
+        remember,
+    )
+    .map_err(|error| error.code().to_string())
 }
 
 /// Open a registered project from its saved path.
@@ -375,8 +392,8 @@ pub fn remove_project(id: String) -> std::result::Result<(), String> {
     projects::remove(&workspace::data_dir(), &id).map_err(|error| error.code().to_string())
 }
 
-/// Create one new folder with its empty ideation tree (ADR-0031), save its
-/// profile in application data, register it.
+/// Create one new folder with only its minimal `coresmart.toml` manifest
+/// (written last) and register it. No ideation tree or profile is created.
 #[tauri::command]
 pub fn create_project(
     parent: String,

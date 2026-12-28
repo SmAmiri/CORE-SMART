@@ -21,6 +21,7 @@ pub fn run() {
             commands::open_workspace,
             commands::list_recent_workspaces,
             commands::list_projects,
+            commands::inspect_existing_project,
             commands::add_existing_project,
             commands::open_saved_project,
             commands::reconnect_project,

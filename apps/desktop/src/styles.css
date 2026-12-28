@@ -18,6 +18,8 @@
   --on-ivy: #f6faef;
   --err: #a63d2f;
   --err-bg: #f7e6e2;
+  --shared-border: #9a4d06;
+  --shared-bg: #fff1e0;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f2a24' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   /* UI text: Latin-first systems keep their own face. */
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
@@ -46,6 +48,8 @@
     --on-ivy: #10190f;
     --err: #f0a597;
     --err-bg: #3a1f1b;
+    --shared-border: #e0a36a;
+    --shared-bg: #33261a;
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e6eee3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
@@ -62,6 +66,8 @@
   --on-ivy: #10190f;
   --err: #f0a597;
   --err-bg: #3a1f1b;
+  --shared-border: #e0a36a;
+  --shared-bg: #33261a;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e6eee3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -77,6 +83,8 @@
   --on-ivy: #f6faef;
   --err: #a63d2f;
   --err-bg: #f7e6e2;
+  --shared-border: #9a4d06;
+  --shared-bg: #fff1e0;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f2a24' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -843,10 +851,10 @@ ul {
 }
 
 .startpage-btn.small {
-  margin-top: 8px;
-  color: var(--err);
-  border-color: var(--err);
-  padding: 2px 14px;
+  padding: 2px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  flex: none;
 }
 
 .startpage-btn.tiny {
@@ -1023,12 +1031,75 @@ ul {
   text-align: start;
 }
 
+.startpage-miss {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--err-bg);
+  color: var(--err);
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
 .startpage-err {
   background: var(--err-bg);
   color: var(--err);
   border-radius: 10px;
   padding: 10px 14px;
   margin-bottom: 14px;
+}
+
+.startpage-err .startpage-btn {
+  margin-top: 8px;
+  color: var(--err);
+  border-color: var(--err);
+  padding: 2px 14px;
+}
+
+.startpage-preview {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.startpage-preview p {
+  margin: 0 0 8px;
+}
+
+.startpage-preview-path {
+  direction: ltr;
+  unicode-bidi: embed;
+  overflow-wrap: anywhere;
+}
+
+.startpage-files {
+  margin: 6px 0 10px;
+  padding-inline-start: 20px;
+}
+
+.startpage-files li {
+  margin: 2px 0;
+}
+
+.startpage-files code,
+.startpage-preview code,
+.startpage-note code {
+  direction: ltr;
+  unicode-bidi: embed;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.startpage-check {
+  display: block;
+  margin: 0 0 4px;
 }
 
 .startpage-row-error {
@@ -1384,6 +1455,87 @@ ul {
   font-size: 13px;
 }
 
+/* Section pills flank the core (mockup main-page): links to each section's
+   own page. Shared parts use the warm shared tokens; unused ones stay quiet. */
+.home-parts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.home-parts-col {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.home-parts-project .home-parts-right {
+  right: 15px;
+  top: 38px;
+  inline-size: 170px;
+}
+
+.home-parts-project .home-parts-left {
+  left: 10px;
+  top: 178px;
+  inline-size: 160px;
+}
+
+.home-parts-plan .home-parts-right {
+  right: 15px;
+  top: 310px;
+  inline-size: 190px;
+}
+
+.home-parts-plan .home-parts-left {
+  left: 15px;
+  top: 310px;
+  inline-size: 190px;
+}
+
+.home-part {
+  pointer-events: auto;
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 2px solid var(--bud);
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.home-parts-plan .home-part {
+  min-block-size: 60px;
+}
+
+.home-part.shared {
+  border-color: var(--shared-border);
+  background: var(--shared-bg);
+  font-weight: 700;
+}
+
+.home-part.unused {
+  border-style: dashed;
+  color: var(--mute);
+}
+
+.home-part-meta {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mute);
+}
+
 .home-ideation {
   position: absolute;
   left: 450px;
@@ -1449,6 +1601,10 @@ ul {
   gap: 12px;
 }
 
+.workshop-page [hidden] {
+  display: none !important;
+}
+
 [lang="fa"] .workshop-page {
   font-family: var(--font-fa);
 }
@@ -1468,8 +1624,15 @@ ul {
 
 .workshop-topbar h1 {
   margin: 0;
+  margin-inline-end: auto;
   font-size: 22px;
   color: var(--ivy);
+}
+
+.workshop-show-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .workshop-status,
@@ -1831,6 +1994,173 @@ ul {
 .workshop-placeholder p {
   margin: 0 0 12px;
   color: var(--mute);
+}
+
+.workshop-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: 4px;
+}
+
+.workshop-check input[type="checkbox"] {
+  accent-color: var(--ivy);
+}
+
+.workshop-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-block: 6px;
+}
+
+.workshop-slider input[type="range"] {
+  inline-size: 100%;
+  accent-color: var(--ivy);
+}
+
+.workshop-warning {
+  margin: 4px 0;
+  color: var(--shared-border);
+  font-size: 13px;
+}
+
+.workshop-score-idea,
+.workshop-section-line {
+  margin: 2px 0;
+}
+
+.workshop-node.parked {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.workshop-node.picked,
+.workshop-node.done,
+.workshop-section-node.done {
+  border-color: var(--ivy);
+  background: var(--paper);
+}
+
+.workshop-link-line {
+  stroke: var(--shared-border);
+  stroke-dasharray: 6 5;
+}
+
+.workshop-links path.workshop-link-line {
+  stroke: var(--shared-border);
+}
+
+.workshop-section-node small {
+  font-variant-numeric: tabular-nums;
+}
+
+.workshop-part {
+  margin-block: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.workshop-part-shared {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 2px 10px;
+  border: 1px dashed var(--shared-border);
+  border-radius: 12px;
+  background: var(--shared-bg);
+  color: var(--shared-border);
+  font-size: 12px;
+}
+
+.workshop-part-exclusive {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 2px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.workshop-part-add {
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.workshop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.workshop-modal {
+  inline-size: 100%;
+  max-inline-size: 720px;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.workshop-modal h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: var(--ivy);
+}
+
+.workshop-modal textarea {
+  min-block-size: 320px;
+}
+
+.workshop-output-text {
+  min-block-size: 320px;
+  font-family: var(--font-mono);
+}
+
+.workshop-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.workshop-compare-scroll {
+  overflow: auto;
+}
+
+.workshop-compare-table {
+  inline-size: 100%;
+  margin-block-end: 12px;
+  border-collapse: collapse;
+}
+
+.workshop-compare-table th,
+.workshop-compare-table td {
+  padding: 6px;
+  border: 1px solid var(--line);
+  text-align: start;
+}
+
+.workshop-compare-table th {
+  background: var(--paper);
+  color: var(--ivy);
+}
+
+@media (max-width: 900px) {
+  .workshop-overlay {
+    padding: 12px;
+  }
 }
 
 @media (max-width: 900px) {

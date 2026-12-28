@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   addExistingProject,
+  inspectExistingProject,
   createProject,
   createSessionGate,
   forgetProjectPath,
@@ -32,6 +33,16 @@ describe("project IPC", () => {
     expect(invoke).toHaveBeenLastCalledWith("add_existing_project", {
       path: "/synthetic/alpha",
       remember: true,
+    });
+    await addExistingProject("/synthetic/article", false, "Article draft");
+    expect(invoke).toHaveBeenLastCalledWith("add_existing_project", {
+      path: "/synthetic/article",
+      remember: false,
+      name: "Article draft",
+    });
+    await inspectExistingProject("/synthetic/article");
+    expect(invoke).toHaveBeenLastCalledWith("inspect_existing_project", {
+      path: "/synthetic/article",
     });
     await openSavedProject("p1");
     expect(invoke).toHaveBeenLastCalledWith("open_saved_project", { id: "p1" });

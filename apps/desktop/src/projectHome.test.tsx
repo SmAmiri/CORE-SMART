@@ -23,6 +23,9 @@ function render(extra: {
   target?: HomeTarget;
   editing?: boolean;
   ideation?: IdeationView | null;
+  partInfo?: Record<string, { openItems: number; status: "empty" | "working" | "done" }>;
+  onOpenPart?: (partId: string, designId?: string) => void;
+  onOpenDesignIdeation?: (designId: string) => void;
   toolsOpen?: boolean;
   tools?: ReactNode;
 } = {}): string {
@@ -41,6 +44,9 @@ function render(extra: {
       ideationBusy={false}
       onCreateIdeation={vi.fn()}
       onOpenWorkshop={vi.fn()}
+      onOpenDesignIdeation={extra.onOpenDesignIdeation}
+      onOpenPart={extra.onOpenPart}
+      partInfo={extra.partInfo}
       onEdit={vi.fn()}
       onDraftTitle={vi.fn()}
       onDraftSummary={vi.fn()}
@@ -144,7 +150,7 @@ describe("project home graph", () => {
     expect(block).toContain("onClick={onCreateIdeation}");
   });
 
-  it("keeps the enabled ideation entry in a plan's view and hides the +", () => {
+  it("offers the plan's own design ideation entry in a plan's view and hides the +", () => {
     const ideation: IdeationView = {
       present: [],
       missing: ["ideas"],
@@ -157,12 +163,59 @@ describe("project home graph", () => {
       ideation,
     });
     expect(html).toContain("ایده‌پردازی");
-    expect(html).toMatch(/<button type="button">ورود به کارگاه ایده<\/button>/);
+    expect(html).toContain("ورود به ایده‌پردازی طرح");
+    expect(html).not.toMatch(/<button type="button">ورود به کارگاه ایده<\/button>/);
     expect(html).not.toContain("به‌زودی");
     // Project-level offers (create folders, blocked names) stay in the
     // project view; the + belongs to the project view too.
     expect(html).not.toContain("ideation-create");
     expect(html).not.toContain("home-add");
+  });
+
+  it("renders section pills with shared, exclusive and open-item meta", () => {
+    const data: Outline = {
+      version: 1,
+      project_summary: "",
+      plans: [
+        { id: "a", title: "طرح یک", summary: "" },
+        { id: "b", title: "طرح دو", summary: "" },
+      ],
+      sections: [
+        { id: "p1", name: "بخش مشترک", plan_ids: ["a", "b"] },
+        { id: "p2", name: "بخش ویژه", plan_ids: ["a"] },
+        { id: "p3", name: "بخش بی‌طرح", plan_ids: [] },
+      ],
+    };
+    const partInfo = {
+      p1: { openItems: 2, status: "working" as const },
+      p2: { openItems: 0, status: "done" as const },
+    };
+    const project = render({ outline: data, partInfo });
+    expect(project).toContain("home-parts-project");
+    expect(project).toContain("home-part shared");
+    expect(project).toContain("مشترک بین ۲ طرح");
+    expect(project).toContain("۲ مورد باز");
+    expect(project).toContain("ویژهٔ طرح یک");
+    expect(project).toContain("home-part unused");
+    expect(project).toContain("بدون طرح");
+
+    const plan = render({ outline: data, target: { kind: "plan", id: "a" }, partInfo });
+    expect(plan).toContain("home-parts-plan");
+    expect(plan).toContain("home-part shared");
+    expect(plan).toContain("مشترک با طرح دو");
+    expect(plan).toContain("اختصاصی این طرح");
+    expect(plan).not.toContain("بخش بی‌طرح");
+    // A plan's view shows only parts it uses, like the mockup's `mine`.
+    const other = render({ outline: data, target: { kind: "plan", id: "b" }, partInfo });
+    expect(other).toContain("بخش مشترک");
+    expect(other).not.toContain("بخش ویژه");
+    expect(other).not.toContain("اختصاصی این طرح");
+  });
+
+  it("wires pill clicks to the section page with the viewed plan", () => {
+    const source = readFileSync(new URL("./ProjectHome.tsx", import.meta.url).pathname, "utf8");
+    expect(source).toContain("onClick={() => onOpenPart?.(part.id, planId)}");
+    expect(source).toContain('aria-label={t("home-part-open-page", { name: part.name })}');
   });
 
   it("draws the mockup's five tendril control points, keyed by slot end", () => {

@@ -9,6 +9,7 @@ import type { RankedIdea } from "./generated/WorkshopRankedIdea";
 import type { ReportLabels } from "./generated/WorkshopReportLabels";
 import type { SectionKey } from "./generated/WorkshopSectionKey";
 import type { Workshop } from "./generated/Workshop";
+import { translate, type Locale } from "./i18n";
 
 const SECTION_KEYS = [
   "problem_goal",
@@ -88,6 +89,63 @@ export function workshopWithAddedIdea(workshop: Workshop, idea: Idea): Workshop 
     workshopDerivedStage(withIdea)
   );
   return { ...withIdea, reached };
+}
+
+/**
+ * Apply a created part locally, refreshing `reached` with the same sticky
+ * rule the kernel applies, so the screen stays in step without a second read.
+ */
+export function workshopWithAddedPart(workshop: Workshop, part: Part): Workshop {
+  const withPart: Workshop = { ...workshop, parts: [...workshop.parts, part] };
+  const reached = Math.max(
+    workshopReached(workshop),
+    workshopDerivedStage(withPart)
+  );
+  return { ...withPart, reached };
+}
+
+const REPORT_SECTION_TITLE_KEYS = [
+  "workshop-section-problem-goal",
+  "workshop-section-audience-scenario",
+  "workshop-section-scope",
+  "workshop-section-questions-decisions",
+  "workshop-section-roadmap",
+  "workshop-section-risks",
+] as const;
+
+const REPORT_NOTE_TITLE_KEYS = [
+  "workshop-stage-categorize",
+  "workshop-stage-score",
+  "workshop-stage-choose",
+  "workshop-stage-design",
+  "workshop-stage-output",
+] as const;
+
+/** Build the caller-supplied labels for the Markdown report from the catalogue. */
+export function workshopReportLabels(locale: Locale, title: string): ReportLabels {
+  const t = (id: string): string => translate(locale, id);
+  return {
+    title,
+    description: t("workshop-report-description"),
+    sections: t("workshop-report-sections"),
+    section_titles: REPORT_SECTION_TITLE_KEYS.map((id) => t(id)),
+    parts: t("workshop-report-parts"),
+    parts_empty: t("workshop-report-parts-empty"),
+    shared_with_plans: t("workshop-report-shared-with-plans"),
+    exclusive_to_plan: t("workshop-report-exclusive-to-plan"),
+    active_ideas: t("workshop-report-active-ideas"),
+    parked_ideas: t("workshop-report-parked-ideas"),
+    notes_title: t("workshop-report-notes-title"),
+    note_titles: REPORT_NOTE_TITLE_KEYS.map((id) => t(id)),
+    untagged: t("workshop-report-untagged"),
+    selected: t("workshop-report-selected"),
+    parked_marker: t("workshop-report-parked-marker"),
+    links_to: t("workshop-report-links-to"),
+    unscored: t("workshop-report-unscored"),
+    value: t("workshop-report-value"),
+    difficulty: t("workshop-report-difficulty"),
+    empty_marker: t("workshop-report-empty"),
+  };
 }
 
 /** Read the project workshop; reading never creates its file (ADR-0036). */

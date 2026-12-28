@@ -161,7 +161,6 @@ describe("the two themed pages", () => {
         onAddExisting={vi.fn()}
         onOpen={vi.fn()}
         onReselect={vi.fn()}
-        onForget={vi.fn()}
         onRemove={vi.fn()}
         onRename={vi.fn()}
         onPickLocation={vi.fn(async () => null)}

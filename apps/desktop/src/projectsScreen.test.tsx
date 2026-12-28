@@ -12,8 +12,11 @@ import {
   type StartStep,
   formatRelative,
   relativeBucket,
+  inspectButtonDisabled,
+  previewConfirmDisabled,
 } from "./ProjectsScreen";
 import type { ProjectSummary } from "./generated/ProjectSummary";
+import type { InspectExistingProject } from "./generated/InspectExistingProject";
 import type { Locale } from "./i18n";
 
 const saved: ProjectSummary = {
@@ -62,7 +65,6 @@ function render(
       onAddExisting={vi.fn()}
       onOpen={vi.fn()}
       onReselect={vi.fn()}
-      onForget={vi.fn()}
       onRemove={vi.fn()}
       onRename={vi.fn()}
       onPickLocation={vi.fn(async () => null)}
@@ -79,8 +81,11 @@ describe("project list screen", () => {
     expect(en).toContain("New project");
     expect(en).toContain("No projects yet");
     expect(en).toContain('dir="ltr"');
-    // The ADR-0030 existing-folder path stays, disabled as-is.
-    expect(en).toMatch(/<button[^>]*disabled=""[^>]*data-start="existing"/);
+    // The secondary add-existing button is enabled and replaces the old
+    // disabled folder-opening path.
+    expect(en).toContain('data-start="existing"');
+    expect(en).toContain("Add existing project");
+    expect(en).not.toMatch(/<button[^>]*disabled=""[^>]*data-start="existing"/);
     const fa = render("fa", []);
     expect(fa).toContain("پروژه‌ی تازه");
     expect(fa).toContain("هنوز پروژه‌ای ندارید");
@@ -89,12 +94,83 @@ describe("project list screen", () => {
     expect(fa).not.toContain("<form");
   });
 
-  it("keeps consent in the existing view: the box starts unticked", () => {
+  it("shows the add-existing form: folder picker, inspect, cancel and unticked remember box", () => {
     const en = render("en", [], { initialStep: { kind: "existing" } });
     expect(en).toContain("Add existing project");
+    expect(en).toContain("Choose a folder you already have");
+    expect(en).toContain("Choose folder");
+    expect(en).toContain("Inspect folder");
+    expect(en).toContain("Cancel");
     expect(en).toContain("Remember this folder&#x27;s location on this computer");
     expect(en).not.toMatch(/type="checkbox"[^>]*checked/);
     expect(en).toContain("never inside the project");
+    // Nothing can be inspected before a folder is chosen.
+    expect(en).toMatch(/<button[^>]*disabled=""[^>]*>\s*Inspect folder/);
+    expect(inspectButtonDisabled("", false)).toBe(true);
+    expect(inspectButtonDisabled("   ", false)).toBe(true);
+    expect(inspectButtonDisabled("/synthetic/article", false)).toBe(false);
+    expect(inspectButtonDisabled("/synthetic/article", true)).toBe(true);
+    expect(inspectButtonDisabled("/synthetic/article", false, true)).toBe(true);
+  });
+
+  it("shows the ordinary-folder preview: full path, editable name, exact file list, confirm and cancel", () => {
+    const preview: InspectExistingProject = {
+      path: "/synthetic/article",
+      kind: "ordinary",
+      suggested_name: "article",
+      files_to_create: ["coresmart.toml"],
+    };
+    const en = render("en", [], {
+      initialStep: { kind: "existing" },
+      initialPreview: preview,
+    });
+    expect(en).toContain("Confirm adding existing project");
+    expect(en).toContain("/synthetic/article");
+    expect(en).toContain("Suggested project name (editable)");
+    expect(en).toMatch(/name="existing-project-name"[^>]*value="article"/);
+    expect(en).toContain("Files and folders that will be created in this folder");
+    expect(en).toContain("coresmart.toml");
+    expect(en).toContain("last file written");
+    expect(en).toContain("added to the app&#x27;s list");
+    expect(en).toContain("no &quot;ideation&quot; tree is created");
+    expect(en).toContain("Create and add to list");
+    expect(en).toContain("Cancel");
+    expect(en).toContain("leaves no effect on disk");
+    // The preview lists only the in-folder manifest, never application-data files.
+    expect(en).not.toContain("projects.json");
+    expect(en).not.toContain("profile");
+    expect(previewConfirmDisabled("", false)).toBe(true);
+    expect(previewConfirmDisabled("  ", false)).toBe(true);
+    expect(previewConfirmDisabled("Article", false)).toBe(false);
+    expect(previewConfirmDisabled("Article", true)).toBe(true);
+    const source = readFileSync(new URL("./ProjectsScreen.tsx", import.meta.url).pathname, "utf8");
+    expect(source).toContain("disabled={previewConfirmDisabled(previewName, busy)}");
+    expect(source).toContain("submitAdd(preview.path, previewName.trim())");
+    expect(source).toContain("submitAdd(result.path, null)");
+    // Valid/registered folders and the confirm/cancel flows are wired.
+    expect(source).toContain("result.kind === \"ordinary\"");
+    expect(source).toContain("setView(\"existing\")");
+    expect(source).toContain("onInspectExisting");
+  });
+
+  it("shows the add-error state with reason, choose-another-folder and untouched list", () => {
+    const en = render("en", [saved], {
+      initialStep: { kind: "existing" },
+      initialAddError: "project-manifest-corrupt",
+    });
+    expect(en).toContain("corrupt");
+    expect(en).toContain("Choose another folder");
+    expect(en).toContain("untouched");
+    expect(en).toContain("Synthetic Alpha");
+    const fa = render("fa", [], {
+      initialStep: { kind: "existing" },
+      initialAddError: "project-manifest-unsupported",
+    });
+    expect(fa).toContain("پشتیبانی نمی‌شود");
+    expect(fa).toContain("انتخاب پوشه‌ی دیگر");
+    expect(fa).toContain("دست‌نخورده");
+    // No preview confirm button in the error state.
+    expect(fa).not.toContain("ساخت و افزودن به فهرست");
   });
 
   it("lists projects with path, relative time, rename and remove", () => {
@@ -111,7 +187,7 @@ describe("project list screen", () => {
     expect(formatRelative("en", now - 3 * 86_400_000, now)).toContain("3");
     expect(relativeBucket(now, now)).toEqual({ kind: "today" });
     expect(relativeBucket(now - 14 * 86_400_000, now)).toEqual({ kind: "weeks", count: 2 });
-    expect(en.match(/Forget location/g)?.length).toBe(1);
+    expect(en.match(/Forget location/g) ?? []).toHaveLength(0);
     expect(en.match(/>Rename</g)?.length).toBe(3);
     expect(en.match(/data-remove=/g)?.length).toBe(3);
     expect(en).toContain("Remove from list");
@@ -153,13 +229,25 @@ describe("project list screen", () => {
     expect(source).toContain("disabled={createButtonDisabled(name, parent, busy)}");
   });
 
-  it("shows a folder-missing banner with remove-from-list above the list", () => {
+  it("marks missing and unsaved rows with the badge and reconnects only those rows", () => {
     const missing = { ...created, id: "m9", name: "Gone Project", folder_missing: true };
-    const en = render("en", [missing, created]);
-    expect(en).toContain("found; it may have been moved or deleted");
+    const en = render("en", [missing, created, unsaved]);
     expect(en).toContain("Gone Project");
-    expect(en).toContain("Remove from list");
     expect(en).toContain("Synthetic Gamma");
+    expect(en.match(/Folder missing/g)?.length).toBe(2);
+    expect(en.match(/data-choose-new=/g)?.length).toBe(2);
+    expect(en).toContain('data-choose-new="m9"');
+    expect(en).toContain('data-choose-new="b2"');
+    expect(en).not.toContain('data-choose-new="c3"');
+    expect(en).toContain("reconnects only this project");
+    expect(en).not.toContain("Forget location");
+    // The old banner above the list is gone.
+    expect(en).not.toContain("found; it may have been moved or deleted");
+    expect(en).toContain("Remove from list");
+    const fa = render("fa", [missing]);
+    expect(fa).toContain("پوشهٔ گم‌شده");
+    expect(fa).toContain("انتخاب پوشهٔ جدید");
+    expect(fa).not.toContain("فراموش کردن مسیر");
   });
 
   it("shows a clear error with Choose folder again for a moved folder", () => {

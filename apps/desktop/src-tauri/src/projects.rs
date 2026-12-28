@@ -5,9 +5,11 @@
 //! raw folder path is stored only when the user explicitly chose it (a
 //! remembered folder, or the folder picked while opening, ADR-0035), and
 //! "forget" clears that path without removing the entry. Creating a
-//! new project makes one new folder holding only the empty ideation tree
-//! (ADR-0031) and saves its profile in application data; no file is written
-//! inside the new folder.
+//! new project (start-page mockup) makes one fresh folder holding only a
+//! minimal `coresmart.toml` (`schema`, `project.name`, `project.root = "."`)
+//! written last; no ideation tree and no application data profile are made.
+//! Adding an ordinary folder writes that same one manifest there; adding a
+//! valid CORE-SMART folder writes nothing inside it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -39,6 +41,11 @@ pub enum ProjectError {
     RegistryWrite,
     OpenFailed,
     CopyFailed,
+    ManifestCorrupt,
+    ManifestUnsupported,
+    FileExists,
+    FolderUnreadable,
+    FolderNotWritable,
 }
 
 impl ProjectError {
@@ -58,6 +65,11 @@ impl ProjectError {
             Self::RegistryWrite => "project-registry-write",
             Self::OpenFailed => "project-open-failed",
             Self::CopyFailed => "project-copy-failed",
+            Self::ManifestCorrupt => "project-manifest-corrupt",
+            Self::ManifestUnsupported => "project-manifest-unsupported",
+            Self::FileExists => "project-file-exists",
+            Self::FolderUnreadable => "project-folder-unreadable",
+            Self::FolderNotWritable => "project-folder-not-writable",
         }
     }
 }
@@ -149,6 +161,34 @@ pub struct OpenedProject {
     pub project: ProjectSummary,
     pub path: String,
     pub view: HubView,
+}
+
+/// What a read-only folder inspection found (start page mockup).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export, export_to = "../../src/generated/")]
+pub enum InspectKind {
+    /// Already in the registry; show the existing row, never a duplicate.
+    Registered,
+    /// A valid CORE-SMART folder: add to the list, write nothing inside.
+    Valid,
+    /// An ordinary folder: preview the one manifest file before writing.
+    Ordinary,
+}
+
+/// Read-only result of inspecting a folder chosen on the start page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/generated/")]
+pub struct InspectExistingProject {
+    pub path: String,
+    pub kind: InspectKind,
+    /// Manifest name for a valid project, folder name for an ordinary one.
+    pub suggested_name: String,
+    /// Exact files this operation would create inside the folder.
+    pub files_to_create: Vec<String>,
+    /// The existing row when the folder is already registered.
+    #[ts(optional)]
+    pub existing: Option<ProjectSummary>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -309,45 +349,231 @@ pub fn list(data_dir: &Path) -> ProjectResult<Vec<ProjectSummary>> {
     Ok(projects)
 }
 
-/// Open an existing folder and register it. The path is stored only when
-/// `remember` is true; re-adding with `remember = false` clears a saved path.
-pub fn add_existing(data_dir: &Path, root: &Path, remember: bool) -> ProjectResult<OpenedProject> {
+/// Validate `coresmart.toml` when present in `root`, read-only. Absent is
+/// `Ok(None)`; a corrupt or unsupported manifest is always an error, before
+/// any registry or folder mutation and even for an already registered folder.
+fn validate_manifest(root: &Path) -> ProjectResult<Option<coresmart_core::Manifest>> {
+    let file = root.join(coresmart_core::MANIFEST_FILE);
+    if let Ok(metadata) = fs::symlink_metadata(&file) {
+        if !metadata.is_file() {
+            return Err(ProjectError::ManifestCorrupt);
+        }
+    }
+    match coresmart_core::Manifest::try_load(root) {
+        Ok(found) => Ok(found),
+        Err(coresmart_core::Error::UnsupportedSchema { .. }) => {
+            Err(ProjectError::ManifestUnsupported)
+        }
+        Err(coresmart_core::Error::ManifestRead(..)) => Err(ProjectError::FolderUnreadable),
+        Err(_) => Err(ProjectError::ManifestCorrupt),
+    }
+}
+
+fn check_readable(root: &Path) -> ProjectResult<()> {
+    match fs::read_dir(root) {
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+            Err(ProjectError::FolderUnreadable)
+        }
+        Err(_) => Err(ProjectError::FolderMissing),
+    }
+}
+
+fn check_writable(root: &Path) -> ProjectResult<()> {
+    let metadata = fs::metadata(root).map_err(|_| ProjectError::FolderMissing)?;
+    if metadata.permissions().readonly() {
+        return Err(ProjectError::FolderNotWritable);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if metadata.permissions().mode() & 0o222 == 0 {
+            return Err(ProjectError::FolderNotWritable);
+        }
+    }
+    Ok(())
+}
+
+/// The one manifest a new or ordinary folder gets: schema, name, root only.
+fn minimal_manifest(name: &str) -> String {
+    let mut table = toml::value::Table::new();
+    table.insert(
+        "schema".into(),
+        toml::Value::String(coresmart_core::SUPPORTED_SCHEMA.into()),
+    );
+    let mut project = toml::value::Table::new();
+    project.insert("name".into(), toml::Value::String(name.to_string()));
+    project.insert("root".into(), toml::Value::String(".".into()));
+    table.insert("project".into(), toml::Value::Table(project));
+    toml::to_string_pretty(&toml::Value::Table(table)).expect("serialise minimal manifest")
+}
+
+/// Create `coresmart.toml` only if it does not exist yet (never overwrites).
+fn write_manifest_new(root: &Path, name: &str) -> ProjectResult<()> {
+    use std::io::Write;
+    let target = root.join(coresmart_core::MANIFEST_FILE);
+    let mut file = match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&target)
+    {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err(ProjectError::FileExists)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+            return Err(ProjectError::FolderNotWritable)
+        }
+        Err(_) => return Err(ProjectError::CreateFailed),
+    };
+    if file.write_all(minimal_manifest(name).as_bytes()).is_err() || file.sync_all().is_err() {
+        let _ = fs::remove_file(&target);
+        return Err(ProjectError::CreateFailed);
+    }
+    Ok(())
+}
+
+/// Rewrite the manifest of a project CORE-SMART itself created. Existing
+/// projects are never touched; only created ones use this on rename.
+fn set_manifest_name(root: &Path, name: &str) {
+    let target = root.join(coresmart_core::MANIFEST_FILE);
+    let _ = fs::write(&target, minimal_manifest(name));
+}
+
+/// Read-only inspection of a folder chosen for "add existing". Writes
+/// nothing anywhere; errors before any registry or folder change.
+pub fn inspect_existing(data_dir: &Path, root: &Path) -> ProjectResult<InspectExistingProject> {
     let root = canonical_dir(root)?;
-    let mut registry = read_registry(data_dir)?;
-    let view = open_view(data_dir, &root)?;
+    check_readable(&root)?;
+    let manifest = validate_manifest(&root)?;
+    let registry = read_registry(data_dir)?;
     let hash = workspace::path_hash(&root).map_err(|_| ProjectError::FolderMissing)?;
-    let name = display_name(&view, &root);
+    let path = root.display().to_string();
+    if let Some(entry) = registry
+        .projects
+        .iter()
+        .find(|entry| entry.workspace_hash == hash)
+    {
+        return Ok(InspectExistingProject {
+            path,
+            kind: InspectKind::Registered,
+            suggested_name: manifest
+                .map(|found| found.project.name)
+                .unwrap_or_else(|| entry.name.clone()),
+            files_to_create: Vec::new(),
+            existing: Some(entry.summary()),
+        });
+    }
+    match manifest {
+        Some(found) => Ok(InspectExistingProject {
+            path,
+            kind: InspectKind::Valid,
+            suggested_name: found.project.name,
+            files_to_create: Vec::new(),
+            existing: None,
+        }),
+        None => {
+            check_writable(&root)?;
+            Ok(InspectExistingProject {
+                path,
+                kind: InspectKind::Ordinary,
+                suggested_name: folder_name(&root),
+                files_to_create: vec![coresmart_core::MANIFEST_FILE.to_string()],
+                existing: None,
+            })
+        }
+    }
+}
+
+/// Open an existing folder and register it (no optional name).
+#[cfg(test)]
+pub fn add_existing(data_dir: &Path, root: &Path, remember: bool) -> ProjectResult<OpenedProject> {
+    add_existing_with_name(data_dir, root, None, remember)
+}
+
+/// Open an existing folder and register it. A valid CORE-SMART folder is
+/// added without writing anything inside; an ordinary folder gets only the
+/// minimal `coresmart.toml` (last, created exclusively, rolled back on
+/// failure). The path is stored only when `remember` is true.
+pub fn add_existing_with_name(
+    data_dir: &Path,
+    root: &Path,
+    name: Option<&str>,
+    remember: bool,
+) -> ProjectResult<OpenedProject> {
+    let root = canonical_dir(root)?;
+    check_readable(&root)?;
+    let manifest = validate_manifest(&root)?;
+    // Validate the registry before any write into the project, so a corrupt
+    // registry never leaves a new manifest behind.
+    let mut registry = read_registry(data_dir)?;
+    let hash = workspace::path_hash(&root).map_err(|_| ProjectError::FolderMissing)?;
     let now = now_ms();
     let saved_path = remember.then(|| root.display().to_string());
 
-    let index = match registry
+    if let Some(index) = registry
         .projects
         .iter()
         .position(|entry| entry.workspace_hash == hash)
     {
-        Some(index) => {
-            let entry = &mut registry.projects[index];
-            entry.name = name;
-            entry.saved_path = saved_path;
-            entry.last_opened_at = now;
-            index
+        let view = open_view(data_dir, &root)?;
+        let shown = display_name(&view, &root);
+        let entry = &mut registry.projects[index];
+        entry.name = shown;
+        entry.saved_path = saved_path;
+        entry.last_opened_at = now;
+        write_registry(data_dir, &registry)?;
+        return Ok(OpenedProject {
+            project: registry.projects[index].summary(),
+            path: root.display().to_string(),
+            view,
+        });
+    }
+
+    let mut created_manifest = false;
+    let (view, display) = match manifest {
+        Some(_) => {
+            let view = open_view(data_dir, &root)?;
+            let shown = display_name(&view, &root);
+            (view, shown)
         }
         None => {
-            registry.projects.push(StoredProject {
-                id: new_id(&hash),
-                name,
-                workspace_hash: hash,
-                saved_path,
-                origin: ProjectOrigin::Existing,
-                added_at: now,
-                last_opened_at: now,
-                display_name: None,
-                start: None,
-            });
-            registry.projects.len() - 1
+            check_writable(&root)?;
+            let chosen = match name {
+                Some(value) => valid_display_name(value)?.to_string(),
+                None => folder_name(&root),
+            };
+            write_manifest_new(&root, &chosen)?;
+            created_manifest = true;
+            let view = match open_view(data_dir, &root) {
+                Ok(view) if view.has_manifest => view,
+                _ => {
+                    let _ = fs::remove_file(root.join(coresmart_core::MANIFEST_FILE));
+                    return Err(ProjectError::ProfileFailed);
+                }
+            };
+            (view, chosen)
         }
     };
-    write_registry(data_dir, &registry)?;
+
+    let index = registry.projects.len();
+    registry.projects.push(StoredProject {
+        id: new_id(&hash),
+        name: display,
+        workspace_hash: hash,
+        saved_path,
+        origin: ProjectOrigin::Existing,
+        added_at: now,
+        last_opened_at: now,
+        display_name: None,
+        start: None,
+    });
+    if let Err(error) = write_registry(data_dir, &registry) {
+        if created_manifest {
+            let _ = fs::remove_file(root.join(coresmart_core::MANIFEST_FILE));
+        }
+        return Err(error);
+    }
     Ok(OpenedProject {
         project: registry.projects[index].summary(),
         path: root.display().to_string(),
@@ -501,32 +727,17 @@ fn valid_name(name: &str) -> ProjectResult<&str> {
     }
 }
 
-fn empty_profile(name: &str, lang: &str) -> String {
-    let mut table = toml::value::Table::new();
-    table.insert(
-        "schema".into(),
-        toml::Value::String("coresmart/workspace@1".into()),
-    );
-    let mut project = toml::value::Table::new();
-    project.insert("name".into(), toml::Value::String(name.to_string()));
-    project.insert("lang".into(), toml::Value::String(lang.to_string()));
-    project.insert("root".into(), toml::Value::String(".".into()));
-    table.insert("project".into(), toml::Value::Table(project));
-    toml::to_string_pretty(&toml::Value::Table(table)).expect("serialise empty profile")
-}
-
-/// Create `parent/name` with its empty ideation tree, save its profile in application
-/// data and register it. On any failure nothing is left registered and the
-/// folder this call created is removed again.
+/// Create `parent/name` with only its minimal `coresmart.toml` manifest
+/// (written last) and register it. On any failure nothing is left registered
+/// and the fresh folder this call created is removed again.
 pub fn create_new(
     data_dir: &Path,
     parent: &Path,
     name: &str,
-    lang: &str,
+    _lang: &str,
     _remember: bool,
 ) -> ProjectResult<OpenedProject> {
     let name = valid_name(name)?;
-    let lang = if lang == "en" { "en" } else { "fa" };
     let parent = parent
         .canonicalize()
         .map_err(|_| ProjectError::ParentMissing)?;
@@ -547,48 +758,29 @@ pub fn create_new(
             ProjectError::CreateFailed
         }
     })?;
-    // Every new project starts with the ideation space (ADR-0031). The
-    // folder is brand new, so this only ever creates empty folders.
-    let ideation = match coresmart_core::ideation::ensure(&target) {
-        Ok(report) if report.complete() => report,
-        Ok(report) => {
-            coresmart_core::ideation::undo(&target, &report);
-            let _ = fs::remove_dir(&target);
-            return Err(ProjectError::CreateFailed);
+    let manifest_path = target.join(coresmart_core::MANIFEST_FILE);
+    let rollback = |manifest_written: bool| {
+        if manifest_written {
+            let _ = fs::remove_file(&manifest_path);
         }
-        Err(_) => {
-            // Brand-new folder: remove whatever empty folders got created.
-            for relative in coresmart_core::ideation::relative_paths().iter().rev() {
-                let _ = fs::remove_dir(target.join(relative));
-            }
-            let _ = fs::remove_dir(&target);
-            return Err(ProjectError::CreateFailed);
-        }
-    };
-    let rollback = |profile_saved: bool| {
-        if profile_saved {
-            let _ = coresmart_core::profile::delete(&target, data_dir);
-        }
-        coresmart_core::ideation::undo(&target, &ideation);
         let _ = fs::remove_dir(&target);
     };
-
+    if let Err(error) = write_manifest_new(&target, name) {
+        rollback(false);
+        return Err(error);
+    }
     let hash = match workspace::path_hash(&target) {
         Ok(hash) => hash,
         Err(_) => {
-            rollback(false);
+            rollback(true);
             return Err(ProjectError::CreateFailed);
         }
     };
-    if coresmart_core::profile::save(&target, data_dir, &empty_profile(name, lang)).is_err() {
-        rollback(false);
-        return Err(ProjectError::ProfileFailed);
-    }
     let view = match open_view(data_dir, &target) {
-        Ok(view) if view.has_manifest => view,
+        Ok(view) if view.has_manifest && view.name == name => view,
         _ => {
             rollback(true);
-            return Err(ProjectError::ProfileFailed);
+            return Err(ProjectError::CreateFailed);
         }
     };
     let now = now_ms();
@@ -727,32 +919,12 @@ pub fn start_new(
     entry.start = Some(start);
     if shown != folder {
         entry.display_name = Some(shown.clone());
-        set_profile_name(data_dir, Path::new(&opened.path), &shown);
+        set_manifest_name(Path::new(&opened.path), &shown);
         opened.view.name = shown;
     }
     opened.project = entry.summary();
     write_registry(data_dir, &registry)?;
     Ok(opened)
-}
-
-/// Keep the profile name in application data in step with the display name.
-/// Only a profile CORE-SMART saved itself is touched; nothing in the project.
-fn set_profile_name(data_dir: &Path, root: &Path, name: &str) {
-    let Ok(path) = coresmart_core::profile::profile_path(data_dir, root) else {
-        return;
-    };
-    let Ok(raw) = fs::read_to_string(&path) else {
-        return;
-    };
-    let Ok(mut value) = raw.parse::<toml::Value>() else {
-        return;
-    };
-    if let Some(project) = value.get_mut("project").and_then(toml::Value::as_table_mut) {
-        project.insert("name".into(), toml::Value::String(name.to_string()));
-        if let Ok(text) = toml::to_string_pretty(&value) {
-            let _ = coresmart_core::profile::save(root, data_dir, &text);
-        }
-    }
 }
 
 /// Rename a project in CORE-SMART only: the folder, its path and its files
@@ -771,7 +943,7 @@ pub fn rename(data_dir: &Path, id: &str, name: &str) -> ProjectResult<ProjectSum
         if let Some(saved) = entry.saved_path.clone() {
             let root = PathBuf::from(saved);
             if workspace::path_hash(&root).ok().as_deref() == Some(entry.workspace_hash.as_str()) {
-                set_profile_name(data_dir, &root, &name);
+                set_manifest_name(&root, &name);
             }
         }
     }
@@ -1203,19 +1375,21 @@ file = "control/tasks.md"
     }
 
     #[test]
-    fn creating_a_project_makes_one_empty_folder_and_a_profile_in_app_data() {
+    fn creating_a_project_makes_one_folder_with_only_the_minimal_manifest() {
         let data = temp();
         let parent = temp();
         let opened = create_new(&data, &parent, "Gamma", "fa", true).expect("create");
         let folder = parent.join("Gamma");
         assert!(folder.is_dir());
-        assert_only_ideation(&folder);
+        assert_minimal_manifest(&folder, "Gamma");
+        assert!(!folder.join(coresmart_core::ideation::ROOT).exists());
+        assert!(!data.join(coresmart_core::profile::PROFILES_DIR).exists());
         assert!(opened.view.has_manifest);
         assert_eq!(opened.view.name, "Gamma");
         assert_eq!(opened.project.origin, ProjectOrigin::Created);
-        assert!(coresmart_core::profile::profile_path(&data, &folder)
+        assert!(!coresmart_core::profile::profile_path(&data, &folder)
             .expect("profile path")
-            .is_file());
+            .exists());
         assert_eq!(list(&data).expect("list").len(), 1);
         assert!(open_saved(&data, &opened.project.id).is_ok());
     }
@@ -1260,19 +1434,15 @@ file = "control/tasks.md"
         use std::os::unix::fs::PermissionsExt;
         let parent = temp();
         let data = temp();
-        // The profile directory stays writable; the registry file cannot be
-        // written, so the failure happens after the folder and profile exist.
-        fs::create_dir_all(data.join("manifests")).expect("manifests");
+        // The folder and its minimal manifest get written before the registry;
+        // the registry cannot be written, so everything this call created is
+        // rolled back again.
         fs::set_permissions(&data, fs::Permissions::from_mode(0o555)).expect("read-only");
         let result = create_new(&data, &parent, "Gamma", "fa", true);
         fs::set_permissions(&data, fs::Permissions::from_mode(0o755)).expect("restore");
         assert_eq!(result.map(|_| ()), Err(ProjectError::RegistryWrite));
         assert!(!parent.join("Gamma").exists());
         assert!(!registry_path(&data).exists());
-        assert_eq!(
-            fs::read_dir(data.join("manifests")).expect("read").count(),
-            0
-        );
     }
 
     #[test]
@@ -1344,7 +1514,7 @@ file = "control/tasks.md"
             saved.documents, None,
             "no-idea path does not keep documents"
         );
-        assert_only_ideation(&parent.join("پروژه جدید"));
+        assert_minimal_manifest(&parent.join("پروژه جدید"), "پروژه جدید");
         let listed = list(&data).expect("list");
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].start, Some(saved));
@@ -1503,26 +1673,36 @@ file = "control/tasks.md"
         assert_eq!(fs::read_dir(&parent).expect("dir").count(), 0);
     }
 
-    fn assert_only_ideation(folder: &Path) {
-        let mut found: Vec<String> = Vec::new();
-        fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
-            for entry in fs::read_dir(dir).expect("read") {
-                let path = entry.expect("entry").path();
-                assert!(path.is_dir(), "only folders: {}", path.display());
-                out.push(
-                    path.strip_prefix(base)
-                        .expect("rel")
-                        .to_string_lossy()
-                        .to_string(),
-                );
-                walk(base, &path, out);
-            }
-        }
-        walk(folder, folder, &mut found);
-        found.sort();
-        let mut expected = coresmart_core::ideation::relative_paths();
-        expected.sort();
-        assert_eq!(found, expected);
+    fn assert_minimal_manifest(folder: &Path, name: &str) {
+        let entries: Vec<String> = fs::read_dir(folder)
+            .expect("read")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(entries, vec![coresmart_core::MANIFEST_FILE.to_string()]);
+        let raw = fs::read_to_string(folder.join(coresmart_core::MANIFEST_FILE)).expect("manifest");
+        let value: toml::Value = toml::from_str(&raw).expect("toml");
+        let table = value.as_table().expect("table");
+        assert_eq!(table.len(), 2, "only schema and project: {raw}");
+        assert_eq!(
+            table.get("schema").and_then(toml::Value::as_str),
+            Some(coresmart_core::SUPPORTED_SCHEMA)
+        );
+        let project = table
+            .get("project")
+            .and_then(toml::Value::as_table)
+            .expect("project table");
+        assert_eq!(project.len(), 2, "only name and root: {raw}");
+        assert_eq!(
+            project.get("name").and_then(toml::Value::as_str),
+            Some(name)
+        );
+        assert_eq!(project.get("root").and_then(toml::Value::as_str), Some("."));
     }
 
     #[test]
@@ -1574,5 +1754,213 @@ file = "control/tasks.md"
             Err(ProjectError::FolderExists)
         );
         assert_eq!(fs::read_dir(parent.join("Gamma")).expect("read").count(), 0);
+    }
+    #[test]
+    fn inspecting_a_folder_is_read_only_and_classifies_ordinary_valid_and_registered() {
+        let data = temp();
+        let parent = temp();
+        let ordinary = parent.join("Article");
+        fs::create_dir(&ordinary).expect("ordinary");
+        fs::write(ordinary.join("note.md"), "keep me\n").expect("note");
+        let before = snapshot(&ordinary);
+        let inspected = inspect_existing(&data, &ordinary).expect("inspect ordinary");
+        assert_eq!(inspected.kind, InspectKind::Ordinary);
+        assert_eq!(inspected.suggested_name, "Article");
+        assert_eq!(inspected.files_to_create, vec!["coresmart.toml"]);
+        assert_eq!(inspected.existing, None);
+        assert_eq!(snapshot(&ordinary), before);
+        assert!(list(&data).expect("list").is_empty());
+        assert!(!registry_path(&data).exists());
+        assert!(!data.join(coresmart_core::profile::PROFILES_DIR).exists());
+
+        let valid = project("Alpha");
+        let valid_before = snapshot(&valid);
+        let inspected_valid = inspect_existing(&data, &valid).expect("inspect valid");
+        assert_eq!(inspected_valid.kind, InspectKind::Valid);
+        assert_eq!(inspected_valid.suggested_name, "Alpha");
+        assert!(inspected_valid.files_to_create.is_empty());
+        assert_eq!(snapshot(&valid), valid_before);
+        assert!(list(&data).expect("list").is_empty());
+
+        let opened = add_existing_with_name(&data, &ordinary, Some("مقاله"), true).expect("add");
+        assert_eq!(opened.project.name, "مقاله");
+        assert_eq!(opened.view.name, "مقاله");
+        let registered = inspect_existing(&data, &ordinary).expect("inspect registered");
+        assert_eq!(registered.kind, InspectKind::Registered);
+        assert_eq!(registered.suggested_name, "مقاله");
+        assert!(registered.files_to_create.is_empty());
+        assert_eq!(
+            registered.existing.as_ref().map(|row| row.id.as_str()),
+            Some(opened.project.id.as_str())
+        );
+        // Re-adding a registered folder never creates a second row.
+        add_existing_with_name(&data, &ordinary, Some("نام دیگر"), false).expect("again");
+        assert_eq!(list(&data).expect("list").len(), 1);
+    }
+
+    #[test]
+    fn adding_an_ordinary_folder_writes_only_the_minimal_manifest_and_keeps_existing_files() {
+        let data = temp();
+        let parent = temp();
+        let root = parent.join("Article");
+        fs::create_dir(&root).expect("folder");
+        fs::write(root.join("keep.md"), "keep\n").expect("keep");
+        let before = snapshot(&root);
+        let opened = add_existing_with_name(&data, &root, Some("  نام دلخواه  "), false)
+            .expect("add ordinary");
+        assert_eq!(opened.project.name, "نام دلخواه");
+        assert_eq!(opened.view.name, "نام دلخواه");
+        assert_eq!(opened.project.origin, ProjectOrigin::Existing);
+        assert!(!opened.project.path_saved);
+        assert_minimal_manifest_with_note(&root, "نام دلخواه", &before);
+        assert!(!root.join(coresmart_core::ideation::ROOT).exists());
+        assert!(!data.join(coresmart_core::profile::PROFILES_DIR).exists());
+    }
+
+    #[test]
+    fn a_corrupt_or_unsupported_manifest_is_reported_and_beats_a_registered_row() {
+        let data = temp();
+        let root = project("Alpha");
+        let opened = add_existing(&data, &root, true).expect("add");
+        let manifest = root.join(coresmart_core::MANIFEST_FILE);
+
+        fs::write(&manifest, "not valid = [").expect("corrupt");
+        let folder_before = snapshot(&root);
+        let registry_before = fs::read(registry_path(&data)).expect("registry");
+        assert_eq!(
+            inspect_existing(&data, &root).map(|_| ()),
+            Err(ProjectError::ManifestCorrupt)
+        );
+        assert_eq!(
+            add_existing_with_name(&data, &root, Some("Other"), false).map(|_| ()),
+            Err(ProjectError::ManifestCorrupt)
+        );
+        assert_eq!(snapshot(&root), folder_before);
+        assert_eq!(
+            fs::read(registry_path(&data)).expect("registry"),
+            registry_before
+        );
+        assert_eq!(list(&data).expect("list").len(), 1);
+        assert_eq!(list(&data).expect("list")[0].id, opened.project.id);
+
+        fs::write(
+            &manifest,
+            "schema = \"coresmart/workspace@9\"\n[project]\nname = \"Alpha\"\nroot = \".\"\n",
+        )
+        .expect("unsupported");
+        let folder_before = snapshot(&root);
+        assert_eq!(
+            inspect_existing(&data, &root).map(|_| ()),
+            Err(ProjectError::ManifestUnsupported)
+        );
+        assert_eq!(
+            add_existing(&data, &root, false).map(|_| ()),
+            Err(ProjectError::ManifestUnsupported)
+        );
+        assert_eq!(snapshot(&root), folder_before);
+        assert_eq!(
+            fs::read(registry_path(&data)).expect("registry"),
+            registry_before
+        );
+
+        // An ordinary folder with a corrupt manifest is never converted to a
+        // valid project or given a replacement manifest.
+        let other = project("Beta");
+        fs::remove_file(registry_path(&data)).expect("fresh registry");
+        fs::write(
+            other.join(coresmart_core::MANIFEST_FILE),
+            "schema = \"x\"\n",
+        )
+        .expect("corrupt other");
+        let before = snapshot(&other);
+        assert_eq!(
+            add_existing_with_name(&data, &other, Some("Beta"), true).map(|_| ()),
+            Err(ProjectError::ManifestCorrupt)
+        );
+        assert_eq!(snapshot(&other), before);
+        assert!(list(&data).expect("list").is_empty());
+    }
+
+    #[test]
+    fn unreadable_or_unwritable_folders_report_clear_errors_and_change_nothing() {
+        use std::os::unix::fs::PermissionsExt;
+        let data = temp();
+        let parent = temp();
+        let root = parent.join("Locked");
+        fs::create_dir(&root).expect("folder");
+        fs::write(root.join("keep.md"), "keep\n").expect("keep");
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o555)).expect("read-only");
+        let inspected = inspect_existing(&data, &root);
+        let added = add_existing(&data, &root, true);
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).expect("restore");
+        assert_eq!(inspected.map(|_| ()), Err(ProjectError::FolderNotWritable));
+        assert_eq!(added.map(|_| ()), Err(ProjectError::FolderNotWritable));
+        assert_eq!(
+            snapshot(&root),
+            vec![("keep.md".into(), b"keep\n".to_vec())]
+        );
+        assert!(list(&data).expect("list").is_empty());
+
+        let unreadable = parent.join("Hidden");
+        fs::create_dir(&unreadable).expect("folder");
+        fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o000)).expect("hidden");
+        let inspected = inspect_existing(&data, &unreadable);
+        let added = add_existing(&data, &unreadable, true);
+        fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o755)).expect("restore");
+        assert_eq!(inspected.map(|_| ()), Err(ProjectError::FolderUnreadable));
+        assert_eq!(added.map(|_| ()), Err(ProjectError::FolderUnreadable));
+        assert!(list(&data).expect("list").is_empty());
+    }
+
+    #[test]
+    fn a_manifest_created_concurrently_is_never_overwritten() {
+        let parent = temp();
+        let root = parent.join("Race");
+        fs::create_dir(&root).expect("folder");
+        fs::write(root.join(coresmart_core::MANIFEST_FILE), "keep").expect("existing");
+        assert_eq!(
+            write_manifest_new(&root, "New"),
+            Err(ProjectError::FileExists)
+        );
+        assert_eq!(
+            fs::read_to_string(root.join(coresmart_core::MANIFEST_FILE)).expect("read"),
+            "keep"
+        );
+    }
+
+    fn assert_minimal_manifest_with_note(folder: &Path, name: &str, before: &[(String, Vec<u8>)]) {
+        let entries: Vec<String> = fs::read_dir(folder)
+            .expect("read")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .to_string()
+            })
+            .collect();
+        assert!(entries.contains(&coresmart_core::MANIFEST_FILE.to_string()));
+        assert_eq!(entries.len(), before.len() + 1);
+        for (relative, bytes) in before {
+            assert_eq!(
+                &fs::read(folder.join(relative)).expect("kept"),
+                bytes,
+                "kept {relative}"
+            );
+        }
+        let raw = fs::read_to_string(folder.join(coresmart_core::MANIFEST_FILE)).expect("manifest");
+        let value: toml::Value = toml::from_str(&raw).expect("toml");
+        let table = value.as_table().expect("table");
+        assert_eq!(table.len(), 2);
+        let project = table
+            .get("project")
+            .and_then(toml::Value::as_table)
+            .expect("project table");
+        assert_eq!(project.len(), 2);
+        assert_eq!(
+            project.get("name").and_then(toml::Value::as_str),
+            Some(name)
+        );
+        assert_eq!(project.get("root").and_then(toml::Value::as_str), Some("."));
     }
 }

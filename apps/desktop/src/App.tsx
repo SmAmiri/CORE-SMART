@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { BoardCard } from "./generated/BoardCard";
 import type { CellDiffView } from "./generated/CellDiffView";
 import type { BoardView } from "./generated/BoardView";
@@ -35,9 +35,15 @@ import {
   outlineAddPlan,
   outlineSavePlan,
   outlineSaveSummary,
-  outlineView,
 } from "./outline";
-import type { Outline } from "./generated/Outline";
+import {
+  createHomeDesign,
+  homeOutline,
+  homePartDetails,
+  loadHomeData,
+  updateHomeDesign,
+  type HomeData,
+} from "./homeData";
 import { getFolderBoard } from "./folderBoard";
 import { askCompanion, getDecisionMemory, getSession } from "./m7";
 import type { SessionView } from "./generated/SessionView";
@@ -102,7 +108,6 @@ import {
   startProject,
   updateProjectStart,
   createSessionGate,
-  forgetProjectPath,
   listProjects,
   needsFolder,
   openSavedProject,
@@ -272,13 +277,13 @@ function ProjectScreen({
 
   function openPart(partId: string, designId?: string): void {
     setSectionPartId(partId);
-    if (designId) setIdeationDesignId(designId);
+    setIdeationDesignId(designId);
     setScreen("section-page");
-    if (routeProjectId) pushPath(partRoute(routeProjectId, partId, designId ?? ideationDesignId));
+    if (routeProjectId) pushPath(partRoute(routeProjectId, partId, designId));
   }
 
   function openIdeation(designId?: string): void {
-    if (designId) setIdeationDesignId(designId);
+    setIdeationDesignId(designId);
     setScreen("design-ideation");
     if (routeProjectId && designId) pushPath(ideationRoute(routeProjectId, designId));
   }
@@ -288,9 +293,19 @@ function ProjectScreen({
     if (routeProjectId) pushPath(projectHomeRoute(routeProjectId));
   }
 
-  // The home outline (ADR-0034): read on open, written only on an explicit
-  // save or "+". The core title is the project's one name (activeName).
-  const [outline, setOutline] = useState<Outline | null>(null);
+  // The home (ADR-0034/0038): the legacy outline supplies only the project
+  // summary; Designs are the plans and Parts are the section pills. The
+  // legacy plans/sections are migrated once, idempotently, on load.
+  const [homeData, setHomeData] = useState<HomeData | null>(null);
+  const homeLoadSeq = useRef(0);
+  const outline = useMemo(
+    () => (homeData ? homeOutline(homeData) : null),
+    [homeData]
+  );
+  const partInfo = useMemo(
+    () => (homeData ? homePartDetails(homeData.parts) : undefined),
+    [homeData]
+  );
   const [homeTarget, setHomeTarget] = useState<HomeTarget>({ kind: "project" });
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
@@ -304,20 +319,28 @@ function ProjectScreen({
       : null;
   const planDocument = homeTarget.kind === "project" ? { summary: outline?.project_summary ?? "" } : homePlan;
 
-  useEffect(() => {
+  async function refreshHome(): Promise<void> {
     if (!rootPath) return;
-    let active = true;
-    void outlineView(rootPath)
-      .then((loaded) => {
-        if (active) setOutline(loaded);
-      })
-      .catch(() => {
-        if (active) setOutlineError("outline-error-load");
-      });
-    return () => {
-      active = false;
-    };
-  }, [rootPath]);
+    const seq = ++homeLoadSeq.current;
+    try {
+      const data = await loadHomeData(routeProjectId, rootPath);
+      if (seq !== homeLoadSeq.current) return;
+      setHomeData(data);
+      setOutlineError(null);
+      setHomeTarget((current) =>
+        current.kind === "plan" && !data.designs.some((design) => design.id === current.id)
+          ? { kind: "project" }
+          : current
+      );
+    } catch {
+      if (seq === homeLoadSeq.current) setOutlineError("outline-error-load");
+    }
+  }
+
+  useEffect(() => {
+    if (screen !== "home" || !rootPath) return;
+    void refreshHome();
+  }, [rootPath, routeProjectId, screen]);
 
   async function handleOutlineSave(): Promise<void> {
     if (!rootPath) return;
@@ -325,11 +348,20 @@ function ProjectScreen({
     setOutlineError(null);
     try {
       if (homeTarget.kind === "plan" && homePlan) {
-        setOutline(await outlineSavePlan(rootPath, homePlan.id, draftTitle, draftSummary));
+        const title = draftTitle.trim() || homePlan.title;
+        if (routeProjectId) {
+          await updateHomeDesign(routeProjectId, homePlan.id, {
+            name: title,
+            description: draftSummary,
+          });
+        } else {
+          await outlineSavePlan(rootPath, homePlan.id, title, draftSummary);
+        }
       } else {
         if (draftTitle.trim() && draftTitle.trim() !== activeName) onRename?.(draftTitle);
-        setOutline(await outlineSaveSummary(rootPath, draftSummary));
+        await outlineSaveSummary(rootPath, draftSummary);
       }
+      await refreshHome();
       setEditing(false);
     } catch {
       setOutlineError("outline-error-save");
@@ -340,20 +372,22 @@ function ProjectScreen({
 
   async function handleAddPlan(): Promise<void> {
     if (!rootPath) return;
-    // The core requires a name (clean_title rejects an empty one), so the
-    // "+" starts from the same untitled label the buds and crumbs fall back
-    // to, numbered when earlier plans already use it; the overview edit
+    // The core requires a name (clean_design_name rejects an empty one), so
+    // the "+" starts from the same untitled label the buds and crumbs fall
+    // back to, numbered when earlier plans already use it; the overview edit
     // opens so the user can rename it right away.
     const title = nextUntitledPlanTitle(
       translate(locale, "home-plan-untitled"),
-      outline?.plans ?? [],
+      homeData?.designs.map((design) => ({ title: design.name })) ?? [],
       locale
     );
     setOutlineBusy(true);
     setOutlineError(null);
     try {
-      const created = await outlineAddPlan(rootPath, title, "");
-      setOutline(await outlineView(rootPath));
+      const created = routeProjectId
+        ? await createHomeDesign(routeProjectId, title)
+        : await outlineAddPlan(rootPath, title, "");
+      await refreshHome();
       setHomeTarget({ kind: "plan", id: created.id });
       setEditing(true);
       setDraftTitle(title);
@@ -420,8 +454,8 @@ function ProjectScreen({
       <button type="button" onClick={() => void handleOnboard()}>
         {translate(locale, "action-onboard")}
       </button>
-      <button type="button" onClick={() => setScreen("design-ideation")}>
-        ایده‌پردازی طرح
+      <button type="button" onClick={() => openIdeation()}>
+        {translate(locale, "home-ideation-design")}
       </button>
     </>
   );
@@ -937,6 +971,9 @@ function ProjectScreen({
               ideationBusy={ideationBusy}
               onCreateIdeation={handleCreateIdeation}
               onOpenWorkshop={() => setScreen("workshop")}
+              onOpenDesignIdeation={(designId) => openIdeation(designId)}
+              onOpenPart={(partId, designId) => openPart(partId, designId)}
+              partInfo={partInfo}
               onEdit={() => {
                 setEditing(true);
                 setDraftTitle(homeTarget.kind === "plan" ? homePlan?.title ?? "" : activeName);
@@ -953,6 +990,7 @@ function ProjectScreen({
               onBack={() => {
                 setHomeTarget({ kind: "project" });
                 setEditing(false);
+                if (routeProjectId) pushPath(projectHomeRoute(routeProjectId));
               }}
               onAddPlan={() => void handleAddPlan()}
               onChangeProject={onChangeProject}
@@ -1782,11 +1820,32 @@ export function App() {
     };
   }
 
-  function handleAddExisting(remember: boolean): void {
-    void run(async () => {
-      const path = await pickDirectory();
-      return path ? addExistingProject(path, remember) : null;
-    }, (error) => setListError(projectErrorKey(error)));
+  /**
+   * Confirmed add from the start page (read-only inspect already ran).
+   * Errors propagate to the screen's add-error state; nothing is registered
+   * and busy/list messages are settled in finally.
+   */
+  function handleAddExisting(
+    path: string,
+    name: string | null,
+    remember: boolean
+  ): Promise<void> {
+    const ticket = gate.current.next();
+    resetMessages();
+    setBusy(true);
+    return (async () => {
+      try {
+        const opened = await addExistingProject(path, remember, name);
+        if (!gate.current.isCurrent(ticket)) return;
+        setActive({ key: ticket, opened });
+        setOnHome(true);
+      } finally {
+        if (gate.current.isCurrent(ticket)) {
+          setBusy(false);
+          await refreshProjects();
+        }
+      }
+    })();
   }
 
   function handleReselect(project: ProjectSummary, remember: boolean): void {
@@ -1803,16 +1862,6 @@ export function App() {
       return;
     }
     void run(() => openSavedProject(project.id), rowFailure(project));
-  }
-
-  function handleForget(project: ProjectSummary): void {
-    resetMessages();
-    void forgetProjectPath(project.id)
-      .then(() => {
-        setNotice(translate(locale, "projects-forgotten", { name: project.name }));
-        return refreshProjects();
-      })
-      .catch(rowFailure(project));
   }
 
   /**
@@ -1945,7 +1994,6 @@ export function App() {
             onAddExisting={handleAddExisting}
             onOpen={handleOpen}
             onReselect={handleReselect}
-            onForget={handleForget}
             onRemove={handleRemove}
             onRename={handleRename}
             onPickLocation={pickDirectory}

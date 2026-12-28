@@ -2,8 +2,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Workshop } from "./generated/Workshop";
+import { translate } from "./i18n";
 import { ProjectHome } from "./ProjectHome";
-import { WorkshopPage } from "./WorkshopScreen";
+import { workshopReportLabels, workshopWithAddedPart } from "./workshop";
+import {
+  ideaPoint,
+  sectionPoint,
+  workshopCanvasHeight,
+  WorkshopPage,
+} from "./WorkshopScreen";
 
 const source = (file: string): string =>
   readFileSync(new URL(file, import.meta.url).pathname, "utf8");
@@ -62,13 +69,17 @@ const stageButton = (html: string, stage: number): string =>
   html.match(new RegExp(`<button[^>]*data-stage="${stage}"[^>]*>`))?.[0] ?? "";
 
 describe("ideation workshop entry", () => {
-  it("renders the entry button enabled, without the coming-soon badge, in both views", () => {
-    for (const target of [{ kind: "project" as const }, { kind: "plan" as const, id: "p1" }]) {
-      const html = homeHtml(target);
-      expect(html).toMatch(/<button type="button">ورود به کارگاه ایده<\/button>/);
-      expect(html).not.toContain("به‌زودی");
-      expect(html).not.toMatch(/class="soon"/);
-    }
+  it("renders the project workshop entry and the plan design-ideation entry, without the coming-soon badge", () => {
+    const project = homeHtml({ kind: "project" });
+    expect(project).toMatch(/<button type="button">ورود به کارگاه ایده<\/button>/);
+    expect(project).not.toContain("به‌زودی");
+    expect(project).not.toMatch(/class="soon"/);
+
+    const plan = homeHtml({ kind: "plan", id: "p1" });
+    expect(plan).toContain("ورود به ایده‌پردازی طرح");
+    expect(plan).not.toMatch(/<button type="button">ورود به کارگاه ایده<\/button>/);
+    expect(plan).not.toContain("به‌زودی");
+    expect(plan).not.toMatch(/class="soon"/);
   });
 
   it("wires the button click to opening the workshop screen in App", () => {
@@ -175,8 +186,8 @@ describe("ideation workshop entry", () => {
     expect(screen).toContain("beforeunload");
     expect(screen).toContain("workshop-unsaved");
     expect(screen).toContain("workshop-leave-unsaved");
-    // Later-stage features are consciously not built.
-    expect(screen).toContain("workshop-stage-not-built");
+    // Later stages are built in this screen, not a placeholder.
+    expect(screen).not.toContain("workshop-stage-not-built");
   });
 
   it("builds the categorize stage: tags, link-as-idea, text file and note", () => {
@@ -260,5 +271,330 @@ describe("ideation workshop entry", () => {
       />
     );
     expect(unsaved).toContain("مسیر این پروژه ذخیره نشده است");
+  });
+});
+
+type Selection = { kind: "idea"; id: string } | { kind: "section"; index: number };
+
+function renderWorkshop(
+  workshop: Workshop,
+  options: {
+    stage?: number;
+    selection?: Selection;
+    showAll?: boolean;
+    projectName?: string;
+  } = {}
+): string {
+  return renderToStaticMarkup(
+    <WorkshopPage
+      locale="fa"
+      projectId="p1"
+      projectName={options.projectName ?? "پروژهٔ نمونه"}
+      state={{ status: "ready", workshop }}
+      onBack={vi.fn()}
+      initialStage={options.stage ?? 1}
+      initialSelection={options.selection}
+      initialShowAll={options.showAll ?? false}
+    />
+  );
+}
+
+const actionButton = (html: string, label: string): string =>
+  html.match(
+    new RegExp(`<button[^>]*>(?:(?!</button>).)*${label}(?:(?!</button>).)*</button>`)
+  )?.[0] ?? "";
+
+describe("ideation workshop stages 3 to 6", () => {
+  const idea = (
+    id: string,
+    text: string,
+    patch: Partial<Workshop["ideas"][number]> = {}
+  ): Workshop["ideas"][number] => ({
+    id,
+    text,
+    tag: "",
+    value: 3,
+    difficulty: 3,
+    scored: false,
+    parked: false,
+    picked: false,
+    links: [],
+    ...patch,
+  });
+
+  it("opens stage 3 with idea scoring, parking, links, canvas strapline and note", () => {
+    const workshop: Workshop = {
+      ...emptyWorkshop,
+      reached: 3,
+      ideas: [
+        idea("i1", "ایدهٔ اول", {
+          value: 5,
+          difficulty: 2,
+          scored: true,
+          links: ["i2"],
+        }),
+        idea("i2", "ایدهٔ دوم", { links: ["i1"] }),
+        idea("i3", "ایدهٔ سوم", { parked: true }),
+      ],
+    };
+    const page = renderWorkshop(workshop, {
+      stage: 3,
+      selection: { kind: "idea", id: "i1" },
+    });
+    expect(page).toContain("ارزش: ۵");
+    expect(page).toContain("سختی: ۲");
+    expect(page).toContain('type="range"');
+    expect(page).toContain('aria-label="ارزش"');
+    expect(page).toContain('aria-label="سختی"');
+    expect(page).toContain("پارکینگ (برای بعد)");
+    expect(page).toContain("وصل به");
+    expect(page).toContain("ایدهٔ دوم");
+    expect(page).toContain("workshop-link-line");
+    expect(page).toContain("ارزش ۵ · سختی ۲");
+    expect(page).toContain("بعداً");
+    expect(page).toContain("workshop-idea-node parked");
+    // The compare action unlocks at stage 4, not stage 3.
+    expect(actionButton(page, "مقایسه")).toContain("hidden");
+    expect(actionButton(page, "گزارش")).toContain("hidden");
+    expect(page).not.toContain("workshop-section-node");
+
+    const stage = renderWorkshop(workshop, { stage: 3 });
+    expect(stage).toContain("روی هر ایده کلیک کن");
+    expect(stage).toContain("✓ ایدهٔ اول");
+    expect(stage).toContain("نظر تو");
+    expect(stage).toContain("ذخیرهٔ نظر");
+
+    const screen = source("./WorkshopScreen.tsx");
+    expect(screen).toContain("workshopSetScores");
+    expect(screen).toContain("workshopSetParked");
+    expect(screen).toContain("workshopLinkIdeas");
+    expect(screen).toContain("workshopUnlinkIdeas");
+    expect(screen).toContain('renderNote(current, "score_link")');
+    expect(screen).toContain("scoreDrafts");
+  });
+
+  it("opens stage 4 with auto pick, manual picks, compare table and note", () => {
+    const workshop: Workshop = {
+      ...emptyWorkshop,
+      reached: 4,
+      ideas: [
+        idea("i1", "ایدهٔ اول", { value: 5, difficulty: 1, scored: true }),
+        idea("i2", "ایدهٔ دوم", {
+          value: 4,
+          difficulty: 2,
+          scored: true,
+          picked: true,
+        }),
+      ],
+    };
+    const page = renderWorkshop(workshop, { stage: 4 });
+    expect(page).toContain("انتخاب پیشنهادی");
+    expect(page).toContain("ایدهٔ اول — ارزش ۵، سختی ۱");
+    expect(page).toContain("ایدهٔ دوم — ارزش ۴، سختی ۲");
+    expect(page).toContain("چرا این‌ها؟ یا چرا چیز دیگری؟");
+    expect(page).toContain("نظر تو");
+    expect(actionButton(page, "مقایسه")).not.toContain("hidden");
+    expect(actionButton(page, "مقایسه")).toContain('data-g="3"');
+    expect(actionButton(page, "گزارش")).toContain("hidden");
+    expect(page).not.toContain("workshop-section-node");
+    expect(page).toContain("workshop-idea-node picked");
+
+    const screen = source("./WorkshopScreen.tsx");
+    expect(screen).toContain("workshopSuggestPick");
+    expect(screen).toContain("workshopSetPicked");
+    expect(screen).toContain("workshopCompareRows");
+    expect(screen).toContain("workshop-compare-table");
+    expect(screen).toContain('renderNote(current, "choose", "workshop-note-placeholder-choose")');
+  });
+
+  it("opens stage 5 with the seven section nodes, design layout and note", () => {
+    const workshop: Workshop = {
+      ...emptyWorkshop,
+      reached: 5,
+      ideas: [idea("i1", "ایدهٔ اول", { picked: true, value: 4, difficulty: 2, scored: true })],
+      section_texts: { problem_goal: "حل مشکل" },
+      parts: [{ id: "p1", text: "هسته", shared: true }],
+    };
+    const page = renderWorkshop(workshop, { stage: 5 });
+    expect((page.match(/workshop-section-node/g) ?? []).length).toBe(7);
+    expect(page).toContain("مسئله و هدف");
+    expect(page).toContain("مخاطب و سناریو");
+    expect(page).toContain("محدوده");
+    expect(page).toContain("قطعه‌ها");
+    expect(page).toContain("سؤال‌ها و تصمیم‌ها");
+    expect(page).toContain("نقشهٔ راه");
+    expect(page).toContain("ریسک‌ها");
+    expect(page).toContain("تکمیل شده");
+    expect(page).toContain("height:600px");
+    expect(page).toContain("نظر تو");
+    expect(actionButton(page, "مقایسه")).not.toContain("hidden");
+    expect(actionButton(page, "گزارش")).toContain("hidden");
+
+    const sectionEditor = renderWorkshop(workshop, {
+      stage: 5,
+      selection: { kind: "section", index: 0 },
+    });
+    expect(sectionEditor).toContain("چه مشکلی حل می‌شود و موفقیت یعنی چه؟");
+    expect(sectionEditor).toContain("موفقیت را با یک معیار قابل‌سنجش بنویس:");
+    expect(sectionEditor).toContain("حل مشکل");
+    expect(sectionEditor).toContain("ذخیرهٔ بخش");
+    expect(sectionEditor).toContain("بازگشت به طراحی");
+
+    const partsEditor = renderWorkshop(workshop, {
+      stage: 5,
+      selection: { kind: "section", index: 3 },
+    });
+    expect(partsEditor).toContain("پروژه از چه بخش‌هایی ساخته می‌شود؟");
+    expect(partsEditor).toContain("هسته");
+    expect(partsEditor).toContain("workshop-part-shared");
+    expect(partsEditor).toContain("مشترک");
+    expect(partsEditor).toContain("مشترک بین طرح‌ها");
+    expect(partsEditor).toContain("افزودن قطعه");
+    expect(partsEditor).toContain("حذف");
+    expect(partsEditor).toContain("ذخیرهٔ نام");
+
+    const screen = source("./WorkshopScreen.tsx");
+    expect(screen).toContain("workshopSetSectionText");
+    expect(screen).toContain("workshopAddPart");
+    expect(screen).toContain("workshopRenamePart");
+    expect(screen).toContain("workshopSetPartShared");
+    expect(screen).toContain("workshopDeletePart");
+    expect(screen).toContain('renderNote(current, "design")');
+  });
+
+  it("opens stage 6 with outputs, report/build/copy/download/convert wiring and note", () => {
+    const workshop: Workshop = {
+      ...emptyWorkshop,
+      reached: 6,
+      notes: { output: "نگرانی آخر" },
+      section_texts: { problem_goal: "الف", audience_scenario: "ب", scope: "ج" },
+    };
+    const page = renderWorkshop(workshop, { stage: 6 });
+    expect(page).toContain("اول «گزارش» را بخوان، بعد «دستور ساخت» را بگیر");
+    expect(page).toContain("آخرین نظر یا نگرانی‌ات پیش از ساخت.");
+    expect(page).toContain("نگرانی آخر");
+    for (const label of ["گزارش", "دستور ساخت", "دانلود Markdown", "تبدیل به طرح"]) {
+      const button = actionButton(page, label);
+      expect(button, label).toContain('data-g="5"');
+      expect(button, label).not.toContain("hidden");
+    }
+    expect(actionButton(page, "مقایسه")).not.toContain("hidden");
+    expect(page).toContain("workshop-section-node");
+
+    const screen = source("./WorkshopScreen.tsx");
+    expect(screen).toContain("workshopReport(\n        projectId,");
+    expect(screen).toContain("workshopReportLabels(locale, projectName)");
+    expect(screen).toContain("workshopInstructionText(");
+    expect(screen).toContain('t("workshop-build-prefix")');
+    expect(screen).toContain("saveDialog(");
+    expect(screen).toContain("workshopExportReport(");
+    expect(screen).toContain("workshopConvertToPlan(");
+    expect(screen).toContain("workshopRecordConversion(");
+    expect(screen).toContain("workshop-convert-confirm");
+    expect(screen).toContain("failedPlanId");
+    expect(screen).toContain("navigator.clipboard.writeText");
+    expect(screen).toContain('renderNote(current, "output", "workshop-note-placeholder-output")');
+  });
+
+  it("show-all unlocks every stage and canvas layer without changing stored reached", () => {
+    const fresh: Workshop = {
+      ...emptyWorkshop,
+      reached: 1,
+      ideas: [idea("i1", "تنها ایده")],
+    };
+    const locked = renderWorkshop(fresh);
+    for (const stage of [2, 3, 4, 5, 6]) {
+      expect(stageButton(locked, stage)).toContain("disabled");
+    }
+    expect(locked).not.toContain("workshop-section-node");
+    expect(actionButton(locked, "تبدیل به طرح")).toContain("hidden");
+
+    const all = renderWorkshop(fresh, { showAll: true });
+    for (const stage of [1, 2, 3, 4, 5, 6]) {
+      expect(stageButton(all, stage)).not.toContain("disabled");
+    }
+    expect(all).toContain("workshop-section-node");
+    expect(all).toContain("همهٔ مرحله‌ها باز است.");
+    for (const label of ["مقایسه", "گزارش", "دستور ساخت", "دانلود Markdown", "تبدیل به طرح"]) {
+      expect(actionButton(all, label)).not.toContain("hidden");
+    }
+    const screen = source("./WorkshopScreen.tsx");
+    expect(screen).toContain("const [showAll, setShowAll] = useState(initialShowAll)");
+    expect(screen).toContain("const effectiveReached = showAll ? 6 : reached");
+  });
+
+  it("lays out canvas points and heights like the mockup", () => {
+    expect(ideaPoint(0, 4)).toEqual({ left: 430, top: 50 });
+    expect(ideaPoint(1, 4).left).toBeCloseTo(760, 5);
+    expect(ideaPoint(1, 4).top).toBeCloseTo(210, 5);
+    expect(ideaPoint(0, 4, true)).toEqual({ left: 755, top: 490 });
+    expect(ideaPoint(1, 4, true)).toEqual({ left: 540, top: 490 });
+    expect(ideaPoint(4, 4, true)).toEqual({ left: 755, top: 570 });
+    expect(sectionPoint(0)).toEqual({ left: 710, top: 60 });
+    expect(sectionPoint(3)).toEqual({ left: 710, top: 360 });
+    expect(sectionPoint(4)).toEqual({ left: 150, top: 60 });
+    expect(sectionPoint(6)).toEqual({ left: 150, top: 260 });
+    expect(workshopCanvasHeight(0, false)).toBe(430);
+    expect(workshopCanvasHeight(5, true)).toBe(680);
+  });
+
+  it("builds report labels and the multiline build prefix from the catalogue", () => {
+    const labels = workshopReportLabels("fa", "پروژهٔ نمونه");
+    expect(labels.title).toBe("پروژهٔ نمونه");
+    expect(labels.description).toBe("توضیح");
+    expect(labels.section_titles).toHaveLength(6);
+    expect(labels.note_titles).toHaveLength(5);
+    expect(labels.section_titles[0]).toBe("مسئله و هدف");
+    expect(labels.section_titles[5]).toBe("ریسک‌ها");
+    expect(labels.note_titles).toEqual([
+      "دسته‌بندی",
+      "امتیاز و ارتباط",
+      "انتخاب",
+      "طراحی",
+      "خروجی",
+    ]);
+    expect(labels.active_ideas).toBe("ایده‌های فعال");
+    expect(labels.parked_ideas).toBe("پارکینگ");
+    expect(labels.notes_title).toBe("نظرهای من");
+    expect(labels.empty_marker).toBe("—");
+
+    const prefixFa = translate("fa", "workshop-build-prefix");
+    expect(prefixFa.split("\n")).toHaveLength(4);
+    expect(prefixFa).toContain("تو مدل کدنویس این پروژه‌ای");
+    expect(prefixFa).toContain("فقط موارد داخل محدوده را بساز");
+    expect(prefixFa).toContain("پیش از کدنویسی بپرس");
+    expect(prefixFa).toContain("منتظر تأیید بمان");
+    const prefixEn = translate("en", "workshop-build-prefix");
+    expect(prefixEn.split("\n")).toHaveLength(4);
+  });
+
+  it("updates a locally added part with the sticky reached rule", () => {
+    const workshop: Workshop = {
+      ...emptyWorkshop,
+      reached: 5,
+      section_texts: { problem_goal: "الف", audience_scenario: "ب" },
+    };
+    const part = { id: "p1", text: "هسته", shared: false };
+    const updated = workshopWithAddedPart(workshop, part);
+    expect(updated.parts).toEqual([part]);
+    expect(updated.reached).toBe(6);
+    expect(workshop.parts).toEqual([]);
+  });
+
+  it("styles the new workshop controls with shared tokens and hidden support", () => {
+    const css = source("./styles.css");
+    expect(css).toContain(".workshop-page [hidden] {\n  display: none !important;\n}");
+    expect(css).toContain(".workshop-link-line");
+    expect(css).toContain("stroke: var(--shared-border);");
+    expect(css).toContain(".workshop-part-shared");
+    expect(css).toContain("background: var(--shared-bg);");
+    expect(css).toContain(".workshop-warning");
+    expect(css).toContain(".workshop-slider");
+    expect(css).toContain(".workshop-overlay");
+    expect(css).toContain(".workshop-compare-table");
+    expect(css).toContain("margin-inline-end: auto;");
+    // Existing panel/responsive contract stays intact.
+    expect(css).toContain(".workshop-main {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) 340px;");
+    expect(css).toContain("@media (max-width: 900px)");
   });
 });

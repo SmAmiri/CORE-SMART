@@ -4,13 +4,25 @@ import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { ProjectStart } from "./generated/ProjectStart";
 import type { StartRequest } from "./generated/StartRequest";
 import type { IdeationView } from "./generated/IdeationView";
+import type { InspectExistingProject } from "./generated/InspectExistingProject";
 
 export function listProjects(): Promise<ProjectSummary[]> {
   return invoke<ProjectSummary[]>("list_projects");
 }
 
-export function addExistingProject(path: string, remember: boolean): Promise<OpenedProject> {
-  return invoke<OpenedProject>("add_existing_project", { path, remember });
+export function addExistingProject(
+  path: string,
+  remember: boolean,
+  name?: string | null
+): Promise<OpenedProject> {
+  const args: Record<string, unknown> = { path, remember };
+  if (name !== undefined && name !== null) args.name = name;
+  return invoke<OpenedProject>("add_existing_project", args);
+}
+
+/** Read-only inspection of a folder chosen on the start page; writes nothing. */
+export function inspectExistingProject(path: string): Promise<InspectExistingProject> {
+  return invoke<InspectExistingProject>("inspect_existing_project", { path });
 }
 
 export function openSavedProject(id: string): Promise<OpenedProject> {
@@ -95,6 +107,11 @@ export const PROJECT_ERROR_CODES = [
   "project-registry-write",
   "project-open-failed",
   "project-copy-failed",
+  "project-manifest-corrupt",
+  "project-manifest-unsupported",
+  "project-file-exists",
+  "project-folder-unreadable",
+  "project-folder-not-writable",
 ] as const;
 
 export type ProjectErrorCode = (typeof PROJECT_ERROR_CODES)[number];

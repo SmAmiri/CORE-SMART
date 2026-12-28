@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { IdeationView } from "./generated/IdeationView";
 import type { Outline } from "./generated/Outline";
 import type { OutlinePlan } from "./generated/OutlinePlan";
+import type { OutlineSection } from "./generated/OutlineSection";
+import type { HomePartDetail } from "./homeData";
 import { translate, type Locale } from "./i18n";
 import { ThemeSwitch } from "./ThemeSwitch";
 import type { Theme } from "./theme";
@@ -84,9 +86,10 @@ function Bud({
 /**
  * The home of one open project (ADR-0034): a wide right-to-left page with a
  * small top bar, and a 1200×680 graph: the project core (overview above,
- * ideation below) and one bud per plan on a tendril. No section pill is drawn
- * here: sections are their own later page. Nothing is fabricated: an empty
- * outline shows only the core and the dashed "+".
+ * ideation below) and one bud per plan on a tendril. Each section is a link
+ * pill in the side columns: every section in the project view, only the
+ * plan's own sections in a plan view; clicking one opens its section page.
+ * Nothing is fabricated: an empty outline shows only the core and the "+".
  */
 export function ProjectHome({
   locale,
@@ -102,6 +105,9 @@ export function ProjectHome({
   ideationBusy,
   onCreateIdeation,
   onOpenWorkshop,
+  onOpenDesignIdeation,
+  onOpenPart,
+  partInfo,
   onEdit,
   onDraftTitle,
   onDraftSummary,
@@ -133,6 +139,12 @@ export function ProjectHome({
   onCreateIdeation: () => void;
   /** Opens the project's ideation workshop screen. */
   onOpenWorkshop: () => void;
+  /** Opens the viewed plan's own design ideation screen (I-2). */
+  onOpenDesignIdeation?: (designId: string) => void;
+  /** Opens one section's page, with the plan context when available (I-4). */
+  onOpenPart?: (partId: string, designId?: string) => void;
+  /** Open-item counters and status per section id (from the Parts store). */
+  partInfo?: Record<string, HomePartDetail>;
   onEdit: () => void;
   onDraftTitle: (value: string) => void;
   onDraftSummary: (value: string) => void;
@@ -155,6 +167,13 @@ export function ProjectHome({
   const plan = homeTarget(outline, target);
   const inProject = target.kind === "project";
   const plans = outline?.plans ?? [];
+  const sections = outline?.sections ?? [];
+  const planId = plan?.id;
+  const visibleParts = planId
+    ? sections.filter((section) => section.plan_ids.includes(planId))
+    : sections;
+  const rightParts = visibleParts.filter((_, index) => index % 2 === 0);
+  const leftParts = visibleParts.filter((_, index) => index % 2 === 1);
   const viewedIndex = plan ? plans.findIndex((item) => item.id === plan.id) : -1;
   const crumbs = homeCrumbs(projectName, plan, t("home-plan-untitled"));
   const origin = growOrigin(target, viewedIndex);
@@ -167,9 +186,52 @@ export function ProjectHome({
   // paint (the mockup's tick 0: the core is simply there at load).
   const firstPaint = useRef(true);
   const [grow, setGrow] = useState(false);
-  // The core's own brief line in a plan view names where the sections will
-  // live; no section pill is drawn on this page.
-  const planNote = plan ? t("home-plan-note") : null;
+  // A plan with no sections yet gets the brief line pointing at design
+  // ideation, where its sections are defined.
+  const planNote = plan && visibleParts.length === 0 ? t("home-plan-note") : null;
+
+  function planTitle(id: string): string {
+    return plans.find((item) => item.id === id)?.title || t("home-plan-untitled");
+  }
+
+  function partMeta(part: OutlineSection): string {
+    if (part.plan_ids.length === 0) return t("home-part-unused");
+    if (planId && part.plan_ids.includes(planId)) {
+      if (part.plan_ids.length > 1) {
+        const others = part.plan_ids.filter((id) => id !== planId).map(planTitle);
+        return t("home-part-shared", { names: others.join(locale === "en" ? ", " : "، ") });
+      }
+      return t("home-part-exclusive");
+    }
+    if (part.plan_ids.length > 1) {
+      return t("home-part-shared-count", { count: part.plan_ids.length });
+    }
+    return t("home-part-owner", { name: planTitle(part.plan_ids[0] ?? "") });
+  }
+
+  function renderPart(part: OutlineSection): ReactNode {
+    const info = partInfo?.[part.id];
+    const shared = part.plan_ids.length > 1;
+    const unused = part.plan_ids.length === 0;
+    const meta = [
+      partMeta(part),
+      info ? t("home-part-open-items", { count: info.openItems }) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return (
+      <button
+        type="button"
+        key={part.id}
+        className={`home-part${shared ? " shared" : ""}${unused ? " unused" : ""}`}
+        aria-label={t("home-part-open-page", { name: part.name })}
+        onClick={() => onOpenPart?.(part.id, planId)}
+      >
+        <span className="home-part-name">{part.name}</span>
+        {meta ? <small className="home-part-meta">{meta}</small> : null}
+      </button>
+    );
+  }
 
   // Fit the canvas to the window: 1200×800 keeps it full, narrower windows
   // shrink it proportionally instead of scrolling sideways. The measure is
@@ -362,11 +424,17 @@ export function ProjectHome({
             </div>
             <div className="home-ideation">
               <h2>{t("home-ideation")}</h2>
-              {/* The workshop entry shows in both views and opens the
-                  project's workshop screen (ADR-0036). */}
-              <button type="button" onClick={onOpenWorkshop}>
-                {t("home-ideation-enter")}
-              </button>
+              {/* The project view opens the project's workshop (ADR-0036);
+                  a plan's view opens that plan's own design ideation (I-2). */}
+              {plan ? (
+                <button type="button" onClick={() => onOpenDesignIdeation?.(plan.id)}>
+                  {t("home-ideation-design")}
+                </button>
+              ) : (
+                <button type="button" onClick={onOpenWorkshop}>
+                  {t("home-ideation-enter")}
+                </button>
+              )}
               {inProject ? (
                 <>
                   {ideation && (ideation.missing.length > 0 || ideation.blocked.length > 0) ? (
@@ -391,6 +459,19 @@ export function ProjectHome({
               ) : null}
             </div>
           </div>
+            {visibleParts.length > 0 ? (
+              <div
+                className={`home-parts${inProject ? " home-parts-project" : " home-parts-plan"}`}
+                aria-label={t("home-parts-label")}
+              >
+                <div className="home-parts-col home-parts-right">
+                  {rightParts.map((part) => renderPart(part))}
+                </div>
+                <div className="home-parts-col home-parts-left">
+                  {leftParts.map((part) => renderPart(part))}
+                </div>
+              </div>
+            ) : null}
         </div>
       </div>
     </div>

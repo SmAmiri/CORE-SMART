@@ -5,6 +5,8 @@ import type { StartPath } from "./generated/StartPath";
 import type { NameStatus } from "./generated/NameStatus";
 import type { DocumentsStatus } from "./generated/DocumentsStatus";
 import type { StartRequest } from "./generated/StartRequest";
+import type { InspectExistingProject } from "./generated/InspectExistingProject";
+import { inspectExistingProject, projectErrorKey } from "./projects";
 import { textDirection, translate, type Locale } from "./i18n";
 import { AutoValue, BidiText, PathValue } from "./bidi";
 import { formatCount } from "./status";
@@ -119,11 +121,26 @@ export function StartPageCore() {
 
 export type StartStep = { kind: "choose" } | { kind: "new"; path: StartPath } | { kind: "existing" };
 
+type StartView = "list" | "create" | "existing" | "preview" | "adderror";
+
+/** The existing-folder inspect button needs a path; no write happens before confirm. */
+export function inspectButtonDisabled(path: string, busy: boolean, inspecting = false): boolean {
+  return busy || inspecting || path.trim() === "";
+}
+
+/** The preview confirm button needs a non-empty suggested name. */
+export function previewConfirmDisabled(name: string, busy: boolean): boolean {
+  return busy || name.trim() === "";
+}
+
 /**
- * Start page (mockup, ADR-0035): core column with one "new project"
- * button; panel with the project list, an empty state, the simple
- * new-project form, or a folder-missing error above the list.
- * `initialStep`/`initialDocuments` stay for tests/compatibility.
+ * Start page (mockup, ADR-0035 + 2026-12-22 add-existing update): core
+ * column with "New project" and the secondary "Add existing project" button;
+ * panel with the project list, empty state, the simple new-project form, the
+ * read-only add-existing flow with preview/error states, and missing-folder
+ * rows with "Choose new folder" (reconnect only for those rows).
+ * `initialStep`/`initialDocuments`/`initialPreview`/`initialAddError` stay
+ * for tests and compatibility.
  */
 export function ProjectsScreen({
   locale,
@@ -135,14 +152,16 @@ export function ProjectsScreen({
   onAddExisting,
   onOpen,
   onReselect,
-  onForget,
   onRemove,
   onRename,
   onPickLocation,
   onStart,
   onCreate,
+  onInspectExisting,
   initialStep = { kind: "choose" },
   initialDocuments = "from-scratch",
+  initialPreview = null,
+  initialAddError = null,
 }: {
   locale: Locale;
   projects: ProjectSummary[];
@@ -150,26 +169,49 @@ export function ProjectsScreen({
   rowError: ProjectRowError | null;
   error: string | null;
   notice: string | null;
-  onAddExisting: (remember: boolean) => void;
+  /** Confirmed add (after inspect/preview); name is only used for ordinary folders. */
+  onAddExisting: (path: string, name: string | null, remember: boolean) => Promise<unknown> | unknown;
   onOpen: (project: ProjectSummary, remember: boolean) => void;
   onReselect: (project: ProjectSummary, remember: boolean) => void;
-  onForget: (project: ProjectSummary) => void;
   onRemove: (project: ProjectSummary) => void;
   onRename: (project: ProjectSummary, name: string) => void;
   onPickLocation: () => Promise<string | null>;
   onStart: (request: StartRequest, parent: string, remember: boolean) => void;
   /** Simple-form create (name + parent folder); falls back to onStart. */
   onCreate?: (name: string, parent: string) => void;
+  /** Read-only folder inspection; defaults to the IPC wrapper. */
+  onInspectExisting?: (path: string) => Promise<InspectExistingProject>;
   /** Where the screen opens; tests only. */
   initialStep?: StartStep;
   initialDocuments?: DocumentsStatus;
+  initialPreview?: InspectExistingProject | null;
+  initialAddError?: string | null;
 }) {
-  const [view, setView] = useState<"list" | "create" | "existing">(
-    initialStep.kind === "new" ? "create" : initialStep.kind === "existing" ? "existing" : "list"
+  const inspect = onInspectExisting ?? inspectExistingProject;
+  const [view, setView] = useState<StartView>(
+    initialPreview
+      ? "preview"
+      : initialAddError
+        ? "adderror"
+        : initialStep.kind === "new"
+          ? "create"
+          : initialStep.kind === "existing"
+            ? "existing"
+            : "list"
   );
   const [remember, setRemember] = useState(false);
+  const [existingPath, setExistingPath] = useState(
+    initialPreview ? initialPreview.path : ""
+  );
+  const [preview, setPreview] = useState<InspectExistingProject | null>(initialPreview);
+  const [previewName, setPreviewName] = useState(initialPreview?.suggested_name ?? "");
+  const [addError, setAddError] = useState<string | null>(initialAddError);
+  const [inspecting, setInspecting] = useState(false);
   const t = (id: string, args?: Record<string, string>) => translate(locale, id, args);
   const now = Date.now();
+
+  const errorText = (value: string) =>
+    t(value.startsWith("error-") ? value : projectErrorKey(value));
 
   const messages = (
     <>
@@ -179,7 +221,65 @@ export function ProjectsScreen({
     </>
   );
 
-  const missing = projects.filter((project) => project.folder_missing);
+  function submitAdd(path: string, name: string | null): void {
+    void (async () => {
+      try {
+        await onAddExisting(path, name, remember);
+      } catch (failure) {
+        setAddError(projectErrorKey(failure));
+        setView("adderror");
+      }
+    })();
+  }
+
+  function handleInspect(): void {
+    const path = existingPath.trim();
+    if (inspectButtonDisabled(existingPath, busy, inspecting)) return;
+    setInspecting(true);
+    setAddError(null);
+    void inspect(path)
+      .then((result) => {
+        if (result.kind === "ordinary") {
+          setPreview(result);
+          setPreviewName(result.suggested_name);
+          setExistingPath(result.path);
+          setView("preview");
+          return;
+        }
+        // Valid CORE-SMART folder or already registered row: add without
+        // writing anything inside and without a preview; the backend never
+        // creates a duplicate row.
+        submitAdd(result.path, null);
+      })
+      .catch((failure) => {
+        setAddError(projectErrorKey(failure));
+        setView("adderror");
+      })
+      .finally(() => setInspecting(false));
+  }
+
+  function renderList() {
+    return (
+      <ul className="startpage-list">
+        {projects.map((project) => (
+          <ProjectRow
+            key={project.id}
+            locale={locale}
+            project={project}
+            busy={busy}
+            rowError={rowError}
+            now={now}
+            onOpen={() => onOpen(project, true)}
+            onReselect={() => onReselect(project, remember)}
+            onRemove={() => onRemove(project)}
+            onRename={(name) => onRename(project, name)}
+          />
+        ))}
+      </ul>
+    );
+  }
+
+  const missing = projects.some((project) => project.folder_missing || !project.path_saved);
 
   return (
     <section className="startpage" dir={textDirection(locale)}>
@@ -189,7 +289,6 @@ export function ProjectsScreen({
         </div>
         <h2 className="startpage-title">{t("startpage-hero-title")}</h2>
         <p className="startpage-lead">{t("startpage-hero-lead")}</p>
-        {view === "list" ? messages : null}
         <div className="startpage-actions">
           <button
             type="button"
@@ -199,14 +298,25 @@ export function ProjectsScreen({
           >
             {t("startpage-new")}
           </button>
-          {/* ADR-0030's existing-folder path, kept disabled as-is (ADR-0035d). */}
-          <button type="button" className="startpage-btn" disabled data-start="existing">
-            {t("start-path-existing")}
+          <button
+            type="button"
+            className="startpage-btn"
+            data-start="existing"
+            disabled={busy}
+            onClick={() => {
+              setExistingPath("");
+              setPreview(null);
+              setPreviewName("");
+              setAddError(null);
+              setView("existing");
+            }}
+          >
+            {t("startpage-add-existing")}
           </button>
         </div>
       </div>
 
-      <div className="startpage-panel">
+      <div className="startpage-panel" aria-live="polite">
         {view === "create" ? (
           <SimpleNewProjectForm
             locale={locale}
@@ -228,10 +338,32 @@ export function ProjectsScreen({
           />
         ) : view === "existing" ? (
           <div className="startpage-existing">
-            <h3>{t("start-path-existing")}</h3>
+            <h2 className="startpage-panel-title">{t("startpage-existing-title")}</h2>
             {messages}
-            <p>{t("start-existing-help")}</p>
-            <label>
+            <p className="startpage-note">{t("startpage-existing-lead")}</p>
+            <label className="startpage-field">
+              {t("startpage-folder-label")}
+              <span className="startpage-row">
+                <input
+                  type="text"
+                  value={existingPath}
+                  aria-label={t("startpage-folder-path-label")}
+                  placeholder="/home/user/project"
+                  onChange={(event) => setExistingPath(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="startpage-btn"
+                  disabled={busy}
+                  onClick={() =>
+                    void onPickLocation().then((chosen) => chosen && setExistingPath(chosen))
+                  }
+                >
+                  {t("startpage-choose-folder")}
+                </button>
+              </span>
+            </label>
+            <label className="startpage-check">
               <input
                 type="checkbox"
                 checked={remember}
@@ -239,60 +371,110 @@ export function ProjectsScreen({
               />{" "}
               {t("projects-remember")}
             </label>
-            <p className="start-hint">{t("projects-remember-help")}</p>
-            <button
-              type="button"
-              className="startpage-btn"
-              disabled={busy}
-              onClick={() => onAddExisting(remember)}
-            >
-              {t("projects-add-existing")}
-            </button>
+            <p className="startpage-note">{t("projects-remember-help")}</p>
+            <div className="startpage-actions startpage-actions-start">
+              <button
+                type="button"
+                className="startpage-btn primary"
+                disabled={inspectButtonDisabled(existingPath, busy, inspecting)}
+                onClick={handleInspect}
+              >
+                {inspecting ? t("startpage-inspecting") : t("startpage-existing-inspect")}
+              </button>
+              <button type="button" className="startpage-btn" onClick={() => setView("list")}>
+                {t("startpage-cancel")}
+              </button>
+            </div>
+            <p className="startpage-note">{t("startpage-existing-note")}</p>
+          </div>
+        ) : view === "preview" && preview ? (
+          <div className="startpage-preview-view">
+            <h2 className="startpage-panel-title">{t("startpage-preview-title")}</h2>
+            {messages}
+            <div className="startpage-preview">
+              <p>
+                <b>{t("startpage-preview-path-label")}</b>{" "}
+                <small className="startpage-preview-path" dir="ltr">
+                  <PathValue>{preview.path}</PathValue>
+                </small>
+              </p>
+              <label className="startpage-field">
+                {t("startpage-preview-name-label")}
+                <input
+                  type="text"
+                  name="existing-project-name"
+                  value={previewName}
+                  onChange={(event) => setPreviewName(event.target.value)}
+                />
+              </label>
+              <p>
+                <b>{t("startpage-preview-files-label")}</b>
+              </p>
+              <ul className="startpage-files">
+                {(preview.files_to_create.length > 0
+                  ? preview.files_to_create
+                  : ["coresmart.toml"]
+                ).map((file) => (
+                  <li key={file}>
+                    <code>{file}</code>
+                    {file === "coresmart.toml" ? ` — ${t("startpage-preview-file-manifest")}` : null}
+                  </li>
+                ))}
+              </ul>
+              <p className="startpage-note">{t("startpage-preview-note")}</p>
+              <p className="startpage-note">{t("startpage-preview-source-note")}</p>
+            </div>
+            <div className="startpage-actions startpage-actions-start">
+              <button
+                type="button"
+                className="startpage-btn primary"
+                disabled={previewConfirmDisabled(previewName, busy)}
+                onClick={() => submitAdd(preview.path, previewName.trim())}
+              >
+                {t("startpage-preview-confirm")}
+              </button>
+              <button type="button" className="startpage-btn" onClick={() => setView("existing")}>
+                {t("startpage-cancel")}
+              </button>
+            </div>
+            <p className="startpage-note">{t("startpage-preview-cancel-note")}</p>
+          </div>
+        ) : view === "adderror" ? (
+          <div className="startpage-add-error">
+            <h2 className="startpage-panel-title">{t("startpage-existing-title")}</h2>
+            <div className="startpage-err" role="alert">
+              {errorText(addError ?? "error-project-open-failed")}
+              <br />
+              <button
+                type="button"
+                className="startpage-btn small"
+                disabled={busy}
+                onClick={() => {
+                  setAddError(null);
+                  setExistingPath("");
+                  setView("existing");
+                }}
+              >
+                {t("startpage-choose-another")}
+              </button>
+            </div>
+            <p className="startpage-note">{t("startpage-adderror-note")}</p>
+            {projects.length > 0 ? renderList() : null}
           </div>
         ) : projects.length === 0 ? (
           <div className="startpage-empty">
+            {messages}
             <b>{t("startpage-empty-title")}</b>
             <p>{t("startpage-empty-lead")}</p>
           </div>
         ) : (
           <div>
-            <h3 className="startpage-panel-title">{t("startpage-list-title")}</h3>
-            {missing.map((project) => (
-              <div key={project.id} className="startpage-err" role="alert">
-                <BidiText
-                  locale={locale}
-                  id="startpage-folder-missing"
-                  args={{ name: project.name }}
-                />
-                <br />
-                <button
-                  type="button"
-                  className="startpage-btn small"
-                  disabled={busy}
-                  onClick={() => onRemove(project)}
-                >
-                  {t("startpage-remove")}
-                </button>
-              </div>
-            ))}
-            <ul className="startpage-list">
-              {projects.map((project) => (
-                <ProjectRow
-                  key={project.id}
-                  locale={locale}
-                  project={project}
-                  busy={busy}
-                  rowError={rowError}
-                  now={now}
-                  onOpen={() => onOpen(project, true)}
-                  onReselect={() => onReselect(project, remember)}
-                  onForget={() => onForget(project)}
-                  onRemove={() => onRemove(project)}
-                  onRename={(name) => onRename(project, name)}
-                />
-              ))}
-            </ul>
-            <p className="startpage-note">{t("startpage-remove-note")}</p>
+            <h2 className="startpage-panel-title">{t("startpage-list-title")}</h2>
+            {messages}
+            {renderList()}
+            <p className="startpage-note">
+              {t(missing ? "startpage-missing-note" : "startpage-remove-note")}
+            </p>
           </div>
         )}
       </div>
@@ -308,7 +490,6 @@ function ProjectRow({
   now,
   onOpen,
   onReselect,
-  onForget,
   onRemove,
   onRename,
 }: {
@@ -319,7 +500,6 @@ function ProjectRow({
   now: number;
   onOpen: () => void;
   onReselect: () => void;
-  onForget: () => void;
   onRemove: () => void;
   onRename: (name: string) => void;
 }) {
@@ -379,6 +559,9 @@ function ProjectRow({
           ) : (
             <b>
               <AutoValue>{project.name}</AutoValue>
+              {project.folder_missing || !project.path_saved ? (
+                <span className="startpage-miss">{t("startpage-missing-badge")}</span>
+              ) : null}
             </b>
           )}
           {project.path ? (
@@ -403,15 +586,24 @@ function ProjectRow({
               >
                 {t("projects-rename")}
               </button>
-              {project.origin === "existing" && project.path_saved ? (
-                <button type="button" className="startpage-mini" disabled={busy} onClick={onForget}>
-                  {t("projects-forget")}
-                </button>
-              ) : null}
             </span>
           ) : null}
         </span>
         <span className="startpage-when">{formatRelative(locale, project.last_opened_at, now)}</span>
+        {project.folder_missing || !project.path_saved ? (
+          <button
+            type="button"
+            className="startpage-btn small"
+            data-choose-new={project.id}
+            disabled={busy}
+            onClick={(event) => {
+              event.stopPropagation();
+              onReselect();
+            }}
+          >
+            {t("startpage-choose-new-folder")}
+          </button>
+        ) : null}
         <button
           type="button"
           className="startpage-x"
@@ -487,7 +679,7 @@ function SimpleNewProjectForm({
         if (parent && name.trim()) onSubmit(name.trim(), parent);
       }}
     >
-      <h3 className="startpage-panel-title">{t("startpage-new")}</h3>
+      <h2 className="startpage-panel-title">{t("startpage-new")}</h2>
       {messages}
       <label className="startpage-field">
         {t("startpage-name-label")}
