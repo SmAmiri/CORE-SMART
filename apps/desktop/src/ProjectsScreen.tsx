@@ -348,7 +348,7 @@ export function ProjectsScreen({
                   type="text"
                   value={existingPath}
                   aria-label={t("startpage-folder-path-label")}
-                  placeholder="/home/user/project"
+                  placeholder={t("startpage-folder-path-placeholder")}
                   onChange={(event) => setExistingPath(event.target.value)}
                 />
                 <button

@@ -381,6 +381,7 @@ startpage-name-label = Project name
 startpage-name-placeholder = e.g. Article draft
 startpage-folder-label = Project folder
 startpage-folder-path-label = Folder path
+startpage-folder-path-placeholder = e.g. ~/Projects/my-project
 startpage-choose-folder = Choose folder
 startpage-create = Create and open
 startpage-cancel = Cancel

@@ -382,6 +382,7 @@ startpage-name-label = نام پروژه
 startpage-name-placeholder = مثلاً طرح مقاله
 startpage-folder-label = پوشه‌ی پروژه
 startpage-folder-path-label = مسیر پوشه
+startpage-folder-path-placeholder = مثلاً ~/Projects/my-project
 startpage-choose-folder = انتخاب پوشه
 startpage-create = ساخت و باز کردن
 startpage-cancel = انصراف
