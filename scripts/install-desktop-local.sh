@@ -9,6 +9,7 @@ app_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 icon_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/128x128/apps"
 desktop_file="$app_dir/CORE-SMART.desktop"
 desktop_name="coresmart-desktop"
+launcher_name="coresmart-launch"
 
 usage() {
   echo "usage: $0 [--uninstall]" >&2
@@ -18,7 +19,7 @@ usage() {
 case "${1:-}" in
   "") ;;
   --uninstall)
-    rm -f "$desktop_file" "$icon_dir/$desktop_name.png" "$bin_dir/$desktop_name"
+    rm -f "$desktop_file" "$icon_dir/$desktop_name.png" "$bin_dir/$desktop_name" "$bin_dir/$launcher_name"
     if command -v update-desktop-database >/dev/null 2>&1; then
       update-desktop-database "$app_dir" >/dev/null 2>&1 || true
     fi
@@ -64,14 +65,29 @@ fi
 
 install -m 755 "$source_binary" "$bin_dir/$desktop_name"
 install -m 644 "$source_icon" "$icon_dir/$desktop_name.png"
-cat > "$desktop_file" <<'DESKTOP'
+
+# Event-driven sync: opening CORE-SMART from the menu triggers a bounded sync
+# with the approved GitHub latest before starting the installed binary.
+cat > "$bin_dir/$launcher_name" <<LAUNCH
+#!/usr/bin/env bash
+set -uo pipefail
+binary="$bin_dir/$desktop_name"
+sync_script="$repo/scripts/sync-local-from-github.sh"
+if [ -x "\$sync_script" ]; then
+  CORESMART_REPO="$repo" timeout "\${CORESMART_LAUNCH_SYNC_TIMEOUT:-10}s" "\$sync_script" >/dev/null 2>&1 || true
+fi
+exec "\$binary" "\$@"
+LAUNCH
+chmod 755 "$bin_dir/$launcher_name"
+
+cat > "$desktop_file" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Version=1.0
 Name=CORE-SMART
 Comment=Local-first command center for structured project work
-Exec=coresmart-desktop
-Icon=coresmart-desktop
+Exec=$launcher_name
+Icon=$desktop_name
 Terminal=false
 Categories=Office;Productivity;
 Keywords=project;markdown;board;

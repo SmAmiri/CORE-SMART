@@ -18,6 +18,14 @@ release_base="${CORESMART_RELEASE_BASE:-https://github.com/SmAmiri/CORE-SMART/re
 
 mkdir -p "$state_dir"
 
+# Syncs can be triggered by different events at the same time (session start,
+# opening the app, a local publish); serialize them instead of overlapping.
+exec 9>"$state_dir/sync.lock"
+if ! flock -w 60 9; then
+  log "another sync is still running; skipping"
+  exit 0
+fi
+
 if [ ! -e "$repo/.git" ]; then
   echo "coresmart-sync: repository not found at $repo" >&2
   exit 1

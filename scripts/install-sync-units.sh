@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
-# Install and start the user-level systemd timer that keeps the menu app in
-# step with GitHub main and the fixed `latest` release.
+# Install the event-driven CORE-SMART sync for the current user.
+#
+# There is no polling timer. Syncing the checkout and the menu app with GitHub
+# main / the fixed `latest` release happens on events:
+#   - user session start: coresmart-sync.service (wanted by default.target)
+#   - opening CORE-SMART from the menu: coresmart-launch (installed by
+#     scripts/install-desktop-local.sh)
+#   - a successful local publish: scripts/publish-approved.sh
+#   - manually: systemctl --user start coresmart-sync.service
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -9,7 +16,9 @@ mkdir -p "$unit_dir"
 
 cat > "$unit_dir/coresmart-sync.service" <<EOF
 [Unit]
-Description=CORE-SMART sync from GitHub main and latest release
+Description=Sync CORE-SMART checkout and menu app with GitHub latest
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot
@@ -21,22 +30,12 @@ Nice=10
 WantedBy=default.target
 EOF
 
-cat > "$unit_dir/coresmart-sync.timer" <<'EOF'
-[Unit]
-Description=Periodically sync CORE-SMART from GitHub main and latest release
-
-[Timer]
-OnBootSec=30s
-OnActiveSec=30s
-OnUnitActiveSec=1min
-AccuracySec=15s
-Unit=coresmart-sync.service
-
-[Install]
-WantedBy=timers.target
-EOF
+# Retire the old polling timer; sync is event-driven now.
+systemctl --user disable --now coresmart-sync.timer >/dev/null 2>&1 || true
+rm -f "$unit_dir/coresmart-sync.timer"
 
 systemctl --user daemon-reload
-systemctl --user enable --now coresmart-sync.timer
-systemctl --user start coresmart-sync.service || true
-echo "CORE-SMART sync timer installed: $unit_dir/coresmart-sync.timer"
+systemctl --user enable coresmart-sync.service
+# Sync once now so the menu app is current right after installation.
+systemctl --user start --no-block coresmart-sync.service || true
+echo "CORE-SMART event-driven sync installed: $unit_dir/coresmart-sync.service"

@@ -42,16 +42,21 @@
 5. **انتشار GitHub:** هر push به `main` به‌طور خودکار CI (چهار job) را اجرا
    می‌کند و پس از موفقیت، گردش‌کار `Release latest` نسخهٔ AppImage همان commit
    را همراه SHA-256 و فایل `COMMIT` روی release ثابت `latest` می‌گذارد.
-6. **همگام‌سازی خودکار سیستم:** تایمر کاربری `coresmart-sync.timer` (هر دقیقه)
-   checkout محلی را با `origin/main` fast-forward می‌کند و فقط وقتی `COMMIT`
-   نسخهٔ `latest` با `origin/main` برابر باشد و SHA-256 درست باشد، AppImage را در
+6. **همگام‌سازی خودکار سیستم (رویدادمحور، بدون تایمر polling):** سرویس کاربری
+   `coresmart-sync.service` در شروع نشست (به‌واسطهٔ `default.target`)، هنگام باز
+   کردن برنامه از منو (اسکریپت `coresmart-launch`) و پس از انتشار محلی
+   (`scripts/publish-approved.sh`) اجرا می‌شود. این سرویس checkout محلی را با
+   `origin/main` fast-forward می‌کند و فقط وقتی `COMMIT` نسخهٔ `latest` با
+   `origin/main` برابر باشد و SHA-256 درست باشد، AppImage را در
    `~/.local/bin/coresmart-desktop` نصب می‌کند؛ نسخهٔ قبلی در
-   `~/.local/share/coresmart-archives/` آرشیو می‌شود. نصب دستی این تایمر:
+   `~/.local/share/coresmart-archives/` آرشیو می‌شود. نصب دستی این واحدها:
    ```bash
    scripts/install-sync-units.sh
    scripts/install-git-hooks.sh
    ```
-   اسکریپت همگام‌سازی: `scripts/sync-local-from-github.sh`.
+   اسکریپت همگام‌سازی: `scripts/sync-local-from-github.sh` (با `flock` سریالی
+   می‌شود تا اجراهای هم‌زمان روی هم نیفتند). تایمر polling
+   `coresmart-sync.timer` بازنشسته و حذف می‌شود.
 7. **همگام‌سازی سرور:** روی سرور همیشه `origin/main` مرجع است و script
    `scripts/sync-repo-from-main.sh` (اختیاری `--build`) checkout را به همان
    commit نهایی می‌آورد. هر نشست سرور باید در شروع کار این همگام‌سازی را انجام
@@ -65,7 +70,7 @@
 
 - انتشار پس از تأیید صریح: `scripts/publish-approved.sh --approved -m "…"`
 - همگام‌سازی/نصب نسخهٔ گیت‌هاب روی سیستم: `scripts/sync-local-from-github.sh`
-- نصب تایمر همگام‌سازی: `scripts/install-sync-units.sh`
+- نصب همگام‌سازی رویدادمحور: `scripts/install-sync-units.sh`
 - نصب hookها: `scripts/install-git-hooks.sh`
 - همگام‌سازی checkout سرور: `scripts/sync-repo-from-main.sh [--build]`
 - ساخت آزمایشی محلی: `cd apps/desktop && npm run build && cd ../.. && cargo build --release -p coresmart-desktop`
