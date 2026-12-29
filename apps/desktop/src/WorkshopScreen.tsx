@@ -202,9 +202,12 @@ function errorKey(code: string): string {
     : "workshop-error-load";
 }
 
-function parseConvertError(
+export function parseConvertError(
   error: unknown
-): { kind: "record"; planId: string } | { kind: "other" } {
+):
+  | { kind: "record"; planId: string }
+  | { kind: "duplicate" }
+  | { kind: "other" } {
   let value: unknown = error;
   if (typeof value === "string") {
     const trimmed = value.trim();
@@ -226,6 +229,9 @@ function parseConvertError(
           : null;
     if (record.error === "recordConversionFailed" && planId) {
       return { kind: "record", planId };
+    }
+    if (record.error === "duplicateName") {
+      return { kind: "duplicate" };
     }
   }
   return { kind: "other" };
@@ -1082,7 +1088,7 @@ export function WorkshopPage({
         modal.summary
       );
       onWorkshopChange?.(result.workshop);
-      setModal({ kind: "converted", title: result.plan.title });
+      setModal({ kind: "converted", title: result.design.name });
     } catch (convertError: unknown) {
       const parsed = parseConvertError(convertError);
       if (parsed.kind === "record") {
@@ -1090,6 +1096,11 @@ export function WorkshopPage({
           busy: false,
           error: "workshop-convert-record-failed",
           failedPlanId: parsed.planId,
+        });
+      } else if (parsed.kind === "duplicate") {
+        updateConvertModal({
+          busy: false,
+          error: "workshop-convert-duplicate-name",
         });
       } else {
         updateConvertModal({ busy: false, error: "workshop-convert-error" });
@@ -1103,7 +1114,7 @@ export function WorkshopPage({
     try {
       const result = await workshopRecordConversion(projectId, planId);
       onWorkshopChange?.(result.workshop);
-      setModal({ kind: "converted", title: result.plan.title });
+      setModal({ kind: "converted", title: result.design.name });
     } catch (convertError: unknown) {
       const parsed = parseConvertError(convertError);
       if (parsed.kind === "record") {
@@ -2028,7 +2039,10 @@ export function WorkshopPage({
                 value={modal.title}
                 disabled={locked}
                 onChange={(event) =>
-                  updateConvertModal({ title: event.target.value })
+                  updateConvertModal({
+                    title: event.target.value,
+                    error: null,
+                  })
                 }
               />
             </label>

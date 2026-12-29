@@ -6,6 +6,8 @@
  * goes through the typed DesignIdeationPort below.
  */
 
+import { translate, type Locale } from "../i18n";
+
 export type StepIndex = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type CapabilityStatus = "required" | "optional" | "later";
@@ -363,12 +365,53 @@ export interface DesignIdeationPort {
   newId(kind: IdKind): string;
 }
 
-export function capabilityStatusLabel(status: CapabilityStatus | string): string {
-  return CAPABILITY_STATUS_LABEL[status as CapabilityStatus] ?? String(status);
+export function capabilityStatusLabel(
+  status: CapabilityStatus | string,
+  locale: Locale = "fa"
+): string {
+  if (!(status in CAPABILITY_STATUS_LABEL)) return String(status);
+  if (locale === "fa") {
+    return CAPABILITY_STATUS_LABEL[status as CapabilityStatus];
+  }
+  return translate(locale, `di-capability-${status}`);
 }
 
-export function itemKindLabel(kind: ItemKind | undefined | null): string {
-  return kind ? ITEM_KIND_LABEL[kind] ?? String(kind) : NO_KIND_LABEL;
+export function itemKindLabel(
+  kind: ItemKind | undefined | null,
+  locale: Locale = "fa"
+): string {
+  if (!kind) {
+    return locale === "fa" ? NO_KIND_LABEL : translate(locale, "di-no-kind");
+  }
+  if (locale === "fa") return ITEM_KIND_LABEL[kind] ?? String(kind);
+  return translate(locale, `di-item-kind-${kind}`);
+}
+
+export function verdictLabel(
+  verdict: Verdict,
+  locale: Locale = "fa"
+): string {
+  return locale === "fa"
+    ? VERDICT_LABEL[verdict]
+    : translate(locale, `di-verdict-${verdict}`);
+}
+
+export function linkRoleLabel(
+  role: LinkRole,
+  locale: Locale = "fa"
+): string {
+  return locale === "fa"
+    ? LINK_ROLE_LABEL[role]
+    : translate(locale, `di-link-role-${role}`);
+}
+
+export function partStatusLabel(
+  status: PartStatus,
+  locale: Locale = "fa"
+): string {
+  return locale === "fa"
+    ? PART_STATUS_LABEL[status]
+    : translate(locale, `di-part-status-${status}`);
 }
 
 export function isItemOpen(item: Item): boolean {

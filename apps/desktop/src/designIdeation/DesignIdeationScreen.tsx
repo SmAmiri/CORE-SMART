@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { localeTag, textDirection, translate, type Locale } from "../i18n";
 import {
   partsOfDesign,
   sanitizeCells,
@@ -15,11 +16,7 @@ import {
 } from "./model";
 import { clampView, isOpen } from "./gates";
 import { createTauriDesignIdeationPort } from "./tauriPort";
-import {
-  LOAD_ERROR_MESSAGE,
-  TEXT_SAVE_DELAY_MS,
-  errorMessage,
-} from "./messages";
+import { TEXT_SAVE_DELAY_MS, errorMessage } from "./messages";
 import { DESIGN_IDEATION_CSS } from "./styles";
 import { DesignIdeationPage } from "./DesignIdeationPage";
 
@@ -31,6 +28,7 @@ export interface DesignIdeationScreenProps {
   onOpenPart?: (partId: string) => void;
   onDesignLoaded?: (designId: string) => void;
   onBack?: () => void;
+  locale?: Locale;
 }
 
 type WriteResult<T> = { ok: true; value: T } | { ok: false };
@@ -74,6 +72,7 @@ export function DesignIdeationScreen({
   onOpenPart,
   onDesignLoaded,
   onBack,
+  locale = "fa",
 }: DesignIdeationScreenProps) {
   const activeProjectId = projectId ?? "";
   const activePort = useMemo(
@@ -82,11 +81,13 @@ export function DesignIdeationScreen({
   );
   const portRef = useRef<DesignIdeationPort>(activePort);
   portRef.current = activePort;
+  const localeRef = useRef<Locale>(locale);
+  localeRef.current = locale;
 
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const [designState, setDesignState] = useState<Design | null>(null);
   const [partsState, setPartsState] = useState<Part[]>([]);
@@ -141,7 +142,7 @@ export function DesignIdeationScreen({
         setError(null);
         return { ok: true, value };
       } catch (err) {
-        setError(errorMessage(err));
+        setError(err);
         return { ok: false };
       } finally {
         writingCount.current -= 1;
@@ -306,7 +307,7 @@ export function DesignIdeationScreen({
     partBlocked.current.clear();
     setError(null);
     setLoading(true);
-    setLoadError(null);
+    setLoadError(false);
 
     void (async () => {
       try {
@@ -316,7 +317,7 @@ export function DesignIdeationScreen({
           const summaries = await activePort.listDesigns(activeProjectId);
           if (summaries.length === 0) {
             const created = await activePort.createDesign(activeProjectId, {
-              name: "طرح تازه",
+              name: translate(localeRef.current, "di-new-plan-name"),
             });
             targetId = created.id;
           } else {
@@ -349,7 +350,7 @@ export function DesignIdeationScreen({
         onDesignLoadedRef.current?.(ready.id);
       } catch {
         if (!active) return;
-        setLoadError(LOAD_ERROR_MESSAGE);
+        setLoadError(true);
         setLoading(false);
       }
     })();
@@ -396,7 +397,7 @@ export function DesignIdeationScreen({
               : ownParts[0]?.id ?? null
           );
         } catch (err) {
-          setError(errorMessage(err));
+          setError(err);
         }
       })();
     });
@@ -548,7 +549,9 @@ export function DesignIdeationScreen({
           ...current.variants,
           {
             id,
-            name: variant?.name ?? "نسخهٔ جدید",
+            name:
+              variant?.name ??
+              translate(localeRef.current, "di-new-variant-default"),
             description: variant?.description ?? "",
           },
         ],
@@ -739,16 +742,22 @@ export function DesignIdeationScreen({
 
   if (loading) {
     return (
-      <section className="design-ideation" dir="rtl" lang="fa">
+      <section
+        className="design-ideation"
+        dir={textDirection(locale)}
+        lang={localeTag(locale)}
+      >
         <style>{DESIGN_IDEATION_CSS}</style>
         <header className="di-header">
           <h1>
-            ایده‌پردازی طرح
-            <small>پروژه: {projectName || "—"}</small>
+            {translate(locale, "di-title")}
+            <small>
+              {translate(locale, "di-project", { name: projectName || "—" })}
+            </small>
           </h1>
         </header>
         <div className="di-wrap">
-          <p className="di-g">در حال خواندن طرح…</p>
+          <p className="di-g">{translate(locale, "di-loading")}</p>
         </div>
       </section>
     );
@@ -756,23 +765,29 @@ export function DesignIdeationScreen({
 
   if (loadError || !designState) {
     return (
-      <section className="design-ideation" dir="rtl" lang="fa">
+      <section
+        className="design-ideation"
+        dir={textDirection(locale)}
+        lang={localeTag(locale)}
+      >
         <style>{DESIGN_IDEATION_CSS}</style>
         <header className="di-header">
           <h1>
-            ایده‌پردازی طرح
-            <small>پروژه: {projectName || "—"}</small>
+            {translate(locale, "di-title")}
+            <small>
+              {translate(locale, "di-project", { name: projectName || "—" })}
+            </small>
           </h1>
         </header>
         <div className="di-wrap">
           <div role="alert" className="di-error" style={{ margin: 0 }}>
-            <span>{loadError ?? LOAD_ERROR_MESSAGE}</span>
+            <span>{translate(locale, "di-load-error")}</span>
             <button
               type="button"
               className="di-btn di-btn-sm"
               onClick={() => setReloadKey((value) => value + 1)}
             >
-              تلاش دوباره
+              {translate(locale, "di-retry")}
             </button>
           </div>
         </div>
@@ -788,7 +803,7 @@ export function DesignIdeationScreen({
       designs={designsState}
       view={viewState}
       selectedPartId={selectedPartId}
-      error={error}
+      error={error === null ? null : errorMessage(error, locale)}
       onDismissError={() => setError(null)}
       onGoStage={handleGoStage}
       onSelectPart={handleSelectPart}
@@ -818,6 +833,7 @@ export function DesignIdeationScreen({
           : undefined
       }
       onBack={onBack ? handleBack : undefined}
+      locale={locale}
     />
   );
 }

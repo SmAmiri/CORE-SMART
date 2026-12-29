@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { localeTag, textDirection, translate, type Locale } from "../i18n";
 import {
-  CAPABILITY_STATUS_LABEL,
-  ITEM_KIND_LABEL,
+  capabilityStatusLabel,
   cellText,
   isSharedPart,
   itemKindLabel,
@@ -17,11 +17,11 @@ import {
 } from "./model";
 import {
   STAGE_COUNT,
-  STAGE_NAMES,
   isOpen,
   lockMessageFor,
   nextTask,
   reached,
+  stageNames,
 } from "./gates";
 import {
   CAPABILITIES_POINT,
@@ -31,9 +31,9 @@ import {
   treeEdge,
   treeLayout,
 } from "./layout";
-import { SUGGESTIONS } from "./suggestions";
+import { suggestionsFor } from "./suggestions";
 import { buildInstruction, buildReport } from "./report";
-import { COPY_ERROR_MESSAGE } from "./messages";
+import { copyErrorMessage } from "./messages";
 import { DESIGN_IDEATION_CSS } from "./styles";
 
 const CAPABILITY_STATUSES: CapabilityStatus[] = [
@@ -44,12 +44,12 @@ const CAPABILITY_STATUSES: CapabilityStatus[] = [
 
 const ITEM_KINDS: ItemKind[] = ["task", "decision", "question"];
 
-const STAGE_GUIDES = [
-  "محصول نهایی چیزی است که در پایان تحویل می‌شود. یک جمله بنویس یا یکی از پیشنهادها را بزن.",
-  "این طرح چه کارهایی باید بتواند بکند؟ برای هر کدام بگو لازم است، اختیاری است یا برای بعد.",
-  "اول شکل کلی را توصیف کن، بعد اندازه‌ها و شکل‌های مختلف همین طرح را به‌صورت نسخه بساز.",
-  "طرح از چه بخش‌هایی ساخته می‌شود؟ هر بخش اینجا فقط یک کارت است و کار اصلی‌اش در صفحهٔ جدا انجام می‌شود.",
-  "برای هر بخش بنویس چه کاری باید انجام شود، چه تصمیمی گرفته‌ای و چه سؤالی باز است. فرق بخش‌ها بین نسخه‌ها را در ماتریس پایین صفحه بنویس.",
+const STAGE_GUIDE_KEYS = [
+  "di-guide-0",
+  "di-guide-1",
+  "di-guide-2",
+  "di-guide-3",
+  "di-guide-4",
 ] as const;
 
 type ModalKind = "report" | "build" | "md";
@@ -99,6 +99,7 @@ export interface DesignIdeationPageProps {
   onCell: (partId: string, variantId: string, text: string) => void;
   onOpenPart?: (partId: string) => void;
   onBack?: () => void;
+  locale?: Locale;
 }
 
 /**
@@ -137,6 +138,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
     onCell,
     onOpenPart,
     onBack,
+    locale = "fa",
   } = props;
 
   const designParts = partsOfDesign(parts, design.id);
@@ -145,10 +147,10 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
     designParts[0] ??
     null;
 
-  const [warning, setWarning] = useState("");
+  const [warningStage, setWarningStage] = useState<number | null>(null);
   const [modalKind, setModalKind] = useState<ModalKind | null>(null);
   const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [newCapability, setNewCapability] = useState("");
   const [newPart, setNewPart] = useState("");
@@ -159,7 +161,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
   // A lock warning belongs to that interaction only; any real change clears it.
   useEffect(() => {
-    setWarning("");
+    setWarningStage(null);
   }, [view, design]);
 
   useEffect(() => {
@@ -173,19 +175,21 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modalKind, confirm]);
 
+  const names = stageNames(locale);
+  const suggestions = suggestionsFor(locale);
   const reachedStage = reached(design, designParts, design.showAll);
-  const next = nextTask(design, designParts, design.showAll);
-  const reportText = buildReport(design, designParts, designs);
+  const next = nextTask(design, designParts, design.showAll, locale);
+  const reportText = buildReport(design, designParts, designs, locale);
   const modalText =
     modalKind === "build"
-      ? buildInstruction(design, designParts, designs)
+      ? buildInstruction(design, designParts, designs, locale)
       : reportText;
   const modalTitle =
     modalKind === "build"
-      ? "دستور ساخت برای مدل کدنویس"
+      ? translate(locale, "di-modal-build-title")
       : modalKind === "md"
-        ? "متن Markdown"
-        : "گزارش طرح";
+        ? translate(locale, "di-modal-md-title")
+        : translate(locale, "di-modal-report-title");
 
   const attachCandidates = parts.filter(
     (part) =>
@@ -200,17 +204,17 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
   function goStage(stage: number): void {
     if (stage < 0 || stage >= STAGE_COUNT) return;
     if (isOpen(stage, design, designParts, design.showAll)) {
-      setWarning("");
+      setWarningStage(null);
       onGoStage(stage);
     } else {
-      setWarning(lockMessageFor(stage));
+      setWarningStage(stage);
     }
   }
 
   function openModal(kind: ModalKind): void {
     setModalKind(kind);
     setCopied(false);
-    setCopyError(null);
+    setCopyError(false);
   }
 
   function fallbackCopy(text: string): boolean {
@@ -244,9 +248,9 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
     }
     if (ok) {
       setCopied(true);
-      setCopyError(null);
+      setCopyError(false);
     } else {
-      setCopyError(COPY_ERROR_MESSAGE);
+      setCopyError(true);
     }
   }
 
@@ -290,13 +294,19 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
   const openParts = designParts.filter((part) => openItemCount(part) > 0);
 
   return (
-    <section className="design-ideation" dir="rtl" lang="fa">
+    <section
+      className="design-ideation"
+      dir={textDirection(locale)}
+      lang={localeTag(locale)}
+    >
       <style>{DESIGN_IDEATION_CSS}</style>
       {/* TODO(base): move the step bar, next-work bar, note box and output modal to the shared section 7 components once they exist. */}
       <header className="di-header">
         <h1>
-          ایده‌پردازی طرح
-          <small>پروژه: {projectName || "—"}</small>
+          {translate(locale, "di-title")}
+          <small>
+            {translate(locale, "di-project", { name: projectName || "—" })}
+          </small>
         </h1>
         <label className="di-all">
           <input
@@ -304,7 +314,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
             checked={design.showAll}
             onChange={(event) => onToggleShowAll(event.target.checked)}
           />
-          نمایش همه‌چیز
+          {translate(locale, "di-show-all")}
         </label>
         {reachedStage >= 5 ? (
           <>
@@ -314,7 +324,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
               data-output="report"
               onClick={() => openModal("report")}
             >
-              گزارش
+              {translate(locale, "di-output-report")}
             </button>
             <button
               type="button"
@@ -322,7 +332,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
               data-output="build"
               onClick={() => openModal("build")}
             >
-              دستور ساخت
+              {translate(locale, "di-output-build")}
             </button>
             <button
               type="button"
@@ -330,7 +340,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
               data-output="md"
               onClick={() => openModal("md")}
             >
-              متن Markdown
+              {translate(locale, "di-output-md")}
             </button>
           </>
         ) : null}
@@ -340,7 +350,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
             className="di-btn di-btn-sm"
             onClick={onBack}
           >
-            بازگشت به خانه
+            {translate(locale, "di-back-home")}
           </button>
         ) : null}
       </header>
@@ -354,14 +364,14 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
               className="di-btn di-btn-sm"
               onClick={onDismissError}
             >
-              بستن
+              {translate(locale, "di-close")}
             </button>
           ) : null}
         </div>
       ) : null}
 
       <div className="di-steps" id="steps">
-        {STAGE_NAMES.map((name, index) => {
+        {names.map((name, index) => {
           const open = isOpen(index, design, designParts, design.showAll);
           return (
             <button
@@ -383,7 +393,9 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
       <div className="di-next" id="next">
         <span>
-          {warning ? `${warning} ` : ""}
+          {warningStage !== null
+            ? `${lockMessageFor(warningStage, locale)} `
+            : ""}
           {next.message}
         </span>
         {reachedStage > view ? (
@@ -392,7 +404,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
             className="di-btn di-btn-pri"
             onClick={() => goStage(reachedStage)}
           >
-            برو به مرحلهٔ «{STAGE_NAMES[reachedStage]}»
+            {translate(locale, "di-go-stage", { stage: names[reachedStage] })}
           </button>
         ) : null}
       </div>
@@ -402,13 +414,13 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
           <aside className="di-card di-panel" id="panel">
             {view === 0 ? (
               <>
-                <h3>۱. محصول نهایی</h3>
-                <p className="di-g">{STAGE_GUIDES[0]}</p>
+                <h3>{translate(locale, "di-panel-heading-0")}</h3>
+                <p className="di-g">{translate(locale, STAGE_GUIDE_KEYS[0])}</p>
                 <label className="di-field">
-                  نام طرح
+                  {translate(locale, "di-plan-name")}
                   <input
                     data-field="name"
-                    aria-label="نام طرح"
+                    aria-label={translate(locale, "di-plan-name")}
                     value={design.name}
                     onChange={(event) =>
                       onDesignField("name", event.target.value)
@@ -417,15 +429,15 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                 </label>
                 <textarea
                   data-field="product"
-                  aria-label="محصول نهایی"
-                  placeholder="محصول نهایی…"
+                  aria-label={translate(locale, "di-final-product-label")}
+                  placeholder={translate(locale, "di-final-product-placeholder")}
                   value={design.product}
                   onChange={(event) =>
                     onDesignField("product", event.target.value)
                   }
                 />
                 <div className="di-chips">
-                  {SUGGESTIONS.product.map((suggestion) => (
+                  {suggestions.product.map((suggestion) => (
                     <button
                       key={suggestion}
                       type="button"
@@ -436,18 +448,18 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     </button>
                   ))}
                 </div>
-                <h3>نیازی که برطرف می‌کند</h3>
+                <h3>{translate(locale, "di-need-heading")}</h3>
                 <textarea
                   data-field="need"
-                  aria-label="نیازی که برطرف می‌کند"
-                  placeholder="چه نیازی را برطرف می‌کند؟"
+                  aria-label={translate(locale, "di-need-heading")}
+                  placeholder={translate(locale, "di-need-placeholder")}
                   value={design.need}
                   onChange={(event) =>
                     onDesignField("need", event.target.value)
                   }
                 />
                 <div className="di-chips">
-                  {SUGGESTIONS.need.map((suggestion) => (
+                  {suggestions.need.map((suggestion) => (
                     <button
                       key={suggestion}
                       type="button"
@@ -463,10 +475,12 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
             {view === 1 ? (
               <>
-                <h3>۲. توانایی‌ها</h3>
-                <p className="di-g">{STAGE_GUIDES[1]}</p>
+                <h3>{translate(locale, "di-panel-heading-1")}</h3>
+                <p className="di-g">{translate(locale, STAGE_GUIDE_KEYS[1])}</p>
                 {design.capabilities.length === 0 ? (
-                  <p className="di-g">هنوز توانایی‌ای ثبت نشده.</p>
+                  <p className="di-g">
+                    {translate(locale, "di-empty-capabilities")}
+                  </p>
                 ) : (
                   design.capabilities.map((capability) => (
                     <div key={capability.id} className="di-cap-row">
@@ -485,7 +499,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                               onCapabilityStatus(capability.id, status)
                             }
                           >
-                            {CAPABILITY_STATUS_LABEL[status]}
+                            {capabilityStatusLabel(status, locale)}
                           </button>
                         ))}
                         <button
@@ -493,7 +507,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                           className="di-chip"
                           onClick={() => onRemoveCapability(capability.id)}
                         >
-                          حذف
+                          {translate(locale, "di-delete")}
                         </button>
                       </div>
                     </div>
@@ -502,8 +516,11 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                 <input
                   id="nc"
                   data-add="capability"
-                  aria-label="توانایی جدید"
-                  placeholder="توانایی جدید و Enter"
+                  aria-label={translate(locale, "di-new-capability")}
+                  placeholder={translate(
+                    locale,
+                    "di-new-capability-placeholder"
+                  )}
                   value={newCapability}
                   onChange={(event) => setNewCapability(event.target.value)}
                   onKeyDown={(event) => {
@@ -525,13 +542,13 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     setNewCapability("");
                   }}
                 >
-                  افزودن
+                  {translate(locale, "di-add")}
                 </button>
                 <p className="di-g" style={{ marginTop: 8 }}>
-                  پیشنهادها:
+                  {translate(locale, "di-suggestions")}
                 </p>
                 <div className="di-chips">
-                  {SUGGESTIONS.capabilities
+                  {suggestions.capabilities
                     .filter(
                       (text) =>
                         !design.capabilities.some(
@@ -554,19 +571,19 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
             {view === 2 ? (
               <>
-                <h3>۳. شکل و نسخه‌ها</h3>
-                <p className="di-g">{STAGE_GUIDES[2]}</p>
+                <h3>{translate(locale, "di-panel-heading-2")}</h3>
+                <p className="di-g">{translate(locale, STAGE_GUIDE_KEYS[2])}</p>
                 <textarea
                   data-field="form"
-                  aria-label="شکل و فرم کلی"
-                  placeholder="شکل و فرم کلی…"
+                  aria-label={translate(locale, "di-form-label")}
+                  placeholder={translate(locale, "di-form-placeholder")}
                   value={design.form}
                   onChange={(event) =>
                     onDesignField("form", event.target.value)
                   }
                 />
                 <div className="di-chips">
-                  {SUGGESTIONS.form.map((suggestion) => (
+                  {suggestions.form.map((suggestion) => (
                     <button
                       key={suggestion}
                       type="button"
@@ -577,16 +594,18 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     </button>
                   ))}
                 </div>
-                <h3>نسخه‌ها</h3>
+                <h3>{translate(locale, "di-variants-heading")}</h3>
                 {design.variants.length === 0 ? (
-                  <p className="di-g">هنوز نسخه‌ای ساخته نشده.</p>
+                  <p className="di-g">
+                    {translate(locale, "di-empty-variants")}
+                  </p>
                 ) : (
                   design.variants.map((variant) => (
                     <div key={variant.id} className="di-var">
                       <input
                         data-variant={variant.id}
                         data-variant-field="name"
-                        aria-label="نام نسخه"
+                        aria-label={translate(locale, "di-variant-name")}
                         value={variant.name}
                         onChange={(event) =>
                           onVariantField(
@@ -599,7 +618,10 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                       <input
                         data-variant={variant.id}
                         data-variant-field="description"
-                        aria-label="ابعاد و شکل"
+                        aria-label={translate(
+                          locale,
+                          "di-variant-description"
+                        )}
                         value={variant.description}
                         onChange={(event) =>
                           onVariantField(
@@ -620,7 +642,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                           })
                         }
                       >
-                        حذف
+                        {translate(locale, "di-delete")}
                       </button>
                     </div>
                   ))
@@ -629,16 +651,19 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                   type="button"
                   className="di-btn di-btn-sm"
                   onClick={() =>
-                    onAddVariant({ name: "نسخهٔ جدید", description: "" })
+                    onAddVariant({
+                      name: translate(locale, "di-new-variant-default"),
+                      description: "",
+                    })
                   }
                 >
-                  + نسخهٔ خالی
+                  {translate(locale, "di-empty-variant-button")}
                 </button>
                 <p className="di-g" style={{ marginTop: 8 }}>
-                  پیشنهادها:
+                  {translate(locale, "di-suggestions")}
                 </p>
                 <div className="di-chips">
-                  {SUGGESTIONS.variants
+                  {suggestions.variants
                     .filter(
                       (suggestion) =>
                         !design.variants.some(
@@ -661,10 +686,10 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
             {view === 3 ? (
               <>
-                <h3>۴. بخش‌ها</h3>
-                <p className="di-g">{STAGE_GUIDES[3]}</p>
+                <h3>{translate(locale, "di-panel-heading-3")}</h3>
+                <p className="di-g">{translate(locale, STAGE_GUIDE_KEYS[3])}</p>
                 {designParts.length === 0 ? (
-                  <p className="di-g">هنوز بخشی ثبت نشده است.</p>
+                  <p className="di-g">{translate(locale, "di-empty-parts")}</p>
                 ) : (
                   <div className="di-chips">
                     {designParts.map((part) => (
@@ -686,10 +711,10 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
                 {selectedPart ? (
                   <>
-                    <h3>ویرایش بخش</h3>
+                    <h3>{translate(locale, "di-edit-part")}</h3>
                     <input
                       data-part="name"
-                      aria-label="نام بخش"
+                      aria-label={translate(locale, "di-part-name")}
                       value={selectedPart.name}
                       readOnly={sharedPart}
                       aria-readonly={sharedPart ? "true" : undefined}
@@ -704,8 +729,8 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     />
                     <input
                       data-part="role"
-                      aria-label="نقش این بخش"
-                      placeholder="نقش این بخش"
+                      aria-label={translate(locale, "di-part-role")}
+                      placeholder={translate(locale, "di-part-role")}
                       value={selectedPart.role}
                       readOnly={sharedPart}
                       aria-readonly={sharedPart ? "true" : undefined}
@@ -720,12 +745,13 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     />
                     {sharedPart ? (
                       <p className="di-shared-note">
-                        این بخش با طرح{" "}
-                        {sharedNames
-                          .map((name) => `«${name}»`)
-                          .join("، ")}{" "}
-                        مشترک است؛ نام و نقش اینجا فقط‌خواندنی است و ویرایش
-                        اصلی فقط در صفحهٔ بخش انجام می‌شود.
+                        {translate(locale, "di-shared-part-note", {
+                          names: sharedNames
+                            .map((name) =>
+                              locale === "fa" ? `«${name}»` : `“${name}”`
+                            )
+                            .join(locale === "fa" ? "، " : ", "),
+                        })}
                       </p>
                     ) : null}
                     {onOpenPart ? (
@@ -735,7 +761,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                           className="di-btn di-btn-sm"
                           onClick={() => onOpenPart(selectedPart.id)}
                         >
-                          باز کردن صفحهٔ بخش
+                          {translate(locale, "di-open-part-page")}
                         </button>
                       </p>
                     ) : null}
@@ -751,17 +777,17 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                         })
                       }
                     >
-                      حذف بخش
+                      {translate(locale, "di-delete-part")}
                     </button>
                   </>
                 ) : null}
 
-                <h3>بخش جدید</h3>
+                <h3>{translate(locale, "di-new-part")}</h3>
                 <input
                   id="np"
                   data-add="part"
-                  aria-label="نام بخش جدید"
-                  placeholder="نام بخش و Enter"
+                  aria-label={translate(locale, "di-new-part-name")}
+                  placeholder={translate(locale, "di-new-part-placeholder")}
                   value={newPart}
                   onChange={(event) => setNewPart(event.target.value)}
                   onKeyDown={(event) => {
@@ -775,13 +801,13 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                   className="di-btn di-btn-pri di-btn-sm"
                   onClick={() => void submitNewPart()}
                 >
-                  افزودن
+                  {translate(locale, "di-add")}
                 </button>
                 <p className="di-g" style={{ marginTop: 8 }}>
-                  پیشنهادها:
+                  {translate(locale, "di-suggestions")}
                 </p>
                 <div className="di-chips">
-                  {SUGGESTIONS.parts
+                  {suggestions.parts
                     .filter(
                       (suggestion) =>
                         !designParts.some(
@@ -805,26 +831,30 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     ))}
                 </div>
 
-                <h3>بخش مشترک از طرح دیگر</h3>
+                <h3>{translate(locale, "di-shared-from-other")}</h3>
                 {attachCandidates.length === 0 ? (
                   <p className="di-g">
-                    بخش دیگری از طرح‌های این پروژه برای افزودن نیست.
+                    {translate(locale, "di-no-attach-candidates")}
                   </p>
                 ) : (
                   <div className="di-actions">
                     <select
-                      aria-label="بخش مشترک از پروژه"
+                      aria-label={translate(locale, "di-attach-select-label")}
                       data-attach-select="true"
                       value={selectedAttachCandidate ? attachPartId : ""}
                       onChange={(event) =>
                         setAttachPartId(event.target.value)
                       }
                     >
-                      <option value="">انتخاب بخش از طرح‌های دیگر…</option>
+                      <option value="">
+                        {translate(locale, "di-attach-placeholder")}
+                      </option>
                       {attachCandidates.map((part) => (
                         <option key={part.id} value={part.id}>
                           {part.name} —{" "}
-                          {partDesignNames(part, designs).join("، ")}
+                          {partDesignNames(part, designs).join(
+                            locale === "fa" ? "، " : ", "
+                          )}
                         </option>
                       ))}
                     </select>
@@ -838,7 +868,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                         setAttachPartId("");
                       }}
                     >
-                      افزودن به این طرح
+                      {translate(locale, "di-add-to-plan")}
                     </button>
                   </div>
                 )}
@@ -847,10 +877,10 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
             {view === 4 ? (
               <>
-                <h3>۵. کارها و ماتریس</h3>
-                <p className="di-g">{STAGE_GUIDES[4]}</p>
+                <h3>{translate(locale, "di-panel-heading-4")}</h3>
+                <p className="di-g">{translate(locale, STAGE_GUIDE_KEYS[4])}</p>
                 {designParts.length === 0 ? (
-                  <p className="di-g">هنوز بخشی ثبت نشده است.</p>
+                  <p className="di-g">{translate(locale, "di-empty-parts")}</p>
                 ) : (
                   <div className="di-chips">
                     {designParts.map((part) => (
@@ -874,7 +904,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                   <>
                     <h3>{selectedPart.name}</h3>
                     {selectedPart.items.length === 0 ? (
-                      <p className="di-g">هنوز موردی نیست.</p>
+                      <p className="di-g">{translate(locale, "di-no-items")}</p>
                     ) : (
                       selectedPart.items.map((item) => (
                         <label key={item.id} className="di-chk">
@@ -891,16 +921,16 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                             }
                           />
                           <span className="di-chip">
-                            {itemKindLabel(item.kind)}
+                            {itemKindLabel(item.kind, locale)}
                           </span>
                           <span>{item.name}</span>
                         </label>
                       ))
                     )}
                     <label className="di-field">
-                      نوع مورد
+                      {translate(locale, "di-item-kind-label")}
                       <select
-                        aria-label="نوع مورد"
+                        aria-label={translate(locale, "di-item-kind-label")}
                         value={newItemKind}
                         onChange={(event) =>
                           setNewItemKind(event.target.value as ItemKind)
@@ -908,7 +938,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                       >
                         {ITEM_KINDS.map((kind) => (
                           <option key={kind} value={kind}>
-                            {ITEM_KIND_LABEL[kind]}
+                            {itemKindLabel(kind, locale)}
                           </option>
                         ))}
                       </select>
@@ -916,8 +946,11 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     <input
                       id="it"
                       data-add="item"
-                      aria-label="مورد جدید"
-                      placeholder="مورد جدید و Enter"
+                      aria-label={translate(locale, "di-new-item")}
+                      placeholder={translate(
+                        locale,
+                        "di-new-item-placeholder"
+                      )}
                       value={newItem}
                       onChange={(event) => setNewItem(event.target.value)}
                       onKeyDown={(event) => {
@@ -931,11 +964,11 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                       className="di-btn di-btn-sm"
                       onClick={() => void submitNewItem(selectedPart.id)}
                     >
-                      افزودن
+                      {translate(locale, "di-add")}
                     </button>
-                    <p className="di-g">پیشنهادها:</p>
+                    <p className="di-g">{translate(locale, "di-suggestions")}</p>
                     <div className="di-chips">
-                      {SUGGESTIONS.items.map((suggestion) => (
+                      {suggestions.items.map((suggestion) => (
                         <button
                           key={suggestion.kind}
                           type="button"
@@ -959,23 +992,23 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                           className="di-btn di-btn-pri"
                           onClick={() => onOpenPart(selectedPart.id)}
                         >
-                          باز کردن صفحهٔ بخش
+                          {translate(locale, "di-open-part-page")}
                         </button>
                       ) : (
                         <button
                           type="button"
                           className="di-btn di-btn-pri"
                           disabled
-                          title="به‌زودی"
+                          title={translate(locale, "di-soon")}
                           aria-describedby="di-part-soon"
                         >
-                          باز کردن صفحهٔ بخش
+                          {translate(locale, "di-open-part-page")}
                         </button>
                       )}
                     </p>
                     {!onOpenPart ? (
                       <p id="di-part-soon" className="di-g di-soon">
-                        به‌زودی
+                        {translate(locale, "di-soon")}
                       </p>
                     ) : null}
                   </>
@@ -985,15 +1018,18 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
             {view === 5 ? (
               <>
-                <h3>۶. خروجی</h3>
+                <h3>{translate(locale, "di-panel-heading-5")}</h3>
                 <p className="di-g">
                   {openParts.length > 0
-                    ? "این بخش‌ها هنوز مورد باز دارند:"
-                    : "همهٔ موردها بسته است."}
+                    ? translate(locale, "di-output-open-parts")
+                    : translate(locale, "di-output-all-closed")}
                 </p>
                 {openParts.map((part) => (
                   <p key={part.id} className="di-open-line">
-                    • {part.name}: {openItemCount(part)} مورد باز
+                    • {part.name}:{" "}
+                    {translate(locale, "di-open-items", {
+                      count: String(openItemCount(part)),
+                    })}
                   </p>
                 ))}
                 <p className="di-actions">
@@ -1002,31 +1038,33 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     className="di-btn di-btn-pri"
                     onClick={() => openModal("report")}
                   >
-                    گزارش
+                    {translate(locale, "di-output-report")}
                   </button>
                   <button
                     type="button"
                     className="di-btn"
                     onClick={() => openModal("build")}
                   >
-                    دستور ساخت
+                    {translate(locale, "di-output-build")}
                   </button>
                   <button
                     type="button"
                     className="di-btn"
                     onClick={() => openModal("md")}
                   >
-                    متن Markdown
+                    {translate(locale, "di-output-md")}
                   </button>
                 </p>
               </>
             ) : null}
 
-            <h3>نظر تو</h3>
+            <h3>{translate(locale, "di-note-heading")}</h3>
             <textarea
               data-note={view}
-              aria-label={`نظر تو برای مرحلهٔ ${STAGE_NAMES[view]}`}
-              placeholder="هر چیزی که پیشنهادها نگفتند اینجا بنویس (اختیاری)."
+              aria-label={translate(locale, "di-note-label", {
+                stage: names[view] ?? "",
+              })}
+              placeholder={translate(locale, "di-note-placeholder")}
               value={design.notes[String(view)] ?? ""}
               onChange={(event) => onNote(view, event.target.value)}
             />
@@ -1079,8 +1117,12 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                 data-node="capabilities"
                 onClick={() => goStage(1)}
               >
-                نیاز و توانایی‌ها
-                <small>{design.capabilities.length} توانایی</small>
+                {translate(locale, "di-node-needs-capabilities")}
+                <small>
+                  {translate(locale, "di-node-capabilities-count", {
+                    count: String(design.capabilities.length),
+                  })}
+                </small>
               </button>
 
               <button
@@ -1090,8 +1132,12 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                 data-node="form"
                 onClick={() => goStage(2)}
               >
-                شکل و فرم
-                <small>{design.variants.length} نسخه</small>
+                {translate(locale, "di-node-form")}
+                <small>
+                  {translate(locale, "di-node-variants-count", {
+                    count: String(design.variants.length),
+                  })}
+                </small>
               </button>
 
               {designParts.map((part, index) => {
@@ -1113,18 +1159,22 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                     data-part-node={part.id}
                     onClick={() => {
                       if (!isOpen(partNodeStage, design, designParts, design.showAll)) {
-                        setWarning(lockMessageFor(partNodeStage));
+                        setWarningStage(partNodeStage);
                         return;
                       }
-                      setWarning("");
+                      setWarningStage(null);
                       onSelectPart(part.id);
                       onGoStage(partNodeStage);
                     }}
                   >
                     {part.name}
                     <small>
-                      {isSharedPart(part) ? "مشترک · " : ""}
-                      {openItemCount(part)} مورد باز
+                      {isSharedPart(part)
+                        ? `${translate(locale, "di-shared")} · `
+                        : ""}
+                      {translate(locale, "di-open-items", {
+                        count: String(openItemCount(part)),
+                      })}
                     </small>
                   </button>
                 );
@@ -1138,7 +1188,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                 onClick={() => goStage(0)}
               >
                 <b>{design.name || "—"}</b>
-                <small>محصول نهایی</small>
+                <small>{names[0]}</small>
               </button>
             </div>
           </section>
@@ -1146,16 +1196,15 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
 
         {reachedStage >= 4 && designParts.length > 0 ? (
           <div className="di-card" id="mxcard">
-            <h3 style={{ marginTop: 0 }}>ماتریس بخش × نسخه</h3>
-            <p className="di-g">
-              هر خانه می‌گوید آن بخش در آن نسخه چه فرقی دارد. خانهٔ خالی یعنی
-              «مثل بقیه».
-            </p>
+            <h3 style={{ marginTop: 0 }}>
+              {translate(locale, "di-matrix-heading")}
+            </h3>
+            <p className="di-g">{translate(locale, "di-matrix-guide")}</p>
             <div className="di-scroll" id="mx">
               <table className="di-table">
                 <thead>
                   <tr>
-                    <th>بخش</th>
+                    <th>{translate(locale, "di-matrix-part-column")}</th>
                     {design.variants.map((variant) => (
                       <th key={variant.id}>{variant.name}</th>
                     ))}
@@ -1169,7 +1218,10 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                         <td key={variant.id}>
                           <input
                             data-cell={`${part.id}|${variant.id}`}
-                            aria-label={`${part.name} در ${variant.name}`}
+                            aria-label={translate(locale, "di-matrix-cell-label", {
+                              part: part.name,
+                              variant: variant.name,
+                            })}
                             value={cellText(
                               design.cells,
                               part.id,
@@ -1215,7 +1267,7 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
             />
             {copyError ? (
               <p role="alert" className="di-copy-error">
-                {copyError}
+                {copyErrorMessage(locale)}
               </p>
             ) : null}
             <div className="di-actions">
@@ -1224,14 +1276,16 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                 className="di-btn di-btn-pri"
                 onClick={() => void copyOutput()}
               >
-                {copied ? "کپی شد" : "کپی"}
+                {copied
+                  ? translate(locale, "di-copied")
+                  : translate(locale, "di-copy")}
               </button>
               <button
                 type="button"
                 className="di-btn"
                 onClick={() => setModalKind(null)}
               >
-                بستن
+                {translate(locale, "di-close")}
               </button>
             </div>
           </div>
@@ -1247,14 +1301,22 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
             aria-labelledby="di-confirm-title"
           >
             <h3 id="di-confirm-title" style={{ marginTop: 0 }}>
-              {confirm.kind === "variant" ? "حذف نسخه" : "حذف بخش"}
+              {confirm.kind === "variant"
+                ? translate(locale, "di-confirm-delete-variant")
+                : translate(locale, "di-confirm-delete-part")}
             </h3>
             <p>
               {confirm.kind === "variant"
-                ? `نسخهٔ «${confirm.name}» و ستون و خانه‌های ماتریس آن حذف می‌شود.`
+                ? translate(locale, "di-confirm-variant-body", {
+                    name: confirm.name,
+                  })
                 : confirm.shared
-                  ? `بخش مشترک «${confirm.name}» فقط از این طرح برداشته می‌شود و در طرح‌های دیگر می‌ماند؛ موردهایش هم حذف نمی‌شوند.`
-                  : `بخش اختصاصی «${confirm.name}» و موردهایش حذف می‌شوند و خانه‌های ماتریس آن هم پاک می‌شود.`}
+                  ? translate(locale, "di-confirm-shared-part-body", {
+                      name: confirm.name,
+                    })
+                  : translate(locale, "di-confirm-own-part-body", {
+                      name: confirm.name,
+                    })}
             </p>
             <div className="di-actions">
               <button
@@ -1262,14 +1324,14 @@ export function DesignIdeationPage(props: DesignIdeationPageProps) {
                 className="di-btn di-btn-danger"
                 onClick={confirmDelete}
               >
-                حذف
+                {translate(locale, "di-delete")}
               </button>
               <button
                 type="button"
                 className="di-btn"
                 onClick={() => setConfirm(null)}
               >
-                انصراف
+                {translate(locale, "di-cancel")}
               </button>
             </div>
           </div>

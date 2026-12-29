@@ -1135,6 +1135,24 @@ pub fn build_instruction_text(workshop: &Workshop, prefix: &str, labels: &Report
     format!("{prefix}\n\n{}", build_report(workshop, labels))
 }
 
+/// Legacy conversion plan ids recorded in the project's workshop. A
+/// missing workshop means no conversions; a corrupt workshop is reported and
+/// left untouched.
+pub(crate) fn recorded_conversions(data_dir: &Path, hash: &str) -> Result<Vec<String>> {
+    let path = data_dir.join(WORKSHOPS_DIR).join(format!("{hash}.json"));
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(source) => {
+            return Err(Error::WorkshopIo(path.display().to_string(), source));
+        }
+    };
+    let workshop: Workshop =
+        serde_json::from_str(&text).map_err(|error| Error::WorkshopDecode(error.to_string()))?;
+    workshop.validate()?;
+    Ok(workshop.conversions)
+}
+
 /// Copy a workshop when a project's folder moved. The destination is
 /// never overwritten, and the source stays untouched.
 pub fn copy_for_move(data_dir: &Path, old_hash: &str, new_hash: &str) -> Result<()> {

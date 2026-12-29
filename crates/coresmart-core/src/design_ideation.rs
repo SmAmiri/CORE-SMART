@@ -1857,10 +1857,12 @@ impl DesignIdeationStore {
         })
     }
 
-    /// Migrate legacy `OutlinePlan`/`OutlineSection` data once. If the
-    /// design-ideation file already exists this is a no-op; otherwise the
-    /// source outline is backed up byte-for-byte with a mapping before the
-    /// new document is written. The source outline stays untouched.
+    /// Migrate legacy `OutlinePlan`/`OutlineSection` data once. When the
+    /// design-ideation file already exists, only old conversion-only plans
+    /// recorded in the workshop are recovered if they are not already a
+    /// design or in a previous migration mapping; otherwise the source
+    /// outline is backed up byte-for-byte with a mapping before the new
+    /// document is written. The source outline stays untouched.
     pub fn migrate_from_outline(&mut self, project_id: &str) -> Result<MigrationReport> {
         let empty_report = |project_id: &str| MigrationReport {
             migrated: false,
@@ -1873,9 +1875,11 @@ impl DesignIdeationStore {
             warnings: Vec::new(),
         };
         if self.path.exists() {
-            // Validate an existing document, but never overwrite it.
-            self.load_document()?;
-            return Ok(empty_report(project_id));
+            // Validate an existing document, then recover only the legacy
+            // conversion-only plans the workshop recorded and no migration
+            // has already moved (or that the user later deleted).
+            let document = self.load_document()?;
+            return self.recover_legacy_conversions(project_id, document, &empty_report);
         }
         let outline_path = self
             .data_dir
@@ -2011,6 +2015,241 @@ impl DesignIdeationStore {
             warnings,
         })
     }
+
+    /// Recover only legacy plans recorded in the workshop's `conversions`
+    /// that are still absent from the current designs and from every prior
+    /// migration mapping. A backup of the current design document, the
+    /// legacy outline and the old-to-new mapping is written before saving.
+    fn recover_legacy_conversions(
+        &self,
+        project_id: &str,
+        mut document: StoreDocument,
+        empty_report: &impl Fn(&str) -> MigrationReport,
+    ) -> Result<MigrationReport> {
+        let conversions = crate::workshop::recorded_conversions(&self.data_dir, &self.hash)?;
+        if conversions.is_empty() {
+            return Ok(empty_report(project_id));
+        }
+
+        let (mapped_plans, mapped_designs) = self.prior_migration_ids(project_id)?;
+        let existing_ids: HashSet<&str> = document
+            .designs
+            .iter()
+            .map(|design| design.id.as_str())
+            .collect();
+        let mut candidates = Vec::new();
+        let mut seen = HashSet::new();
+        for conversion_id in &conversions {
+            if existing_ids.contains(conversion_id.as_str())
+                || mapped_plans.contains(conversion_id)
+                || mapped_designs.contains(conversion_id)
+                || !seen.insert(conversion_id.clone())
+            {
+                continue;
+            }
+            candidates.push(conversion_id.clone());
+        }
+        if candidates.is_empty() {
+            return Ok(empty_report(project_id));
+        }
+
+        let outline_path = self
+            .data_dir
+            .join(OUTLINES_DIR)
+            .join(format!("{}.json", self.hash));
+        let outline_source = match fs::read(&outline_path) {
+            Ok(bytes) => bytes,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(empty_report(project_id));
+            }
+            Err(source) => {
+                return Err(Error::DesignIdeationIo(
+                    outline_path.display().to_string(),
+                    source,
+                ));
+            }
+        };
+        let outline: Outline = serde_json::from_slice(&outline_source)
+            .map_err(|error| Error::DesignIdeationMigrationSource(error.to_string()))?;
+        outline
+            .validate()
+            .map_err(|error| Error::DesignIdeationMigrationSource(error.to_string()))?;
+
+        let mut used_names: HashSet<String> = document
+            .designs
+            .iter()
+            .filter(|design| design.project_id == project_id)
+            .map(|design| normalized_name(&design.name))
+            .collect();
+        let reserved_names: HashSet<String> = outline
+            .plans
+            .iter()
+            .map(|plan| normalized_name(&plan.title))
+            .collect();
+        let timestamp = now_iso();
+        let mut mapping = MigrationMapping {
+            project_id: project_id.to_string(),
+            plans: BTreeMap::new(),
+            sections: BTreeMap::new(),
+        };
+        let mut warnings = Vec::new();
+        let mut recovered = Vec::new();
+        for conversion_id in &candidates {
+            let Some(plan) = outline.plans.iter().find(|plan| plan.id == *conversion_id) else {
+                // No legacy plan with that id exists any more (or the id is a
+                // new design id); there is nothing to recover.
+                continue;
+            };
+            let original_name = nfc(plan.title.trim());
+            if original_name.is_empty() {
+                return Err(Error::DesignIdeationMigrationConflict(format!(
+                    "legacy plan `{}` has an empty title",
+                    plan.id
+                )));
+            }
+            let design_id = new_prefixed_id("dsn");
+            mapping.plans.insert(plan.id.clone(), design_id.clone());
+            let design_name =
+                unique_legacy_design_name(&original_name, &mut used_names, &reserved_names);
+            if design_name != original_name {
+                warnings.push(format!(
+                    "legacy plan `{}` title `{original_name}` was duplicated; renamed to `{design_name}`",
+                    plan.id
+                ));
+            }
+            warnings.push(format!(
+                "originIdeaId unknown for legacy conversion `{}` (design {design_id}); stored null",
+                plan.id
+            ));
+            recovered.push(Design {
+                id: design_id,
+                project_id: project_id.to_string(),
+                name: design_name,
+                product: String::new(),
+                need: String::new(),
+                form: String::new(),
+                description: plan.summary.clone(),
+                status: Some(DesignStatus::Ideation),
+                origin_idea_id: None,
+                capabilities: Vec::new(),
+                variants: Vec::new(),
+                part_ids: Vec::new(),
+                cells: Vec::new(),
+                notes: BTreeMap::new(),
+                view: 0,
+                show_all: false,
+                created_at: timestamp.clone(),
+                updated_at: timestamp.clone(),
+            });
+        }
+        if recovered.is_empty() {
+            return Ok(empty_report(project_id));
+        }
+
+        let existing_document_bytes = fs::read(&self.path)
+            .map_err(|source| Error::DesignIdeationIo(self.path.display().to_string(), source))?;
+        let backup_dir = self
+            .data_dir
+            .join(BACKUPS_DIR)
+            .join(DESIGN_IDEATION_BACKUPS_DIR)
+            .join(&self.hash)
+            .join(new_id());
+        write_recovery_backup(
+            &backup_dir,
+            &existing_document_bytes,
+            &outline_source,
+            &mapping,
+        )?;
+        document.designs.extend(recovered);
+        if let Err(error) = self.save_document(&document) {
+            // Do not leave a mapping that would skip this recovery on retry.
+            let _ = fs::remove_dir_all(&backup_dir);
+            return Err(error);
+        }
+        Ok(MigrationReport {
+            migrated: true,
+            backup_dir: Some(backup_dir.to_string_lossy().into_owned()),
+            mapping,
+            warnings,
+        })
+    }
+
+    /// Old plan ids and mapped design ids from every previous migration
+    /// mapping of this workspace. Missing backup folders mean none.
+    fn prior_migration_ids(&self, project_id: &str) -> Result<(HashSet<String>, HashSet<String>)> {
+        let root = self
+            .data_dir
+            .join(BACKUPS_DIR)
+            .join(DESIGN_IDEATION_BACKUPS_DIR)
+            .join(&self.hash);
+        let entries = match fs::read_dir(&root) {
+            Ok(entries) => entries,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                return Ok((HashSet::new(), HashSet::new()));
+            }
+            Err(source) => {
+                return Err(Error::DesignIdeationIo(root.display().to_string(), source));
+            }
+        };
+        let mut plans = HashSet::new();
+        let mut designs = HashSet::new();
+        for entry in entries {
+            let entry = entry
+                .map_err(|source| Error::DesignIdeationIo(root.display().to_string(), source))?;
+            let mapping_path = entry.path().join("mapping.json");
+            if !mapping_path.is_file() {
+                continue;
+            }
+            let text = fs::read_to_string(&mapping_path).map_err(|source| {
+                Error::DesignIdeationIo(mapping_path.display().to_string(), source)
+            })?;
+            let mapping: MigrationMapping = serde_json::from_str(&text).map_err(|error| {
+                Error::DesignIdeationDecode(format!("{}: {error}", mapping_path.display()))
+            })?;
+            if mapping.project_id != project_id {
+                continue;
+            }
+            for (old_id, design_id) in mapping.plans {
+                plans.insert(old_id);
+                designs.insert(design_id);
+            }
+        }
+        Ok((plans, designs))
+    }
+}
+
+fn write_recovery_backup(
+    dir: &Path,
+    design_document: &[u8],
+    outline_source: &[u8],
+    mapping: &MigrationMapping,
+) -> Result<()> {
+    fs::create_dir_all(dir)
+        .map_err(|source| Error::DesignIdeationBackup(dir.display().to_string(), source))?;
+    for (name, bytes) in [
+        ("design-ideation.json", design_document),
+        ("outline.json", outline_source),
+    ] {
+        let path = dir.join(name);
+        if let Err(source) = fs::write(&path, bytes) {
+            let _ = fs::remove_dir_all(dir);
+            return Err(Error::DesignIdeationBackup(
+                path.display().to_string(),
+                source,
+            ));
+        }
+    }
+    let mapping_path = dir.join("mapping.json");
+    let mapping_json = serde_json::to_string_pretty(mapping)
+        .map_err(|error| Error::DesignIdeationEncode(error.to_string()))?;
+    if let Err(source) = fs::write(&mapping_path, mapping_json) {
+        let _ = fs::remove_dir_all(dir);
+        return Err(Error::DesignIdeationBackup(
+            mapping_path.display().to_string(),
+            source,
+        ));
+    }
+    Ok(())
 }
 
 fn write_backup(dir: &Path, source_bytes: &[u8], mapping: &MigrationMapping) -> Result<()> {
@@ -2668,6 +2907,7 @@ mod tests {
 
     use super::*;
     use crate::outline::OutlineStore;
+    use crate::workshop::WorkshopStore;
 
     fn temp() -> PathBuf {
         tempfile::tempdir().expect("temp").keep()
@@ -2960,6 +3200,196 @@ mod tests {
             .expect("design")
             .cells
             .is_empty());
+    }
+
+    #[test]
+    fn recovers_conversion_only_legacy_plans_with_backup_and_is_idempotent() {
+        let data = temp();
+        let root = root_with_file();
+        let mut store = store_in(&data, &root);
+        let existing = new_design(&mut store, "prj_1", "طرح موجود");
+        let document_before = fs::read(store.path()).expect("document before");
+
+        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
+        let converted_plan = outline_store
+            .add_plan("تبدیل جامانده".to_string(), "خلاصهٔ تبدیل".to_string())
+            .expect("converted legacy plan");
+        let _other_plan = outline_store
+            .add_plan("طرح بی‌تبدیل".to_string(), "خلاصهٔ دیگر".to_string())
+            .expect("unconverted legacy plan");
+        let outline_before = fs::read(outline_store.path()).expect("outline before");
+
+        let mut workshop = WorkshopStore::new(&data, &root).expect("workshop");
+        workshop
+            .record_conversion(converted_plan.id.clone())
+            .expect("record conversion");
+        // A conversion id that already exists as a design must be skipped.
+        workshop
+            .record_conversion(existing.id.clone())
+            .expect("record existing design conversion");
+
+        let report = store.migrate_from_outline("prj_1").expect("recover");
+        assert!(report.migrated);
+        let backup_dir = PathBuf::from(report.backup_dir.clone().expect("backup dir"));
+        assert_eq!(
+            fs::read(backup_dir.join("design-ideation.json")).expect("document backup"),
+            document_before
+        );
+        assert_eq!(
+            fs::read(backup_dir.join("outline.json")).expect("outline backup"),
+            outline_before
+        );
+        let mapping_text = fs::read_to_string(backup_dir.join("mapping.json")).expect("mapping");
+        let mapping: MigrationMapping = serde_json::from_str(&mapping_text).expect("mapping json");
+        assert_eq!(mapping, report.mapping);
+        assert_eq!(mapping.plans.len(), 1);
+        let recovered_id = mapping
+            .plans
+            .get(&converted_plan.id)
+            .expect("converted plan mapped")
+            .clone();
+
+        let summaries = store.list_designs("prj_1").expect("designs");
+        assert_eq!(summaries.len(), 2);
+        assert_eq!(
+            summaries
+                .iter()
+                .map(|summary| summary.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["طرح موجود", "تبدیل جامانده"]
+        );
+        let recovered = store.get_design(&recovered_id).expect("recovered design");
+        assert_eq!(recovered.description, "خلاصهٔ تبدیل");
+        assert_eq!(recovered.status, Some(DesignStatus::Ideation));
+        assert_eq!(recovered.origin_idea_id, None);
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("originIdeaId")));
+
+        // Running again is a no-op: no duplicate, no new backup.
+        let again = store.migrate_from_outline("prj_1").expect("again");
+        assert!(!again.migrated);
+        assert_eq!(again.backup_dir, None);
+        assert!(again.mapping.plans.is_empty());
+        assert_eq!(store.list_designs("prj_1").expect("designs").len(), 2);
+        let backup_root = data
+            .join(BACKUPS_DIR)
+            .join(DESIGN_IDEATION_BACKUPS_DIR)
+            .join(workspace_id(&root).expect("hash"));
+        assert_eq!(fs::read_dir(&backup_root).expect("backups").count(), 1);
+
+        // If the user deletes the recovered plan, a later run never
+        // resurrects it because its legacy id is in the mapping.
+        store
+            .delete_design(&recovered_id)
+            .expect("delete recovered");
+        let after_delete = store.migrate_from_outline("prj_1").expect("after delete");
+        assert!(!after_delete.migrated);
+        let remaining = store.list_designs("prj_1").expect("designs");
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, existing.id);
+        assert_eq!(fs::read_dir(&backup_root).expect("backups").count(), 1);
+    }
+
+    #[test]
+    fn recovered_conversion_is_not_resurrected_after_the_user_deletes_it() {
+        let data = temp();
+        let root = root_with_file();
+        let mut store = store_in(&data, &root);
+        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
+        let legacy_plan = outline_store
+            .add_plan("تبدیل جامانده".to_string(), "خلاصه".to_string())
+            .expect("legacy converted plan");
+        let mut workshop = WorkshopStore::new(&data, &root).expect("workshop");
+        workshop
+            .record_conversion(legacy_plan.id.clone())
+            .expect("record conversion");
+
+        let report = store.migrate_from_outline("prj_1").expect("recover");
+        assert!(report.migrated);
+        let backup_dir = PathBuf::from(report.backup_dir.clone().expect("backup dir"));
+        let recovered_id = report
+            .mapping
+            .plans
+            .get(&legacy_plan.id)
+            .expect("legacy plan mapped")
+            .clone();
+        assert!(backup_dir.join("mapping.json").is_file());
+        assert!(store.get_design(&recovered_id).is_ok());
+
+        // The user deletes the recovered plan, then migration runs again on a
+        // freshly opened store (as after an app restart).
+        store.delete_design(&recovered_id).expect("delete design");
+        let mut reopened = store_in(&data, &root);
+        let again = reopened
+            .migrate_from_outline("prj_1")
+            .expect("migrate after delete");
+        assert!(!again.migrated);
+        assert_eq!(again.backup_dir, None);
+        assert!(again.mapping.plans.is_empty());
+        assert!(reopened.list_designs("prj_1").expect("designs").is_empty());
+        let backup_root = data
+            .join(BACKUPS_DIR)
+            .join(DESIGN_IDEATION_BACKUPS_DIR)
+            .join(workspace_id(&root).expect("hash"));
+        assert_eq!(fs::read_dir(&backup_root).expect("backups").count(), 1);
+    }
+
+    #[test]
+    fn recovery_renames_name_conflicts_and_never_resurrects_migrated_plans() {
+        let data = temp();
+        let root = root_with_file();
+        let mut store = store_in(&data, &root);
+        new_design(&mut store, "prj_1", "طرح");
+        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
+        let conflict = outline_store
+            .add_plan("طرح".to_string(), "خلاصهٔ تبدیل".to_string())
+            .expect("legacy conversion plan");
+        let mut workshop = WorkshopStore::new(&data, &root).expect("workshop");
+        workshop
+            .record_conversion(conflict.id.clone())
+            .expect("record conversion");
+
+        let report = store.migrate_from_outline("prj_1").expect("recover");
+        assert!(report.migrated);
+        let names: Vec<String> = store
+            .list_designs("prj_1")
+            .expect("designs")
+            .into_iter()
+            .map(|summary| summary.name)
+            .collect();
+        assert_eq!(names, vec!["طرح".to_string(), "طرح ۲".to_string()]);
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("was duplicated; renamed")));
+
+        // A plan migrated while no design document existed is recorded in
+        // its mapping; deleting the resulting design must not resurrect it.
+        let data2 = temp();
+        let root2 = root_with_file();
+        let mut outline2 = OutlineStore::new(&data2, &root2).expect("outline");
+        let migrated_plan = outline2
+            .add_plan("طرح قدیمی".to_string(), "خلاصه".to_string())
+            .expect("plan");
+        let mut workshop2 = WorkshopStore::new(&data2, &root2).expect("workshop");
+        workshop2
+            .record_conversion(migrated_plan.id.clone())
+            .expect("record");
+        let mut store2 = store_in(&data2, &root2);
+        let first = store2.migrate_from_outline("prj_1").expect("migrate");
+        assert!(first.migrated);
+        let design_id = first
+            .mapping
+            .plans
+            .get(&migrated_plan.id)
+            .expect("mapped")
+            .clone();
+        store2.delete_design(&design_id).expect("delete");
+        let again = store2.migrate_from_outline("prj_1").expect("migrate again");
+        assert!(!again.migrated);
+        assert!(store2.list_designs("prj_1").expect("designs").is_empty());
     }
 
     #[test]

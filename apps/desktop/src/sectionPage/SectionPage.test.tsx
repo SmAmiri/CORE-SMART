@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SectionPage, type SectionPageProps } from "./SectionPage";
+import { SectionScreen } from "./SectionScreen";
 import type { DesignSummary, Part } from "../designIdeation/model";
 
 function makePart(overrides: Partial<Part> = {}): Part {
@@ -174,5 +175,89 @@ describe("SectionPage", () => {
     expect(html).toContain("قسمت‌ها (اختیاری)");
     expect(html).toContain("کل بخش");
     expect(html).toContain("قسمت الف");
+  });
+
+  it("switches the whole section page to English and LTR when locale is en", () => {
+    const shared = makePart({
+      name: "سیستم هوشمند",
+      role: "نقش",
+      usedByDesignIds: ["d1", "d2"],
+      status: "working",
+      items: [{ id: "i1", name: "برد", description: "کنترل" }],
+      tasks: [
+        {
+          id: "t1",
+          name: "کار باز",
+          current: true,
+          currentPoint: "نیمه",
+          result: "",
+          evidence: "",
+          done: false,
+        },
+      ],
+      decisions: [{ id: "de1", text: "تصمیم باز", answer: "", done: false }],
+      problems: [{ id: "pr1", text: "مشکل", answer: "", done: false }],
+    });
+    const html = render({
+      locale: "en",
+      part: shared,
+      parts: [shared],
+    });
+    expect(html).toContain('dir="ltr"');
+    expect(html).toContain('lang="en"');
+    expect(html).toContain("Project home");
+    expect(html).toContain("Back to plan");
+    expect(html).toContain("Plan parts");
+    expect(html).toContain("Shared part");
+    expect(html).toContain("Shared with:");
+    expect(html).toContain("The part&#x27;s name and type are defined in ideation");
+    expect(html).toContain("View in ideation");
+    expect(html).toContain("Changes to this part are visible in all plans");
+    expect(html).toContain("Subparts (optional)");
+    expect(html).toContain("What this part has (1)");
+    expect(html).toContain("Tasks in order (1)");
+    expect(html).toContain("Decisions (1)");
+    expect(html).toContain("Problems (1)");
+    expect(html).toContain("Documents and files");
+    expect(html).toContain("Part status");
+    expect(html).toContain("In progress");
+    expect(html).toContain("Tasks in order");
+    expect(html).not.toContain("بخش مشترک");
+    expect(html).not.toContain("وضعیت بخش");
+    expect(html).not.toContain("کارها به ترتیب");
+
+    const auto = render({
+      locale: "en",
+      part: makePart({
+        tasks: [
+          {
+            id: "t1",
+            name: "کار",
+            current: false,
+            currentPoint: "",
+            result: "",
+            evidence: "",
+            done: false,
+          },
+        ],
+      }),
+    });
+    expect(auto).toContain("In progress");
+    expect(auto).toContain("calculated from tasks.");
+  });
+
+  it("renders the section screen loading state in English with LTR direction", () => {
+    const html = renderToStaticMarkup(
+      <SectionScreen
+        locale="en"
+        projectId="p1"
+        projectName="Demo"
+        partId="prt_1"
+      />
+    );
+    expect(html).toContain('dir="ltr"');
+    expect(html).toContain('lang="en"');
+    expect(html).toContain("Loading part…");
+    expect(html).not.toContain("در حال خواندن بخش");
   });
 });

@@ -7,6 +7,7 @@ import { ProjectHome } from "./ProjectHome";
 import { workshopReportLabels, workshopWithAddedPart } from "./workshop";
 import {
   ideaPoint,
+  parseConvertError,
   sectionPoint,
   workshopCanvasHeight,
   WorkshopPage,
@@ -494,6 +495,33 @@ describe("ideation workshop stages 3 to 6", () => {
     expect(screen).toContain("failedPlanId");
     expect(screen).toContain("navigator.clipboard.writeText");
     expect(screen).toContain('renderNote(current, "output", "workshop-note-placeholder-output")');
+  });
+
+  it("shows a clear duplicate-name error in both locales and lets the user rename", () => {
+    expect(translate("fa", "workshop-convert-duplicate-name")).toContain(
+      "این نام قبلاً وجود دارد"
+    );
+    expect(translate("en", "workshop-convert-duplicate-name")).toContain(
+      "This name already exists"
+    );
+    expect(parseConvertError({ error: "duplicateName", name: "طرح" })).toEqual({
+      kind: "duplicate",
+    });
+    expect(
+      parseConvertError(JSON.stringify({ error: "duplicateName", name: "طرح" }))
+    ).toEqual({ kind: "duplicate" });
+    expect(
+      parseConvertError({
+        error: "recordConversionFailed",
+        code: "record-conversion-failed",
+        plan_id: "dsn_1",
+      })
+    ).toEqual({ kind: "record", planId: "dsn_1" });
+    const screen = source("./WorkshopScreen.tsx");
+    expect(screen).toContain('record.error === "duplicateName"');
+    expect(screen).toContain('error: "workshop-convert-duplicate-name"');
+    expect(screen).toContain("const locked = modal.busy || failedPlanId !== null");
+    expect(screen).toContain("error: null");
   });
 
   it("show-all unlocks every stage and canvas layer without changing stored reached", () => {

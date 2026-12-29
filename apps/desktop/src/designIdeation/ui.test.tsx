@@ -6,7 +6,8 @@ import {
   type DesignIdeationPageProps,
 } from "./DesignIdeationPage";
 import { DESIGN_IDEATION_CSS } from "./styles";
-import { SUGGESTIONS } from "./suggestions";
+import { DesignIdeationScreen } from "./DesignIdeationScreen";
+import { SUGGESTIONS, suggestionsFor } from "./suggestions";
 import {
   COPY_ERROR_MESSAGE,
   LOAD_ERROR_MESSAGE,
@@ -273,6 +274,78 @@ describe("design ideation page structure", () => {
     expect(html).toContain("بستن");
     expect(html).toContain("ایده‌پردازی طرح");
   });
+
+  it("switches the whole page to English and LTR when locale is en", () => {
+    const html = renderPage({
+      locale: "en",
+      view: 4,
+      design: fullDesign(),
+      parts: fullParts(),
+      selectedPartId: "p1",
+    });
+    expect(html).toContain('dir="ltr"');
+    expect(html).toContain('lang="en"');
+    expect(html).toContain("Plan ideation");
+    expect(html).toContain("Project: پروژهٔ آزمون");
+    expect(html).toContain("Show everything");
+    expect(html).toContain("Final product");
+    expect(html).toContain("Capabilities");
+    expect(html).toContain("Form and variants");
+    expect(html).toContain("Parts");
+    expect(html).toContain("Tasks and matrix");
+    expect(html).toContain("Output");
+    expect(html).toContain("5. Tasks and matrix");
+    expect(html).toContain("Item kind");
+    expect(html).toContain("New item and Enter");
+    expect(html).toContain("Task");
+    expect(html).toContain("Decision");
+    expect(html).toContain("Question");
+    expect(html).toContain("Open part page");
+    expect(html).toContain("open items");
+    expect(html).toContain("Your note");
+    expect(html).toContain("Write anything the suggestions did not cover");
+    expect(html).toContain("Part × variant matrix");
+    expect(html).not.toContain("ایده‌پردازی طرح");
+    expect(html).not.toContain("مرحله");
+    expect(html).not.toContain("پیشنهادها");
+    expect(html).not.toContain("کارها و ماتریس");
+
+    const stageOne = renderPage({
+      locale: "en",
+      view: 0,
+      design: design(),
+    });
+    expect(stageOne).toContain("1. Final product");
+    expect(stageOne).toContain("The final product is what gets delivered");
+    expect(stageOne).toContain("The need it meets");
+    expect(stageOne).toContain("Next task: Write the final product and the need.");
+    expect(stageOne).toContain("Your note for stage Final product");
+
+    const stageTwo = renderPage({
+      locale: "en",
+      design: design({ product: "x", need: "y" }),
+      view: 0,
+    });
+    expect(stageTwo).toContain("Go to stage “Capabilities”");
+    expect(stageTwo).toContain(
+      "Next task: Record 3 capabilities (now 0)."
+    );
+  });
+
+  it("renders the screen loading state in English with LTR direction", () => {
+    const html = renderToStaticMarkup(
+      <DesignIdeationScreen
+        locale="en"
+        projectId="p1"
+        projectName="Demo"
+      />
+    );
+    expect(html).toContain('dir="ltr"');
+    expect(html).toContain('lang="en"');
+    expect(html).toContain("Plan ideation");
+    expect(html).toContain("Loading plan…");
+    expect(html).not.toContain("ایده‌پردازی طرح");
+  });
 });
 
 function digits(value: number): string {
@@ -495,7 +568,8 @@ describe("page-local styling, sources and boundaries", () => {
     expect(DESIGN_IDEATION_CSS).toContain("var(--ivy)");
     expect(DESIGN_IDEATION_CSS).toContain("overflow: auto");
     const page = source("./DesignIdeationPage.tsx");
-    expect(page).toContain('dir="rtl"');
+    expect(page).toContain("textDirection(locale)");
+    expect(page).toContain("localeTag(locale)");
     expect(page).toContain("<style>{DESIGN_IDEATION_CSS}</style>");
   });
 
@@ -518,7 +592,8 @@ describe("page-local styling, sources and boundaries", () => {
     expect(screen).not.toContain("invoke(");
     expect(page).toContain("navigator.clipboard");
     expect(page).toContain('document.execCommand("copy")');
-    expect(page).toContain("کپی شد");
+    expect(page).toContain('"di-copied"');
+    expect(page).toContain('"di-copy"');
     expect(page).toContain("readOnly");
     expect(page).toContain("role=\"dialog\"");
     expect(page).toContain("role=\"alertdialog\"");
@@ -573,6 +648,18 @@ describe("page-local styling, sources and boundaries", () => {
     for (const entry of SUGGESTIONS.parts) {
       expect(entry.role).toBe("");
     }
+    const english = suggestionsFor("en");
+    expect(english.capabilities).toContain("Save and retrieve");
+    expect(english.variants.map((entry) => entry.name)).toEqual([
+      "Small",
+      "Medium",
+      "Large",
+    ]);
+    expect(english.items.map((entry) => entry.label)).toEqual([
+      "Task",
+      "Decision",
+      "Question",
+    ]);
   });
 
   it("documents the port for the base executor and marks manager/base TODOs", () => {
@@ -617,6 +704,9 @@ describe("page-local styling, sources and boundaries", () => {
     expect(SAVE_ERROR_MESSAGE).not.toContain("boom");
     expect(LOAD_ERROR_MESSAGE).toContain("بارگذاری طرح");
     expect(COPY_ERROR_MESSAGE).toContain("کپی");
+    expect(
+      errorMessage(new DesignIdeationError("design-name-duplicate"), "en")
+    ).toContain("Another plan");
   });
 
   it("registers only the minimal entry point in App.tsx", () => {

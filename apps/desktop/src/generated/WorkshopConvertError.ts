@@ -8,6 +8,7 @@
  */
 export type WorkshopConvertError =
   | { error: "other"; message: string }
+  | { error: "duplicateName"; name: string }
   | {
       error: "recordConversionFailed";
       code: string;

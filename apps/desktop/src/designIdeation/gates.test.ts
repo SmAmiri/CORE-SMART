@@ -312,6 +312,21 @@ describe("U2 — next task text and counters", () => {
     );
   });
 
+  it("returns English lock and next-task text when locale is en", () => {
+    expect(lockMessageFor(1, "en")).toBe(
+      "This stage is still locked: it opens when the final product and need are written."
+    );
+    const task = nextTask(design(), [], false, "en");
+    expect(task.lockedStage).toBe(1);
+    expect(task.taskText).toBe("Write the final product and the need.");
+    expect(task.message).toBe(
+      "Next task: Write the final product and the need. After that, stage “Capabilities” opens."
+    );
+    expect(nextTask(readyDesign(), readyParts(), false, "en").message).toBe(
+      "All stages are open."
+    );
+  });
+
   it("says everything is open when all stages are open or showAll is on", () => {
     const open = nextTask(readyDesign(), readyParts(), false);
     expect(open).toEqual({

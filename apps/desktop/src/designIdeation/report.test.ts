@@ -221,6 +221,48 @@ describe("U3 — Markdown report", () => {
     expect(report).toContain("## نظرهای من\n- توانایی‌ها: فقط این\n");
   });
 
+  it("builds the English report and build instruction when locale is en", () => {
+    const report = buildReport(
+      design({
+        name: "Test plan",
+        product: "Test product",
+        need: "Test need",
+        capabilities: [
+          { id: "c1", text: "First", status: "required" },
+          { id: "c2", text: "Second", status: "optional" },
+        ],
+        variants: [{ id: "v1", name: "Small", description: "Tiny" }],
+        notes: { "0": "First note" },
+      }),
+      [part({ id: "prt_1", name: "Part A", role: "Role A" })],
+      [{ id: "d1", name: "Test plan" }],
+      "en"
+    );
+    expect(report).toContain("# Test plan");
+    expect(report).toContain("## Need");
+    expect(report).toContain("## Capabilities");
+    expect(report).toContain("- First (Required)");
+    expect(report).toContain("## Form");
+    expect(report).toContain("## Variants");
+    expect(report).toContain("### Part A");
+    expect(report).toContain("## Part × variant matrix");
+    expect(report).toContain("| Part | Small |");
+    expect(report).toContain("| Part A | Same as the others |");
+    expect(report).toContain("## My notes");
+    expect(report).toContain("- Final product: First note");
+    expect(report).not.toContain("## نیاز");
+    const instruction = buildInstruction(
+      design({ name: "Test plan" }),
+      [],
+      [],
+      "en"
+    );
+    expect(instruction).toContain(
+      "You are the coding model of this project. Build the plan page below from this description."
+    );
+    expect(instruction).toContain("## Need");
+  });
+
   it("builds the exact build instruction preamble followed by a blank line and report", () => {
     expect(BUILD_PROMPT_PREAMBLE).toBe(
       [

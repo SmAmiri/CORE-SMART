@@ -3,15 +3,16 @@
 //! Commands resolve a project from the registry, then delegate one explicit
 //! action to the core `WorkshopStore`. Nothing is written in the background:
 //! reads never create the workshop file, mutations persist only on the
-//! caller's explicit command, conversion creates one plan through the outline
-//! path and records it in the workshop, and export writes only to the chosen
-//! destination.
+//! caller's explicit command, conversion creates one Design through the
+//! design-ideation path and records it in the workshop, and export writes only
+//! to the chosen destination.
 
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use coresmart_core::outline::{Outline, OutlinePlan, OutlineStore};
+use coresmart_core::design_ideation::{Design, DesignIdeationStore, DesignStatus, NewDesignInput};
+use coresmart_core::outline::{Outline, OutlinePlan, OutlineSection, OutlineStore};
 use coresmart_core::workshop::{
     CompareRow, Idea, NextWork, NoteKey, Part, RankedIdea, ReportLabels as KernelReportLabels,
     SectionKey, Workshop, WorkshopStore,
@@ -76,15 +77,17 @@ impl From<ReportLabels> for KernelReportLabels {
     }
 }
 
-/// Result of converting a workshop into a plan: the created plan id, the
-/// updated workshop (with the conversion recorded), the created plan and the
-/// updated outline.
+/// Result of converting a workshop into a plan: the created design id (kept
+/// as `plan_id` for compatibility), the updated workshop (with the conversion
+/// recorded), the created design, its outline-plan projection and the derived
+/// outline of the project's designs and parts.
 #[derive(Debug, Clone, Serialize)]
 pub struct WorkshopConversion {
     pub plan_id: String,
     pub workshop: Workshop,
     pub plan: OutlinePlan,
     pub outline: Outline,
+    pub design: Design,
 }
 
 /// Structured error of `convert_to_plan` and `record_conversion`.
@@ -93,6 +96,8 @@ pub struct WorkshopConversion {
 pub enum WorkshopConvertError {
     /// Any other failure, carried as a message.
     Other { message: String },
+    /// Another design in this project already uses the requested name.
+    DuplicateName { name: String },
     /// The plan was created but recording it failed.
     RecordConversionFailed { code: &'static str, plan_id: String },
 }
@@ -299,6 +304,55 @@ pub fn set_note(
     store.set_note(key, text).map_err(|error| error.to_string())
 }
 
+fn plan_from_design(design: &Design) -> OutlinePlan {
+    OutlinePlan {
+        id: design.id.clone(),
+        title: design.name.clone(),
+        summary: design.description.clone(),
+    }
+}
+
+/// Derive the outline projection of the project's current Designs and Parts,
+/// keeping the legacy outline's project summary.
+fn ideation_outline(
+    data_dir: &Path,
+    project_id: &str,
+    root: &Path,
+    ideation: &DesignIdeationStore,
+) -> Result<Outline, String> {
+    let mut outline_store = OutlineStore::new(data_dir, root).map_err(|e| e.to_string())?;
+    let project_summary = outline_store
+        .load()
+        .map_err(|error| error.to_string())?
+        .project_summary;
+    let summaries = ideation
+        .list_designs(project_id)
+        .map_err(|error| error.to_string())?;
+    let mut plans = Vec::with_capacity(summaries.len());
+    for summary in summaries {
+        let design = ideation
+            .get_design(&summary.id)
+            .map_err(|error| error.to_string())?;
+        plans.push(plan_from_design(&design));
+    }
+    let sections = ideation
+        .list_parts(project_id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .map(|part| OutlineSection {
+            id: part.id,
+            name: part.name,
+            plan_ids: part.used_by_design_ids,
+        })
+        .collect();
+    Ok(Outline {
+        project_summary,
+        plans,
+        sections,
+        ..Outline::default()
+    })
+}
+
 pub fn convert_to_plan(
     data_dir: &Path,
     project_id: &str,
@@ -307,31 +361,54 @@ pub fn convert_to_plan(
 ) -> Result<WorkshopConversion, WorkshopConvertError> {
     let root = root_for(data_dir, project_id)?;
     let mut workshop_store = WorkshopStore::new(data_dir, &root).map_err(|e| e.to_string())?;
-    // Load before any write so a corrupt workshop fails without creating a plan.
+    // Load before any write so a corrupt workshop fails without creating a design.
     workshop_store.load().map_err(|error| error.to_string())?;
-    let mut outline_store = OutlineStore::new(data_dir, &root).map_err(|e| e.to_string())?;
-    // Always create one fresh plan; never match an existing plan by title
-    // or summary. A failed recording is retried explicitly by `plan_id`.
-    let plan = outline_store
-        .add_plan(title.to_string(), summary.to_string())
+    let mut ideation = DesignIdeationStore::new(data_dir, &root).map_err(|e| e.to_string())?;
+    // Preserve legacy outline plans/sections in the design store before the
+    // first conversion creates its document; this is a no-op once it exists.
+    ideation
+        .migrate_from_outline(project_id)
         .map_err(|error| error.to_string())?;
-    let outline = outline_store.load().map_err(|error| error.to_string())?;
+    // Always create one fresh Design; never match an existing design by name.
+    // A failed recording is retried explicitly by `plan_id`.
+    let design = ideation
+        .create_design(
+            project_id,
+            NewDesignInput {
+                name: title.to_string(),
+                description: summary.trim().to_string(),
+                status: Some(DesignStatus::Ideation),
+                origin_idea_id: None,
+                ..NewDesignInput::default()
+            },
+        )
+        .map_err(|error| match error {
+            coresmart_core::Error::DesignNameDuplicate(name) => {
+                WorkshopConvertError::DuplicateName { name }
+            }
+            other => WorkshopConvertError::Other {
+                message: other.to_string(),
+            },
+        })?;
     let workshop = workshop_store
-        .record_conversion(plan.id.clone())
+        .record_conversion(design.id.clone())
         .map_err(|_error| WorkshopConvertError::RecordConversionFailed {
             code: "record-conversion-failed",
-            plan_id: plan.id.clone(),
+            plan_id: design.id.clone(),
         })?;
+    let outline = ideation_outline(data_dir, project_id, &root, &ideation)?;
+    let plan = plan_from_design(&design);
     Ok(WorkshopConversion {
-        plan_id: plan.id.clone(),
+        plan_id: design.id.clone(),
         workshop,
         plan,
         outline,
+        design,
     })
 }
 
-/// Retry recording a plan created by a conversion whose recording failed:
-/// records only that existing, unrecorded plan and never creates a plan.
+/// Retry recording a design created by a conversion whose recording failed:
+/// records only that existing, unrecorded design and never creates a design.
 pub fn record_conversion(
     data_dir: &Path,
     project_id: &str,
@@ -347,25 +424,24 @@ pub fn record_conversion(
     {
         return Err(format!("plan `{plan_id}` is already recorded as a conversion").into());
     }
-    let mut outline_store = OutlineStore::new(data_dir, &root).map_err(|e| e.to_string())?;
-    let outline = outline_store.load().map_err(|error| error.to_string())?;
-    let plan = outline
-        .plans
-        .iter()
-        .find(|plan| plan.id == plan_id)
-        .cloned()
-        .ok_or_else(|| format!("plan `{plan_id}` does not exist"))?;
+    let ideation = DesignIdeationStore::new(data_dir, &root).map_err(|e| e.to_string())?;
+    let design = ideation
+        .get_design(plan_id)
+        .map_err(|_| format!("plan `{plan_id}` does not exist"))?;
     let workshop = workshop_store
-        .record_conversion(plan_id.to_string())
+        .record_conversion(design.id.clone())
         .map_err(|_error| WorkshopConvertError::RecordConversionFailed {
             code: "record-conversion-failed",
-            plan_id: plan_id.to_string(),
+            plan_id: design.id.clone(),
         })?;
+    let outline = ideation_outline(data_dir, project_id, &root, &ideation)?;
+    let plan = plan_from_design(&design);
     Ok(WorkshopConversion {
-        plan_id: plan_id.to_string(),
+        plan_id: design.id.clone(),
         workshop,
         plan,
         outline,
+        design,
     })
 }
 
@@ -585,90 +661,214 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).expect("raw"), "{ broken");
         let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
         assert!(outline_store.load().expect("load outline").plans.is_empty());
+        assert!(crate::design_ideation::list_designs(&data, &id)
+            .expect("designs")
+            .is_empty());
     }
 
     #[test]
-    fn conversion_creates_one_fresh_plan_and_records_it_without_sections() {
+    fn conversion_creates_one_fresh_design_and_records_it_without_sections() {
         let data = temp();
         let (root, id) = project(&data);
         add_idea(&data, &id, "ایده".to_string()).expect("idea");
-        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
-        let existing = outline_store
-            .add_plan("طرح موجود".to_string(), "خلاصه".to_string())
-            .expect("existing");
-        let first = convert_to_plan(&data, &id, "طرح نو", "خلاصهٔ نو").expect("convert");
-        assert_eq!(first.plan_id, first.plan.id);
+        let first = convert_to_plan(&data, &id, "طرح نو", "  خلاصهٔ نو  ").expect("convert");
+        assert_eq!(first.plan_id, first.design.id);
+        assert_eq!(first.design.id, first.plan.id);
+        assert_eq!(first.design.name, "طرح نو");
+        assert_eq!(first.design.description, "خلاصهٔ نو");
+        assert_eq!(first.design.status, Some(DesignStatus::Ideation));
+        assert_eq!(first.design.origin_idea_id, None);
         assert_eq!(first.plan.title, "طرح نو");
         assert_eq!(first.plan.summary, "خلاصهٔ نو");
         assert!(first.outline.sections.is_empty());
-        assert_eq!(first.outline.plans.len(), 2);
-        assert_eq!(first.outline.plans[0], existing);
+        assert_eq!(first.outline.plans, vec![first.plan.clone()]);
         assert_eq!(first.workshop.conversions, vec![first.plan_id.clone()]);
         let second = convert_to_plan(&data, &id, "طرح دوم", "").expect("convert again");
         assert_ne!(second.plan_id, first.plan_id);
-        assert_eq!(second.outline.plans.len(), 3);
-        assert_eq!(second.outline.plans[0], existing);
+        assert_eq!(second.outline.plans.len(), 2);
+        assert_eq!(second.outline.plans[0], first.plan);
+        assert_eq!(second.outline.plans[1], second.plan);
         let loaded = load(&data, &id).expect("load");
         assert_eq!(loaded.conversions, vec![first.plan_id, second.plan_id]);
         assert!(convert_to_plan(&data, &id, "  ", "").is_err());
-        assert_eq!(outline_store.load().expect("outline").plans.len(), 3);
+        let summaries = crate::design_ideation::list_designs(&data, &id).expect("designs");
+        assert_eq!(
+            summaries
+                .iter()
+                .map(|design| design.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["طرح نو", "طرح دوم"]
+        );
+        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
+        assert!(outline_store.load().expect("outline").plans.is_empty());
     }
-
     #[test]
-    fn conversion_record_failure_keeps_the_created_plan_and_reports_its_id() {
+    fn conversion_record_failure_keeps_the_created_design_and_reports_its_id() {
         use std::os::unix::fs::PermissionsExt;
         let data = temp();
-        let (root, id) = project(&data);
+        let (_root, id) = project(&data);
         add_idea(&data, &id, "ایده".to_string()).expect("idea");
         let workshops_dir = data.join(coresmart_core::WORKSHOPS_DIR);
         fs::set_permissions(&workshops_dir, fs::Permissions::from_mode(0o555)).expect("read-only");
         let result = convert_to_plan(&data, &id, "طرح", "خلاصه");
         fs::set_permissions(&workshops_dir, fs::Permissions::from_mode(0o755)).expect("restore");
         let error = result.expect_err("recording must fail");
-        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
-        let outline = outline_store.load().expect("load outline");
-        assert_eq!(outline.plans.len(), 1);
+        let summaries = crate::design_ideation::list_designs(&data, &id).expect("designs");
+        assert_eq!(summaries.len(), 1);
+        assert_eq!(summaries[0].name, "طرح");
         match error {
             WorkshopConvertError::RecordConversionFailed { code, plan_id } => {
                 assert_eq!(code, "record-conversion-failed");
-                assert_eq!(plan_id, outline.plans[0].id);
+                assert_eq!(plan_id, summaries[0].id);
             }
             other => panic!("expected RecordConversionFailed, got {other:?}"),
         }
         assert_eq!(load(&data, &id).expect("load").conversions.len(), 0);
     }
+    #[test]
+    fn conversion_after_an_existing_design_appears_on_the_home_list() {
+        let data = temp();
+        let (root, id) = project(&data);
+        add_idea(&data, &id, "ایده".to_string()).expect("idea");
+        let existing = crate::design_ideation::create_design(
+            &data,
+            &id,
+            NewDesignInput {
+                name: "طرح موجود".to_string(),
+                ..NewDesignInput::default()
+            },
+        )
+        .expect("existing design");
+        let converted = convert_to_plan(&data, &id, "طرح تبدیل", "خلاصه").expect("convert");
+        let summaries = crate::design_ideation::list_designs(&data, &id).expect("designs");
+        assert_eq!(
+            summaries
+                .iter()
+                .map(|design| design.id.clone())
+                .collect::<Vec<_>>(),
+            vec![existing.id.clone(), converted.design.id.clone()]
+        );
+        assert_eq!(
+            summaries
+                .iter()
+                .map(|design| design.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["طرح موجود", "طرح تبدیل"]
+        );
+        assert_eq!(converted.outline.plans.len(), 2);
+        assert_eq!(converted.outline.plans[0].id, existing.id);
+        assert_eq!(converted.outline.plans[1].id, converted.design.id);
+        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
+        assert!(outline_store.load().expect("outline").plans.is_empty());
+    }
 
     #[test]
-    fn conversion_does_not_record_a_manual_plan_with_the_same_title_and_summary() {
+    fn conversion_preserves_legacy_outline_plans_by_migrating_before_creating_design() {
         let data = temp();
         let (root, id) = project(&data);
         add_idea(&data, &id, "ایده".to_string()).expect("idea");
         let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
-        let manual = outline_store
-            .add_plan("طرح".to_string(), "خلاصه".to_string())
-            .expect("manual plan");
-        // Same title and summary still create a fresh plan, never record
-        // the manual one.
-        let first = convert_to_plan(&data, &id, "طرح", "خلاصه").expect("convert");
-        assert_ne!(first.plan_id, manual.id);
-        assert_eq!(first.plan.title, "طرح");
-        assert_eq!(first.outline.plans.len(), 2);
-        assert_eq!(first.outline.plans[0], manual);
-        assert_eq!(first.workshop.conversions, vec![first.plan_id.clone()]);
-        // A second conversion always creates another fresh plan too.
-        let second = convert_to_plan(&data, &id, "طرح", "خلاصه").expect("convert again");
-        assert_ne!(second.plan_id, first.plan_id);
-        assert_ne!(second.plan_id, manual.id);
-        assert_eq!(second.outline.plans.len(), 3);
-        assert_eq!(second.outline.plans[0], manual);
-        let loaded = load(&data, &id).expect("load");
+        let legacy = outline_store
+            .add_plan("طرح قدیمی".to_string(), "خلاصهٔ قدیمی".to_string())
+            .expect("legacy plan");
+        let converted = convert_to_plan(&data, &id, "طرح نو", "خلاصهٔ نو").expect("convert");
+        let summaries = crate::design_ideation::list_designs(&data, &id).expect("designs");
         assert_eq!(
-            loaded.conversions,
-            vec![first.plan_id.clone(), second.plan_id.clone()]
+            summaries
+                .iter()
+                .map(|design| design.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["طرح قدیمی", "طرح نو"]
         );
-        assert!(!loaded.conversions.contains(&manual.id));
+        let migrated = summaries
+            .iter()
+            .find(|design| design.name == "طرح قدیمی")
+            .expect("migrated design");
+        assert_eq!(migrated.id, converted.outline.plans[0].id);
+        assert_eq!(converted.outline.plans[1].id, converted.design.id);
+        // The legacy source outline stays untouched.
+        assert_eq!(outline_store.load().expect("outline").plans, vec![legacy]);
     }
 
+    #[test]
+    fn home_migration_recovers_a_legacy_conversion_when_the_design_document_exists() {
+        let data = temp();
+        let (root, id) = project(&data);
+        add_idea(&data, &id, "ایده".to_string()).expect("idea");
+        crate::design_ideation::create_design(
+            &data,
+            &id,
+            NewDesignInput {
+                name: "طرح موجود".to_string(),
+                ..NewDesignInput::default()
+            },
+        )
+        .expect("existing design");
+        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
+        let legacy = outline_store
+            .add_plan("تبدیل قدیمی".to_string(), "خلاصهٔ قدیمی".to_string())
+            .expect("legacy conversion plan");
+        let mut workshop_store = WorkshopStore::new(&data, &root).expect("workshop");
+        workshop_store
+            .record_conversion(legacy.id.clone())
+            .expect("record legacy conversion");
+
+        let report = crate::design_ideation::migrate(&data, &id).expect("home migrate");
+        assert!(report.migrated);
+        let summaries = crate::design_ideation::list_designs(&data, &id).expect("designs");
+        assert_eq!(
+            summaries
+                .iter()
+                .map(|design| design.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["طرح موجود", "تبدیل قدیمی"]
+        );
+        let migrated = summaries
+            .iter()
+            .find(|design| design.name == "تبدیل قدیمی")
+            .expect("recovered design");
+        assert_eq!(report.mapping.plans.get(&legacy.id), Some(&migrated.id));
+        let design = crate::design_ideation::get_design(&data, &id, &migrated.id)
+            .expect("recovered design detail");
+        assert_eq!(design.description, "خلاصهٔ قدیمی");
+
+        let again = crate::design_ideation::migrate(&data, &id).expect("home migrate again");
+        assert!(!again.migrated);
+        assert_eq!(
+            crate::design_ideation::list_designs(&data, &id)
+                .expect("designs")
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn conversion_refuses_a_duplicate_design_name_without_recording() {
+        let data = temp();
+        let (_root, id) = project(&data);
+        add_idea(&data, &id, "ایده".to_string()).expect("idea");
+        crate::design_ideation::create_design(
+            &data,
+            &id,
+            NewDesignInput {
+                name: "طرح".to_string(),
+                ..NewDesignInput::default()
+            },
+        )
+        .expect("existing design");
+        let error = convert_to_plan(&data, &id, "طرح", "خلاصه").expect_err("duplicate");
+        match error {
+            WorkshopConvertError::DuplicateName { name } => assert_eq!(name, "طرح"),
+            other => panic!("expected DuplicateName, got {other:?}"),
+        }
+        let summaries = crate::design_ideation::list_designs(&data, &id).expect("designs");
+        assert_eq!(summaries.len(), 1);
+        assert_eq!(summaries[0].name, "طرح");
+        assert!(load(&data, &id).expect("load").conversions.is_empty());
+        // After the user renames the title, the same conversion succeeds.
+        let converted = convert_to_plan(&data, &id, "طرح دیگر", "خلاصه").expect("renamed convert");
+        assert_eq!(converted.design.name, "طرح دیگر");
+    }
     #[test]
     fn convert_errors_serialize_all_variants_with_a_tag() {
         let other = serde_json::to_value(WorkshopConvertError::Other {
@@ -692,13 +892,21 @@ mod tests {
                 "plan_id": "plan-1"
             })
         );
+        let duplicate = serde_json::to_value(WorkshopConvertError::DuplicateName {
+            name: "طرح".to_string(),
+        })
+        .expect("serialize duplicate");
+        assert_eq!(
+            duplicate,
+            serde_json::json!({"error": "duplicateName", "name": "طرح"})
+        );
     }
 
     #[test]
-    fn conversion_retry_after_record_failure_records_only_the_created_plan() {
+    fn conversion_retry_after_record_failure_records_only_the_created_design() {
         use std::os::unix::fs::PermissionsExt;
         let data = temp();
-        let (root, id) = project(&data);
+        let (_root, id) = project(&data);
         add_idea(&data, &id, "ایده".to_string()).expect("idea");
         let workshops_dir = data.join(coresmart_core::WORKSHOPS_DIR);
         fs::set_permissions(&workshops_dir, fs::Permissions::from_mode(0o555)).expect("read-only");
@@ -706,17 +914,17 @@ mod tests {
         fs::set_permissions(&workshops_dir, fs::Permissions::from_mode(0o755)).expect("restore");
         let plan_id = match failed {
             WorkshopConvertError::RecordConversionFailed { plan_id, .. } => {
-                let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
-                let outline = outline_store.load().expect("load outline");
-                assert_eq!(outline.plans.len(), 1);
-                assert_eq!(plan_id, outline.plans[0].id);
+                let summaries = crate::design_ideation::list_designs(&data, &id).expect("designs");
+                assert_eq!(summaries.len(), 1);
+                assert_eq!(plan_id, summaries[0].id);
                 plan_id
             }
             other => panic!("expected RecordConversionFailed, got {other:?}"),
         };
-        // The explicit retry records only that existing plan; no new plan.
+        // The explicit retry records only that existing design; no new design.
         let converted = record_conversion(&data, &id, &plan_id).expect("record after retry");
         assert_eq!(converted.plan_id, plan_id);
+        assert_eq!(converted.design.id, plan_id);
         assert_eq!(converted.plan.id, plan_id);
         assert_eq!(converted.outline.plans.len(), 1);
         assert_eq!(
@@ -728,11 +936,14 @@ mod tests {
         // Already recorded and unknown plan ids are refused and write nothing.
         assert!(record_conversion(&data, &id, &plan_id).is_err());
         assert!(record_conversion(&data, &id, "missing-plan").is_err());
-        let mut outline_store = OutlineStore::new(&data, &root).expect("outline");
-        assert_eq!(outline_store.load().expect("outline").plans.len(), 1);
+        assert_eq!(
+            crate::design_ideation::list_designs(&data, &id)
+                .expect("designs")
+                .len(),
+            1
+        );
         assert_eq!(load(&data, &id).expect("load").conversions.len(), 1);
     }
-
     #[test]
     fn import_validation_accepts_txt_and_md_and_rejects_bad_inputs() {
         let dir = temp();

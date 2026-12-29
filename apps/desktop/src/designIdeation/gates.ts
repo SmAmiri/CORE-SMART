@@ -8,6 +8,7 @@
  * the kernel's result.
  */
 
+import { translate, type Locale } from "../i18n";
 import type { Design, Part } from "./model";
 
 export const STAGE_THRESHOLDS = {
@@ -30,7 +31,25 @@ export const STAGE_NAMES = [
   "خروجی",
 ] as const;
 
+const STAGE_NAME_KEYS = [
+  "di-stage-0",
+  "di-stage-1",
+  "di-stage-2",
+  "di-stage-3",
+  "di-stage-4",
+  "di-stage-5",
+] as const;
+
 export const STAGE_COUNT = STAGE_NAMES.length;
+
+export function stageNames(locale: Locale = "fa"): readonly string[] {
+  if (locale === "fa") return STAGE_NAMES;
+  return STAGE_NAME_KEYS.map((key) => translate(locale, key));
+}
+
+export function stageName(stage: number, locale: Locale = "fa"): string {
+  return stageNames(locale)[stage] ?? "";
+}
 
 const FA_WORDS = [
   "صفر",
@@ -129,52 +148,69 @@ export function clampView(
 export function taskTextFor(
   stage: number,
   design: Design,
-  parts: Part[]
+  parts: Part[],
+  locale: Locale = "fa"
 ): string {
   switch (stage) {
     case 1:
-      return "محصول نهایی و نیاز را بنویس.";
+      return translate(locale, "di-task-1");
     case 2:
-      return `${faCount(STAGE_THRESHOLDS.capabilities)} توانایی ثبت کن (الان ${design.capabilities.length}).`;
+      return translate(locale, "di-task-2", {
+        current: String(design.capabilities.length),
+        threshold: String(STAGE_THRESHOLDS.capabilities),
+      });
     case 3:
-      return `شکل را بنویس و ${faCount(STAGE_THRESHOLDS.variants)} نسخه بساز (الان ${design.variants.length} نسخه).`;
+      return translate(locale, "di-task-3", {
+        current: String(design.variants.length),
+        threshold: String(STAGE_THRESHOLDS.variants),
+      });
     case 4:
-      return `${faCount(STAGE_THRESHOLDS.parts)} بخش ثبت کن (الان ${parts.length}).`;
+      return translate(locale, "di-task-4", {
+        current: String(parts.length),
+        threshold: String(STAGE_THRESHOLDS.parts),
+      });
     case 5:
-      return `برای ${faCount(STAGE_THRESHOLDS.partsWithItems)} بخش دست‌کم یک کار یا سؤال بنویس (الان ${parts.filter((part) => part.items.length > 0).length}).`;
+      return translate(locale, "di-task-5", {
+        current: String(
+          parts.filter((part) => part.items.length > 0).length
+        ),
+        threshold: String(STAGE_THRESHOLDS.partsWithItems),
+      });
     default:
       return "";
   }
 }
 
 /** The lock condition text of one stage (1..5). */
-export function lockTextFor(stage: number): string {
+export function lockTextFor(stage: number, locale: Locale = "fa"): string {
   switch (stage) {
     case 1:
-      return "وقتی محصول نهایی و نیاز نوشته شود";
+      return translate(locale, "di-lock-1");
     case 2:
-      return `وقتی ${faCount(STAGE_THRESHOLDS.capabilities)} توانایی ثبت کنی`;
+      return translate(locale, "di-lock-2");
     case 3:
-      return `وقتی شکل را بنویسی و ${faCount(STAGE_THRESHOLDS.variants)} نسخه داشته باشی`;
+      return translate(locale, "di-lock-3");
     case 4:
-      return `وقتی ${faCount(STAGE_THRESHOLDS.parts)} بخش ثبت کنی`;
+      return translate(locale, "di-lock-4");
     case 5:
-      return `وقتی برای ${faCount(STAGE_THRESHOLDS.partsWithItems)} بخش دست‌کم یک کار یا سؤال بنویسی`;
+      return translate(locale, "di-lock-5");
     default:
       return "";
   }
 }
 
-/** The full Persian warning shown in the next-work bar for a locked click. */
-export function lockMessageFor(stage: number): string {
+/** The localized warning shown in the next-work bar for a locked click. */
+export function lockMessageFor(stage: number, locale: Locale = "fa"): string {
   if (stage <= 0) return "";
-  return `این مرحله هنوز قفل است: ${lockTextFor(stage)} باز می‌شود.`;
+  return translate(locale, "di-lock-message", {
+    reason: lockTextFor(stage, locale),
+  });
 }
 
 export interface NextTask {
   /** First locked stage index, or null when everything is open. */
   lockedStage: number | null;
-  /** Pure task sentence (without the "کار بعدی" wrapper). */
+  /** Pure task sentence (without the next-task wrapper). */
   taskText: string;
   /** Full next-work bar message. */
   message: string;
@@ -184,23 +220,27 @@ export interface NextTask {
 export function nextTask(
   design: Design,
   parts: Part[],
-  showAll: boolean
+  showAll: boolean,
+  locale: Locale = "fa"
 ): NextTask {
   if (showAll) {
     return {
       lockedStage: null,
       taskText: "",
-      message: "همهٔ مرحله‌ها باز است.",
+      message: translate(locale, "di-all-open"),
       allOpen: true,
     };
   }
   for (let stage = 1; stage < STAGE_COUNT; stage += 1) {
     if (!isOpen(stage, design, parts, showAll)) {
-      const taskText = taskTextFor(stage, design, parts);
+      const taskText = taskTextFor(stage, design, parts, locale);
       return {
         lockedStage: stage,
         taskText,
-        message: `کار بعدی: ${taskText} بعد از آن مرحلهٔ «${STAGE_NAMES[stage]}» باز می‌شود.`,
+        message: translate(locale, "di-next-message", {
+          task: taskText,
+          stage: stageName(stage, locale),
+        }),
         allOpen: false,
       };
     }
@@ -208,7 +248,7 @@ export function nextTask(
   return {
     lockedStage: null,
     taskText: "",
-    message: "همهٔ مرحله‌ها باز است.",
+    message: translate(locale, "di-all-open"),
     allOpen: true,
   };
 }

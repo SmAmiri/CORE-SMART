@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { localeTag, textDirection, translate, type Locale } from "../i18n";
 import {
-  LINK_ROLE_LABEL,
-  PART_STATUS_LABEL,
-  VERDICT_LABEL,
+  linkRoleLabel,
   openDecisionCount,
   openProblemCount,
   openTaskCount,
   partEffectiveStatus,
+  partStatusLabel,
   targetEffectiveStatus,
+  verdictLabel,
   type CloseTaskInput,
   type DecisionPatch,
   type DesignSummary,
@@ -105,6 +106,7 @@ export interface SectionPageProps {
     linkId: string,
     subPartId: string | null
   ) => Promise<boolean>;
+  locale?: Locale;
 }
 
 type GroupKey = "items" | "task" | "ask" | "prob" | "link";
@@ -200,6 +202,7 @@ export function SectionPage(props: SectionPageProps) {
     onDeleteProblem,
     onAddLink,
     onDeleteLink,
+    locale = "fa",
   } = props;
 
   const [selectedSubPartId, setSelectedSubPartId] = useState<string | null>(null);
@@ -446,7 +449,10 @@ export function SectionPage(props: SectionPageProps) {
     const result = closeForm.result.trim();
     const evidence = closeForm.evidence.trim();
     if (!closeForm.verdict) {
-      setCloseForm({ ...closeForm, error: "وضعیت را انتخاب کن." });
+      setCloseForm({
+        ...closeForm,
+        error: "sp-close-form-verdict-required",
+      });
       return;
     }
     if (
@@ -455,7 +461,7 @@ export function SectionPage(props: SectionPageProps) {
     ) {
       setCloseForm({
         ...closeForm,
-        error: "برای عبور، نتیجه و شاهد لازم است.",
+        error: "sp-close-form-pass-required",
       });
       return;
     }
@@ -482,7 +488,7 @@ export function SectionPage(props: SectionPageProps) {
         className={className}
         onClick={() => void runDelete(key, action)}
       >
-        {armed ? "مطمئنی؟ حذف" : label}
+        {armed ? translate(locale, "sp-confirm-delete") : label}
       </button>
     );
   }
@@ -507,7 +513,7 @@ export function SectionPage(props: SectionPageProps) {
           <div className="sp-row">
             {renderDeleteButton(
               `link:${link.id}`,
-              "حذف",
+              translate(locale, "sp-delete"),
               () => onDeleteLink(link.id, targetSubPartId)
             )}
           </div>
@@ -517,14 +523,14 @@ export function SectionPage(props: SectionPageProps) {
     if (role === "archive") {
       return (
         <details key={role}>
-          <summary>{LINK_ROLE_LABEL[role]}</summary>
+          <summary>{linkRoleLabel(role, locale)}</summary>
           {rows}
         </details>
       );
     }
     return (
       <div key={role} className="sp-link-role">
-        <small>{LINK_ROLE_LABEL[role]}</small>
+        <small>{linkRoleLabel(role, locale)}</small>
         {rows}
       </div>
     );
@@ -537,18 +543,20 @@ export function SectionPage(props: SectionPageProps) {
       onToggle={(event) => toggleGroup("items", event.currentTarget.open)}
     >
       <summary>
-        {selectedSubPart ? "آنچه این قسمت دارد" : "آنچه این بخش دارد"}
+        {selectedSubPart
+          ? translate(locale, "sp-subpart-items-title")
+          : translate(locale, "sp-part-items-title")}
         {scope.items.length ? ` (${scope.items.length})` : ""}
       </summary>
       {scope.items.length === 0 ? (
         <div className="sp-empty">
-          هنوز چیزی ثبت نشده. هر مورد یک نام و یک توضیح کوتاه دارد.
+          {translate(locale, "sp-items-empty")}
         </div>
       ) : (
         scope.items.map((item) => (
           <div key={item.id} className="sp-item">
             <input
-              aria-label="نام"
+              aria-label={translate(locale, "sp-name")}
               dir="auto"
               value={item.name}
               onChange={(event) =>
@@ -556,9 +564,9 @@ export function SectionPage(props: SectionPageProps) {
               }
             />
             <input
-              aria-label="توضیح"
+              aria-label={translate(locale, "sp-description")}
               dir="auto"
-              placeholder="توضیح کوتاه"
+              placeholder={translate(locale, "sp-short-description")}
               value={item.description}
               onChange={(event) =>
                 onUpdateItem(
@@ -579,8 +587,8 @@ export function SectionPage(props: SectionPageProps) {
       )}
       <div className="sp-item">
         <input
-          aria-label="نام مورد تازه"
-          placeholder="نام مورد"
+          aria-label={translate(locale, "sp-new-item-name")}
+          placeholder={translate(locale, "sp-item-name-placeholder")}
           dir="auto"
           value={itemName}
           onChange={(event) => setItemName(event.target.value)}
@@ -592,8 +600,8 @@ export function SectionPage(props: SectionPageProps) {
           }}
         />
         <input
-          aria-label="توضیح کوتاه"
-          placeholder="توضیح کوتاه (اختیاری)"
+          aria-label={translate(locale, "sp-short-description")}
+          placeholder={translate(locale, "sp-new-item-description-placeholder")}
           dir="auto"
           value={itemDescription}
           onChange={(event) => setItemDescription(event.target.value)}
@@ -609,7 +617,7 @@ export function SectionPage(props: SectionPageProps) {
           className="sp-btn sp-sm"
           onClick={() => void submitItem()}
         >
-          + افزودن
+          {translate(locale, "sp-add")}
         </button>
       </div>
     </details>
@@ -622,17 +630,17 @@ export function SectionPage(props: SectionPageProps) {
       onToggle={(event) => toggleGroup("task", event.currentTarget.open)}
     >
       <summary>
-        کارها به ترتیب
+        {translate(locale, "sp-tasks-title")}
         {openTaskCount(scope.tasks) ? ` (${openTaskCount(scope.tasks)})` : ""}
       </summary>
       {scope.tasks.map((task, index) => {
         const now = task.current && !task.done;
         const statusLine = task.done
-          ? "✓ انجام‌شده"
+          ? translate(locale, "sp-task-done")
           : now
-            ? "● کار جاری"
-            : "○ پیش‌رو";
-        const gate = task.verdict ? VERDICT_LABEL[task.verdict] : "";
+            ? translate(locale, "sp-task-current")
+            : translate(locale, "sp-task-upcoming");
+        const gate = task.verdict ? verdictLabel(task.verdict, locale) : "";
         const detail = task.verdict
           ? [gate, task.result, task.evidence].filter(Boolean).join(" · ")
           : "";
@@ -642,8 +650,8 @@ export function SectionPage(props: SectionPageProps) {
             className={`sp-tcard${now ? " sp-now" : ""}`}
           >
             <input
-              aria-label="نام کار"
-              placeholder="نام کار"
+              aria-label={translate(locale, "sp-task-name")}
+              placeholder={translate(locale, "sp-task-name")}
               dir="auto"
               value={task.name}
               onChange={(event) =>
@@ -656,8 +664,11 @@ export function SectionPage(props: SectionPageProps) {
             </small>
             {now ? (
               <input
-                aria-label="نقطهٔ فعلی"
-                placeholder="نقطهٔ فعلی: تا کجا رسیده‌ای؟"
+                aria-label={translate(locale, "sp-current-point")}
+                placeholder={translate(
+                  locale,
+                  "sp-current-point-placeholder"
+                )}
                 dir="auto"
                 value={task.currentPoint}
                 onChange={(event) =>
@@ -676,7 +687,7 @@ export function SectionPage(props: SectionPageProps) {
                   className="sp-btn sp-sm"
                   onClick={() => void onReopenTask(task.id, targetSubPartId)}
                 >
-                  بازگشایی
+                  {translate(locale, "sp-reopen")}
                 </button>
               ) : now ? (
                 <button
@@ -692,7 +703,7 @@ export function SectionPage(props: SectionPageProps) {
                     })
                   }
                 >
-                  بستن کار
+                  {translate(locale, "sp-close-task")}
                 </button>
               ) : (
                 <button
@@ -700,14 +711,14 @@ export function SectionPage(props: SectionPageProps) {
                   className="sp-btn sp-sm"
                   onClick={() => void onSetCurrentTask(task.id, targetSubPartId)}
                 >
-                  کار جاری شود
+                  {translate(locale, "sp-make-current")}
                 </button>
               )}
               <button
                 type="button"
                 className="sp-btn sp-sm"
                 disabled={index === 0}
-                aria-label="بالا"
+                aria-label={translate(locale, "sp-move-up")}
                 onClick={() => void moveTask(index, -1)}
               >
                 ↑
@@ -716,22 +727,22 @@ export function SectionPage(props: SectionPageProps) {
                 type="button"
                 className="sp-btn sp-sm"
                 disabled={index === scope.tasks.length - 1}
-                aria-label="پایین"
+                aria-label={translate(locale, "sp-move-down")}
                 onClick={() => void moveTask(index, 1)}
               >
                 ↓
               </button>
               {renderDeleteButton(
                 `task:${task.id}`,
-                "حذف",
+                translate(locale, "sp-delete"),
                 () => onDeleteTask(task.id, targetSubPartId)
               )}
             </div>
             {closeForm && closeForm.taskId === task.id ? (
               <div className="sp-close-form">
                 <input
-                  aria-label="نتیجه"
-                  placeholder="نتیجه چه شد؟"
+                  aria-label={translate(locale, "sp-result")}
+                  placeholder={translate(locale, "sp-result-placeholder")}
                   dir="auto"
                   value={closeForm.result}
                   onChange={(event) =>
@@ -743,8 +754,8 @@ export function SectionPage(props: SectionPageProps) {
                   }
                 />
                 <input
-                  aria-label="شاهد"
-                  placeholder="شاهد: عکس، گزارش، نتیجهٔ آزمون"
+                  aria-label={translate(locale, "sp-evidence")}
+                  placeholder={translate(locale, "sp-evidence-placeholder")}
                   dir="auto"
                   value={closeForm.evidence}
                   onChange={(event) =>
@@ -770,12 +781,12 @@ export function SectionPage(props: SectionPageProps) {
                         })
                       }
                     >
-                      {VERDICT_LABEL[verdict]}
+                      {verdictLabel(verdict, locale)}
                     </button>
                   ))}
                 </div>
                 {closeForm.error ? (
-                  <p role="alert">{closeForm.error}</p>
+                  <p role="alert">{translate(locale, closeForm.error)}</p>
                 ) : null}
                 <div className="sp-row">
                   <button
@@ -784,14 +795,14 @@ export function SectionPage(props: SectionPageProps) {
                     disabled={submittingClose}
                     onClick={() => void submitClose(task.id)}
                   >
-                    ثبت تصمیم من
+                    {translate(locale, "sp-record-decision")}
                   </button>
                   <button
                     type="button"
                     className="sp-btn sp-sm"
                     onClick={() => setCloseForm(null)}
                   >
-                    انصراف
+                    {translate(locale, "sp-cancel")}
                   </button>
                 </div>
               </div>
@@ -801,8 +812,8 @@ export function SectionPage(props: SectionPageProps) {
       })}
       <div className="sp-item">
         <input
-          aria-label="کار تازه"
-          placeholder="کار تازه"
+          aria-label={translate(locale, "sp-new-task")}
+          placeholder={translate(locale, "sp-new-task")}
           dir="auto"
           value={newTask}
           onChange={(event) => setNewTask(event.target.value)}
@@ -818,7 +829,7 @@ export function SectionPage(props: SectionPageProps) {
           className="sp-btn sp-sm"
           onClick={() => void submitTask()}
         >
-          + افزودن
+          {translate(locale, "sp-add")}
         </button>
       </div>
     </details>
@@ -831,7 +842,7 @@ export function SectionPage(props: SectionPageProps) {
       onToggle={(event) => toggleGroup("ask", event.currentTarget.open)}
     >
       <summary>
-        تصمیم‌ها
+        {translate(locale, "sp-decisions-title")}
         {openDecisionCount(scope.decisions)
           ? ` (${openDecisionCount(scope.decisions)})`
           : ""}
@@ -839,8 +850,8 @@ export function SectionPage(props: SectionPageProps) {
       {scope.decisions.map((decision) => (
         <div key={decision.id} className="sp-tcard">
           <input
-            aria-label="تصمیم"
-            placeholder="تصمیم‌ها"
+            aria-label={translate(locale, "sp-decision")}
+            placeholder={translate(locale, "sp-decisions-title")}
             dir="auto"
             value={decision.text}
             onChange={(event) =>
@@ -852,8 +863,8 @@ export function SectionPage(props: SectionPageProps) {
             }
           />
           <input
-            aria-label="تصمیم من"
-            placeholder="تصمیم من"
+            aria-label={translate(locale, "sp-my-decision")}
+            placeholder={translate(locale, "sp-my-decision")}
             dir="auto"
             value={decision.answer}
             onChange={(event) =>
@@ -877,11 +888,13 @@ export function SectionPage(props: SectionPageProps) {
                 )
               }
             >
-              {decision.done ? "✓ بسته شد" : "باز است"}
+              {decision.done
+                ? translate(locale, "sp-closed")
+                : translate(locale, "sp-open")}
             </button>
             {renderDeleteButton(
               `decision:${decision.id}`,
-              "حذف",
+              translate(locale, "sp-delete"),
               () => onDeleteDecision(decision.id, targetSubPartId)
             )}
           </div>
@@ -889,8 +902,8 @@ export function SectionPage(props: SectionPageProps) {
       ))}
       <div className="sp-item">
         <input
-          aria-label="تصمیم یا سؤال تازه"
-          placeholder="تصمیم یا سؤال تازه"
+          aria-label={translate(locale, "sp-new-decision")}
+          placeholder={translate(locale, "sp-new-decision")}
           dir="auto"
           value={newDecision}
           onChange={(event) => setNewDecision(event.target.value)}
@@ -906,7 +919,7 @@ export function SectionPage(props: SectionPageProps) {
           className="sp-btn sp-sm"
           onClick={() => void submitDecision()}
         >
-          + افزودن
+          {translate(locale, "sp-add")}
         </button>
       </div>
     </details>
@@ -919,7 +932,7 @@ export function SectionPage(props: SectionPageProps) {
       onToggle={(event) => toggleGroup("prob", event.currentTarget.open)}
     >
       <summary>
-        مشکلات
+        {translate(locale, "sp-problems-title")}
         {openProblemCount(scope.problems)
           ? ` (${openProblemCount(scope.problems)})`
           : ""}
@@ -927,8 +940,8 @@ export function SectionPage(props: SectionPageProps) {
       {scope.problems.map((problem) => (
         <div key={problem.id} className="sp-tcard">
           <input
-            aria-label="مشکل"
-            placeholder="مشکلات"
+            aria-label={translate(locale, "sp-problem")}
+            placeholder={translate(locale, "sp-problems-title")}
             dir="auto"
             value={problem.text}
             onChange={(event) =>
@@ -940,8 +953,8 @@ export function SectionPage(props: SectionPageProps) {
             }
           />
           <input
-            aria-label="راه‌حل"
-            placeholder="راه‌حل"
+            aria-label={translate(locale, "sp-solution")}
+            placeholder={translate(locale, "sp-solution")}
             dir="auto"
             value={problem.answer}
             onChange={(event) =>
@@ -965,11 +978,13 @@ export function SectionPage(props: SectionPageProps) {
                 )
               }
             >
-              {problem.done ? "✓ بسته شد" : "باز است"}
+              {problem.done
+                ? translate(locale, "sp-closed")
+                : translate(locale, "sp-open")}
             </button>
             {renderDeleteButton(
               `problem:${problem.id}`,
-              "حذف",
+              translate(locale, "sp-delete"),
               () => onDeleteProblem(problem.id, targetSubPartId)
             )}
           </div>
@@ -977,8 +992,8 @@ export function SectionPage(props: SectionPageProps) {
       ))}
       <div className="sp-item">
         <input
-          aria-label="مشکل تازه"
-          placeholder="مشکل تازه"
+          aria-label={translate(locale, "sp-new-problem")}
+          placeholder={translate(locale, "sp-new-problem")}
           dir="auto"
           value={newProblem}
           onChange={(event) => setNewProblem(event.target.value)}
@@ -994,7 +1009,7 @@ export function SectionPage(props: SectionPageProps) {
           className="sp-btn sp-sm"
           onClick={() => void submitProblem()}
         >
-          + افزودن
+          {translate(locale, "sp-add")}
         </button>
       </div>
     </details>
@@ -1007,25 +1022,25 @@ export function SectionPage(props: SectionPageProps) {
       onToggle={(event) => toggleGroup("link", event.currentTarget.open)}
     >
       <summary>
-        سندها و فایل‌ها
+        {translate(locale, "sp-links-title")}
         {scope.links.length ? ` (${scope.links.length})` : ""}
       </summary>
       {LINK_ROLES.map((role) => linkRoleRows(role))}
       <div className="sp-tcard">
         <select
-          aria-label="نوع سند"
+          aria-label={translate(locale, "sp-link-role")}
           value={linkRole}
           onChange={(event) => setLinkRole(event.target.value as LinkRole)}
         >
           {LINK_ROLES.map((role) => (
             <option key={role} value={role}>
-              {LINK_ROLE_LABEL[role]}
+              {linkRoleLabel(role, locale)}
             </option>
           ))}
         </select>
         <input
-          aria-label="نام سند"
-          placeholder="نام سند"
+          aria-label={translate(locale, "sp-link-name")}
+          placeholder={translate(locale, "sp-link-name")}
           dir="auto"
           value={linkName}
           onChange={(event) => setLinkName(event.target.value)}
@@ -1037,8 +1052,8 @@ export function SectionPage(props: SectionPageProps) {
           }}
         />
         <input
-          aria-label="نشانی یا مسیر فایل"
-          placeholder="نشانی یا مسیر فایل"
+          aria-label={translate(locale, "sp-link-target")}
+          placeholder={translate(locale, "sp-link-target")}
           dir="auto"
           value={linkTarget}
           onChange={(event) => setLinkTarget(event.target.value)}
@@ -1055,7 +1070,7 @@ export function SectionPage(props: SectionPageProps) {
             className="sp-btn sp-sm"
             onClick={() => void submitLink()}
           >
-            + افزودن سند
+            {translate(locale, "sp-add-link")}
           </button>
         </div>
       </div>
@@ -1063,13 +1078,17 @@ export function SectionPage(props: SectionPageProps) {
   );
 
   return (
-    <section className="section-page" dir="rtl" lang="fa">
+    <section
+      className="section-page"
+      dir={textDirection(locale)}
+      lang={localeTag(locale)}
+    >
       <style>{SECTION_PAGE_CSS}</style>
       <div className="sp-app">
         <button
           type="button"
           className="sp-proj"
-          title="صفحهٔ اصلی پروژه"
+          title={translate(locale, "sp-project-home")}
           onClick={onHome}
         >
           <bdi dir="ltr">{projectName || "—"}</bdi>
@@ -1100,14 +1119,14 @@ export function SectionPage(props: SectionPageProps) {
             type="button"
             className="sp-core"
             ref={coreRef}
-            title="بازگشت به طرح"
+            title={translate(locale, "sp-back-to-plan")}
             onClick={onOpenIdeation}
           >
             <span>{designName}</span>
           </button>
           <nav
             className={`sp-vine${parts.length > 7 ? " sp-vine-list" : ""}`}
-            aria-label="بخش‌های طرح"
+            aria-label={translate(locale, "sp-plan-parts")}
           >
             {parts.map((entry) => {
               const status = partEffectiveStatus(entry);
@@ -1117,7 +1136,10 @@ export function SectionPage(props: SectionPageProps) {
                   key={entry.id}
                   type="button"
                   className="sp-leafbtn"
-                  aria-label={`${entry.name}، ${PART_STATUS_LABEL[status]}`}
+                  aria-label={translate(locale, "sp-part-aria", {
+                    name: entry.name,
+                    status: partStatusLabel(status, locale),
+                  })}
                   aria-current={entry.id === part.id ? "true" : undefined}
                   ref={(element) => {
                     if (element) buttonRefs.current.set(entry.id, element);
@@ -1127,7 +1149,7 @@ export function SectionPage(props: SectionPageProps) {
                 >
                   <Leaf status={status} shared={entryShared} width={26} />
                   <span>{entry.name}</span>
-                  <small>{PART_STATUS_LABEL[status]}</small>
+                  <small>{partStatusLabel(status, locale)}</small>
                 </button>
               );
             })}
@@ -1144,7 +1166,7 @@ export function SectionPage(props: SectionPageProps) {
                   className="sp-btn sp-sm"
                   onClick={onDismissError}
                 >
-                  بستن
+                  {translate(locale, "sp-close")}
                 </button>
               ) : null}
             </div>
@@ -1152,18 +1174,24 @@ export function SectionPage(props: SectionPageProps) {
 
           <div className="sp-row sp-ptitle">
             <h1>{part.name}</h1>
-            <span className="sp-badge">{PART_STATUS_LABEL[partStatus]}</span>
+            <span className="sp-badge">
+              {partStatusLabel(partStatus, locale)}
+            </span>
             {shared ? (
-              <span className="sp-badge sp-shared">بخش مشترک</span>
+              <span className="sp-badge sp-shared">
+                {translate(locale, "sp-shared-badge")}
+              </span>
             ) : (
-              <span className="sp-badge">ویژهٔ این طرح</span>
+              <span className="sp-badge">
+                {translate(locale, "sp-own-badge")}
+              </span>
             )}
           </div>
 
           <div className="sp-src">
             {shared ? (
               <div className="sp-row">
-                <span>مشترک با:</span>
+                <span>{translate(locale, "sp-shared-with")}</span>
                 {sharedWith.map((name) => (
                   <span key={name} className="sp-badge sp-shared">
                     {name}
@@ -1172,8 +1200,7 @@ export function SectionPage(props: SectionPageProps) {
               </div>
             ) : null}
             <span style={{ fontSize: 13, color: "var(--sp-mut)" }}>
-              نام و نوع بخش در ایده‌پردازی تعریف شده است. برای تغییر آن‌ها به
-              ایده‌پردازی برو.
+              {translate(locale, "sp-source-note")}
             </span>
             <div>
               <button
@@ -1181,20 +1208,19 @@ export function SectionPage(props: SectionPageProps) {
                 className="sp-btn sp-sm"
                 onClick={onOpenIdeation}
               >
-                دیدن در ایده‌پردازی
+                {translate(locale, "sp-view-ideation")}
               </button>
             </div>
           </div>
 
           {shared ? (
             <div className="sp-warn">
-              تغییر این بخش در همهٔ طرح‌هایی که از آن استفاده می‌کنند دیده
-              می‌شود.
+              {translate(locale, "sp-shared-warning")}
             </div>
           ) : null}
 
           <div>
-            <h2>قسمت‌ها (اختیاری)</h2>
+            <h2>{translate(locale, "sp-subparts-title")}</h2>
             {part.subParts.length > 0 ? (
               <div className="sp-row">
                 <button
@@ -1203,7 +1229,7 @@ export function SectionPage(props: SectionPageProps) {
                   aria-pressed={selectedSubPartId === null}
                   onClick={() => setSelectedSubPartId(null)}
                 >
-                  کل بخش
+                  {translate(locale, "sp-whole-part")}
                 </button>
                 {part.subParts.map((sub) => (
                   <button
@@ -1220,8 +1246,8 @@ export function SectionPage(props: SectionPageProps) {
             ) : null}
             <div className="sp-item">
               <input
-                aria-label="قسمت تازه"
-                placeholder="قسمت تازه"
+                aria-label={translate(locale, "sp-new-subpart")}
+                placeholder={translate(locale, "sp-new-subpart")}
                 dir="auto"
                 value={newSubPart}
                 onChange={(event) => setNewSubPart(event.target.value)}
@@ -1237,14 +1263,14 @@ export function SectionPage(props: SectionPageProps) {
                 className="sp-btn sp-sm"
                 onClick={() => void submitSubPart()}
               >
-                + افزودن
+                {translate(locale, "sp-add")}
               </button>
             </div>
             {selectedSubPart ? (
               <div className="sp-item">
                 <input
-                  aria-label="نام قسمت"
-                  placeholder="نام قسمت"
+                  aria-label={translate(locale, "sp-subpart-name")}
+                  placeholder={translate(locale, "sp-subpart-name")}
                   dir="auto"
                   value={selectedSubPart.name}
                   onChange={(event) =>
@@ -1254,8 +1280,8 @@ export function SectionPage(props: SectionPageProps) {
                   }
                 />
                 <input
-                  aria-label="کار این قسمت"
-                  placeholder="کار این قسمت"
+                  aria-label={translate(locale, "sp-subpart-task")}
+                  placeholder={translate(locale, "sp-subpart-task")}
                   dir="auto"
                   value={selectedSubPart.description}
                   onChange={(event) =>
@@ -1266,7 +1292,7 @@ export function SectionPage(props: SectionPageProps) {
                 />
                 {renderDeleteButton(
                   `subpart:${selectedSubPart.id}`,
-                  "حذف",
+                  translate(locale, "sp-delete"),
                   async () => {
                     const ok = await onDeleteSubPart(selectedSubPart.id);
                     if (ok) setSelectedSubPartId(null);
@@ -1275,7 +1301,7 @@ export function SectionPage(props: SectionPageProps) {
                 )}
                 {shared ? (
                   <span className="sp-badge sp-shared sp-subpart-badge">
-                    قسمت مشترک
+                    {translate(locale, "sp-shared-subpart")}
                   </span>
                 ) : null}
               </div>
@@ -1289,13 +1315,23 @@ export function SectionPage(props: SectionPageProps) {
           {linksGroup}
 
           <div>
-            <h2>{selectedSubPart ? "وضعیت قسمت" : "وضعیت بخش"}</h2>
+            <h2>
+              {selectedSubPart
+                ? translate(locale, "sp-subpart-status")
+                : translate(locale, "sp-part-status")}
+            </h2>
             {autoStatus ? (
               <p>
-                {PART_STATUS_LABEL[statusForText]} — از کارها حساب می‌شود.
+                {translate(locale, "sp-status-auto", {
+                  status: partStatusLabel(statusForText, locale),
+                })}
               </p>
             ) : (
-              <div className="sp-seg" role="group" aria-label="وضعیت بخش">
+              <div
+                className="sp-seg"
+                role="group"
+                aria-label={translate(locale, "sp-part-status")}
+              >
                 {MANUAL_STATUSES.map((status) => (
                   <button
                     key={status}
@@ -1303,7 +1339,7 @@ export function SectionPage(props: SectionPageProps) {
                     aria-pressed={manualStatus === status}
                     onClick={() => void onSetStatus(targetSubPartId, status)}
                   >
-                    {PART_STATUS_LABEL[status]}
+                    {partStatusLabel(status, locale)}
                   </button>
                 ))}
               </div>

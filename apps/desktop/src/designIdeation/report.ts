@@ -4,7 +4,8 @@
  * docs/design/planidea-page/index.html (BUILD v2 §6.6).
  */
 
-import { STAGE_NAMES } from "./gates";
+import { translate, type Locale } from "../i18n";
+import { stageNames } from "./gates";
 import {
   capabilityStatusLabel,
   cellText,
@@ -16,20 +17,14 @@ import {
   type Part,
 } from "./model";
 
-export const BUILD_PROMPT_PREAMBLE = [
-  "تو مدل کدنویس این پروژه‌ای. صفحهٔ طرح زیر را بر اساس این توضیح بساز.",
-  "- هر بخش فقط یک کارت است و کار اصلی‌اش در صفحهٔ جدا انجام می‌شود.",
-  "- بخش مشترک در هر دو طرح دیده می‌شود و فقط یک جا ویرایش می‌شود.",
-  "- صفحه مرحله‌به‌مرحله است و مرحله‌ها با شرط باز می‌شوند.",
-  "- اگر چیزی مبهم است، پیش از کدنویسی بپرس و اول برنامهٔ مرحله‌ای بده.",
-].join("\n");
+export const BUILD_PROMPT_PREAMBLE = translate("fa", "di-build-preamble");
 
-function capabilitiesBlock(design: Design): string {
+function capabilitiesBlock(design: Design, locale: Locale): string {
   if (design.capabilities.length === 0) return "—";
   return design.capabilities
     .map(
       (capability) =>
-        `- ${capability.text} (${capabilityStatusLabel(capability.status)})`
+        `- ${capability.text} (${capabilityStatusLabel(capability.status, locale)})`
     )
     .join("\n");
 }
@@ -44,23 +39,26 @@ function variantsBlock(design: Design): string {
 function partBlock(
   part: Part,
   design: Design,
-  designs: DesignSummary[]
+  designs: DesignSummary[],
+  locale: Locale
 ): string {
+  const sharedNames = isSharedPart(part)
+    ? sharedWithNames(part, design.id, designs)
+    : [];
   const shared =
-    isSharedPart(part) &&
-    sharedWithNames(part, design.id, designs).length > 0;
-  const header = `### ${part.name}${
-    shared
-      ? ` (مشترک با ${sharedWithNames(part, design.id, designs).join("، ")})`
-      : ""
-  }`;
+    sharedNames.length > 0
+      ? ` (${translate(locale, "di-report-shared-with", {
+          names: sharedNames.join(locale === "fa" ? "، " : ", "),
+        })})`
+      : "";
+  const header = `### ${part.name}${shared}`;
   const items =
     part.items.length === 0
       ? "—"
       : part.items
           .map(
             (item) =>
-              `- [${item.done === true ? "x" : " "}] ${itemKindLabel(item.kind)}: ${item.name}`
+              `- [${item.done === true ? "x" : " "}] ${itemKindLabel(item.kind, locale)}: ${item.name}`
           )
           .join("\n");
   return `${header}\n${part.role}\n${items}`;
@@ -69,34 +67,37 @@ function partBlock(
 function partsBlock(
   design: Design,
   parts: Part[],
-  designs: DesignSummary[]
+  designs: DesignSummary[],
+  locale: Locale
 ): string {
   if (parts.length === 0) return "—";
   return parts
-    .map((part) => partBlock(part, design, designs))
+    .map((part) => partBlock(part, design, designs, locale))
     .join("\n\n");
 }
 
-function matrixBlock(design: Design, parts: Part[]): string {
+function matrixBlock(design: Design, parts: Part[], locale: Locale): string {
   if (design.variants.length === 0 || parts.length === 0) return "—";
-  const header = `| بخش | ${design.variants.map((variant) => variant.name).join(" | ")} |`;
+  const header = `| ${translate(locale, "di-report-part-column")} | ${design.variants.map((variant) => variant.name).join(" | ")} |`;
   const separator = `|---|${design.variants.map(() => "---").join("|")}|`;
+  const same = translate(locale, "di-report-same");
   const rows = parts.map((part) => {
     const cells = design.variants.map((variant) => {
       const text = cellText(design.cells, part.id, variant.id);
-      return text.trim() === "" ? "مثل بقیه" : text;
+      return text.trim() === "" ? same : text;
     });
     return `| ${part.name} | ${cells.join(" | ")} |`;
   });
   return [header, separator, ...rows].join("\n");
 }
 
-function notesBlock(design: Design): string {
+function notesBlock(design: Design, locale: Locale): string {
+  const names = stageNames(locale);
   const lines: string[] = [];
-  for (let stage = 0; stage < STAGE_NAMES.length; stage += 1) {
+  for (let stage = 0; stage < names.length; stage += 1) {
     const note = design.notes[String(stage)] ?? "";
     if (note.trim() !== "") {
-      lines.push(`- ${STAGE_NAMES[stage]}: ${note}`);
+      lines.push(`- ${names[stage]}: ${note}`);
     }
   }
   return lines.length === 0 ? "—" : lines.join("\n");
@@ -109,33 +110,34 @@ function notesBlock(design: Design): string {
 export function buildReport(
   design: Design,
   parts: Part[],
-  designs: DesignSummary[]
+  designs: DesignSummary[],
+  locale: Locale = "fa"
 ): string {
   return [
     `# ${design.name || "—"}`,
     "",
     design.product || "—",
     "",
-    "## نیاز",
+    `## ${translate(locale, "di-report-need")}`,
     design.need || "—",
     "",
-    "## توانایی‌ها",
-    capabilitiesBlock(design),
+    `## ${translate(locale, "di-report-capabilities")}`,
+    capabilitiesBlock(design, locale),
     "",
-    "## شکل و فرم",
+    `## ${translate(locale, "di-report-form")}`,
     design.form || "—",
     "",
-    "## نسخه‌ها",
+    `## ${translate(locale, "di-report-variants")}`,
     variantsBlock(design),
     "",
-    "## بخش‌ها",
-    partsBlock(design, parts, designs),
+    `## ${translate(locale, "di-report-parts")}`,
+    partsBlock(design, parts, designs, locale),
     "",
-    "## ماتریس بخش × نسخه",
-    matrixBlock(design, parts),
+    `## ${translate(locale, "di-report-matrix")}`,
+    matrixBlock(design, parts, locale),
     "",
-    "## نظرهای من",
-    notesBlock(design),
+    `## ${translate(locale, "di-report-notes")}`,
+    notesBlock(design, locale),
     "",
   ].join("\n");
 }
@@ -144,7 +146,12 @@ export function buildReport(
 export function buildInstruction(
   design: Design,
   parts: Part[],
-  designs: DesignSummary[]
+  designs: DesignSummary[],
+  locale: Locale = "fa"
 ): string {
-  return `${BUILD_PROMPT_PREAMBLE}\n\n${buildReport(design, parts, designs)}`;
+  const preamble =
+    locale === "fa"
+      ? BUILD_PROMPT_PREAMBLE
+      : translate(locale, "di-build-preamble");
+  return `${preamble}\n\n${buildReport(design, parts, designs, locale)}`;
 }

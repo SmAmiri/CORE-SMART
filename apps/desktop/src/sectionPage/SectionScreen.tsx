@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { localeTag, textDirection, translate, type Locale } from "../i18n";
 import {
   type CloseTaskInput,
   type DecisionPatch,
@@ -23,10 +24,6 @@ import { createTauriDesignIdeationPort } from "../designIdeation/tauriPort";
 import { TEXT_SAVE_DELAY_MS, errorMessage } from "../designIdeation/messages";
 import { SectionPage } from "./SectionPage";
 import { SECTION_PAGE_CSS } from "./styles";
-import {
-  SECTION_LOAD_ERROR_MESSAGE,
-  SECTION_NOT_FOUND_MESSAGE,
-} from "./messages";
 
 type WriteResult<T> = { ok: true; value: T } | { ok: false };
 type Target = Part | SubPart;
@@ -40,6 +37,7 @@ export interface SectionScreenProps {
   onSelectPart?: (partId: string) => void;
   onOpenIdeation?: (designId: string) => void;
   onHome?: () => void;
+  locale?: Locale;
 }
 
 /**
@@ -56,6 +54,7 @@ export function SectionScreen({
   onSelectPart,
   onOpenIdeation,
   onHome,
+  locale = "fa",
 }: SectionScreenProps) {
   const activePort = useMemo(
     () => port ?? createTauriDesignIdeationPort(projectId),
@@ -67,7 +66,7 @@ export function SectionScreen({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [partsState, setPartsState] = useState<Part[]>([]);
   const [designsState, setDesignsState] = useState<DesignSummary[]>([]);
   const [activePartId, setActivePartId] = useState(partId);
@@ -153,7 +152,7 @@ export function SectionScreen({
         setError(null);
         return { ok: true, value };
       } catch (err) {
-        setError(errorMessage(err));
+        setError(err);
         return { ok: false };
       } finally {
         writingCount.current -= 1;
@@ -259,7 +258,7 @@ export function SectionScreen({
           setPartsBoth(allParts);
           setDesignsBoth(allDesigns);
         } catch (err) {
-          setError(errorMessage(err));
+          setError(err);
         }
       })();
     });
@@ -686,26 +685,34 @@ export function SectionScreen({
 
   if (loading) {
     return (
-      <section className="section-page" dir="rtl" lang="fa">
+      <section
+        className="section-page"
+        dir={textDirection(locale)}
+        lang={localeTag(locale)}
+      >
         <style>{SECTION_PAGE_CSS}</style>
-        <p className="sp-loading">در حال خواندن بخش…</p>
+        <p className="sp-loading">{translate(locale, "sp-loading")}</p>
       </section>
     );
   }
 
   if (loadError) {
     return (
-      <section className="section-page" dir="rtl" lang="fa">
+      <section
+        className="section-page"
+        dir={textDirection(locale)}
+        lang={localeTag(locale)}
+      >
         <style>{SECTION_PAGE_CSS}</style>
         <div className="sp-app">
           <div role="alert" className="sp-error">
-            <span>{SECTION_LOAD_ERROR_MESSAGE}</span>
+            <span>{translate(locale, "sp-load-error")}</span>
             <button
               type="button"
               className="sp-btn sp-sm"
               onClick={() => setReloadKey((value) => value + 1)}
             >
-              تلاش دوباره
+              {translate(locale, "sp-retry")}
             </button>
           </div>
         </div>
@@ -715,14 +722,18 @@ export function SectionScreen({
 
   if (!activePart) {
     return (
-      <section className="section-page" dir="rtl" lang="fa">
+      <section
+        className="section-page"
+        dir={textDirection(locale)}
+        lang={localeTag(locale)}
+      >
         <style>{SECTION_PAGE_CSS}</style>
         <div className="sp-app">
           <div role="alert" className="sp-error">
-            <span>{SECTION_NOT_FOUND_MESSAGE}</span>
+            <span>{translate(locale, "sp-not-found")}</span>
             {onHome ? (
               <button type="button" className="sp-btn sp-sm" onClick={onHome}>
-                بازگشت به خانه
+                {translate(locale, "sp-back-home")}
               </button>
             ) : null}
           </div>
@@ -739,7 +750,7 @@ export function SectionScreen({
       part={activePart}
       parts={designParts}
       designs={designsState}
-      error={error}
+      error={error === null ? null : errorMessage(error, locale)}
       onDismissError={() => setError(null)}
       onSelectPart={handleSelectPart}
       onOpenIdeation={handleOpenIdeation}
@@ -768,6 +779,7 @@ export function SectionScreen({
       onDeleteProblem={deleteProblem}
       onAddLink={addLink}
       onDeleteLink={deleteLink}
+      locale={locale}
     />
   );
 }

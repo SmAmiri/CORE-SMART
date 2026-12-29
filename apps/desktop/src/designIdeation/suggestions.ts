@@ -3,6 +3,7 @@
  * Kept in one data file, generic and unrelated to any project (BUILD v2 §7).
  */
 
+import { translate, type Locale } from "../i18n";
 import type { ItemKind } from "./model";
 
 export interface VariantSuggestion {
@@ -71,4 +72,58 @@ export const SUGGESTIONS = {
   ] satisfies ItemSuggestion[],
 } as const;
 
-export type SuggestionsData = typeof SUGGESTIONS;
+export type SuggestionsData = {
+  product: readonly string[];
+  need: readonly string[];
+  capabilities: readonly string[];
+  form: readonly string[];
+  variants: readonly VariantSuggestion[];
+  parts: readonly PartSuggestion[];
+  items: readonly ItemSuggestion[];
+};
+
+/** Localized suggestions; Persian stays the default for callers without a locale. */
+export function suggestionsFor(locale: Locale = "fa"): SuggestionsData {
+  if (locale === "fa") return SUGGESTIONS;
+  const t = (id: string): string => translate(locale, id);
+  return {
+    product: [t("di-sug-product-1"), t("di-sug-product-2")],
+    need: [t("di-sug-need-1"), t("di-sug-need-2")],
+    capabilities: [
+      t("di-sug-capability-1"),
+      t("di-sug-capability-2"),
+      t("di-sug-capability-3"),
+      t("di-sug-capability-4"),
+      t("di-sug-capability-5"),
+    ],
+    form: [t("di-sug-form-1"), t("di-sug-form-2")],
+    variants: [
+      { name: t("di-sug-variant-1"), description: "" },
+      { name: t("di-sug-variant-2"), description: "" },
+      { name: t("di-sug-variant-3"), description: "" },
+    ],
+    parts: [
+      { name: t("di-sug-part-1"), role: "" },
+      { name: t("di-sug-part-2"), role: "" },
+      { name: t("di-sug-part-3"), role: "" },
+      { name: t("di-sug-part-4"), role: "" },
+    ],
+    items: [
+      {
+        kind: "task",
+        label: t("di-item-kind-task"),
+        text: t("di-sug-item-task"),
+      },
+      {
+        kind: "decision",
+        label: t("di-item-kind-decision"),
+        text: t("di-sug-item-decision"),
+      },
+      {
+        kind: "question",
+        label: t("di-item-kind-question"),
+        text: t("di-sug-item-question"),
+      },
+    ],
+  };
+}

@@ -1010,6 +1010,7 @@ function ProjectScreen({
             />
           ) : screen === "design-ideation" ? (
             <DesignIdeationScreen
+              locale={locale}
               projectId={project?.id ?? ""}
               projectName={activeName}
               designId={ideationDesignId}
@@ -1022,6 +1023,7 @@ function ProjectScreen({
             />
           ) : screen === "section-page" && sectionPartId ? (
             <SectionScreen
+              locale={locale}
               projectId={project?.id ?? ""}
               projectName={activeName}
               partId={sectionPartId}
