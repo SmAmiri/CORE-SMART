@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CORE-SMART — موضوع و مثال‌ها (ماکت)</title>
+<meta name="claude:search" content="Persian right-to-left whiteboard mockup shown before creating a project in CORE-SMART. A topic sits in a central circle, separate idea bubbles float around it; they can be dragged, edited, added, deleted, and one chosen to start project ideation.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f2f5ee;--card:#fff;--ink:#1f2a24;--mute:#5d6b61;--g:#2f5d3a;--on:#fff;--line:#c5d5b0;--soft:#e6f0d4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a16;--card:#1f2721;--ink:#e6ede4;--mute:#a5b3a8;--g:#9ccf86;--on:#10200f;--line:#46583f;--soft:#2d3d28}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#151a16;--card:#1f2721;--ink:#e6ede4;--mute:#a5b3a8;--g:#9ccf86;--on:#10200f;--line:#46583f;--soft:#2d3d28}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.7 Vazirmatn,Tahoma,sans-serif}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--g);background:var(--card);color:var(--g);border-radius:20px;padding:3px 14px}
+.pri{background:var(--g);color:var(--on)}
+header,footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 12px}
+h1{font-size:17px;color:var(--g);margin:0;width:100%;text-align:center}
+#board{position:relative;flex:1;min-height:440px;overflow:hidden;background-image:radial-gradient(var(--line) 1.3px,transparent 1.3px);background-size:24px 24px}
+.c,.b{position:absolute;transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere;user-select:none}
+.c{left:50%;top:50%;width:170px;height:170px;background:var(--g);color:var(--on);font-weight:700;font-size:17px;padding:14px;cursor:text;box-shadow:0 0 0 12px var(--soft)}
+.b{width:110px;height:110px;padding:10px;background:var(--card);border:2px solid #a9cc58;cursor:grab;touch-action:none;box-shadow:0 3px 10px #0002}
+.b:nth-child(3n){background:var(--soft)}.b.on{border:4px solid var(--g);font-weight:700}
+textarea{width:100%;height:58px;border:0;background:transparent;text-align:center;resize:none;outline:1px dashed currentColor}
+footer{min-height:52px;background:var(--card);border-top:1px solid var(--line)}footer span{color:var(--mute)}
+@media(max-width:600px){.c{width:120px;height:120px;font-size:14px}.b{width:84px;height:84px;font-size:12px;padding:6px}}
+#board{container-type:size}
+#disc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;width:min(96cqw,96cqh);aspect-ratio:1;border-radius:50%;background:var(--soft);border:3px dashed #a9cc58;box-shadow:inset 0 0 60px #2f5d3a22}
+.c{width:28%;height:auto;aspect-ratio:1;font-size:clamp(13px,2.6cqmin,19px);box-shadow:0 8px 24px #2f5d3a44}
+.b{width:19%;height:auto;aspect-ratio:1;padding:6px;font-size:clamp(11px,2cqmin,15px);line-height:1.5;animation:f 6s ease-in-out infinite;box-shadow:0 8px 18px #0002}
+.b:nth-child(3n){background:var(--card);border-color:var(--g)}
+.b:hover,.b.on,.b:focus,.b:focus-within{animation-play-state:paused}
+@keyframes f{0%,100%{translate:0 0}33%{translate:6px -9px}66%{translate:-6px 6px}}
+@media(prefers-reduced-motion:reduce){.b{animation:none}}
+#disc svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#disc path{fill:none;stroke:var(--g);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.p{position:absolute;left:50%;top:84%;transform:translate(-50%,-50%);width:19%;aspect-ratio:1;border-radius:50%;border:2px dashed var(--g);background:transparent;padding:0;font-size:clamp(20px,5cqmin,32px)}
+.p{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.3;cursor:pointer;animation:f 6s ease-in-out -4s infinite}.p span{font-size:clamp(11px,2cqmin,15px)}.p:hover,.p:focus-visible{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.p{animation:none}}
+button,.b,.c,.p{touch-action:manipulation}.b{touch-action:none}
+@media(max-width:600px){header{gap:6px;padding:6px 8px}h1{font-size:15px}#topics{display:flex;gap:6px;width:100%;overflow-x:auto;padding-bottom:4px}#topics button{flex:none;white-space:nowrap}header button,footer button{min-height:40px}#board{min-height:380px}footer{padding:8px;font-size:13px;text-align:center}input,textarea{font-size:16px!important}textarea{height:52px;line-height:1.4}}
+@media(max-width:600px) and (orientation:portrait){#disc{width:96cqw;height:min(96cqh,145cqw);aspect-ratio:auto}.c{width:30%;font-size:14px;padding:8px}.b,.p{width:22%}.b{font-size:12px;padding:4px;border-width:2px}}
+</style></head><body>
+<header><h1>روی چه چیزی می‌خواهی کار کنی؟</h1><span id="topics"></span></header>
+<div id="board"></div>
+<footer><div id="bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center"></div></footer>
+<script>
+let T={'طبیعت در خانه':['باغ شیشه‌ای هوشمند','دیوار سبز','گلدان خودآبیار','آکواریوم گیاهی','سبزی روی بالکن'],
+'یادگیری':['دفتر مرور درس','دورهٔ ویدیویی','بازی آموزشی','گروه مطالعه'],
+'کسب‌وکار کوچک':['فروش دست‌ساخته‌ها','نوبت‌دهی آنلاین','بستهٔ ماهانه','کارگاه آموزشی'],
+'ابزار و نرم‌افزار':['کارهای خانه','مدیریت هزینه','آرشیو یادداشت','یادآور قرار']};
+const P=[[50,15],[81,37],[70,77],[30,77],[19,37],[69,20],[85,60],[15,60],[31,20],[50,85]];
+let topic='طبیعت در خانه',list=[],sel=null,drag=null,msg=false;
+const B=document.getElementById('board'),D=document.createElement('div'),bar=document.getElementById('bar');
+D.id='disc';
+const el=(tag,cls,text)=>{const d=document.createElement(tag);d.className=cls||'';d.textContent=text||'';return d};
+function link(){D.querySelector('svg')?.remove();if(!sel)return;const dx=sel.x-50,dy=sel.y-50,a=Math.atan2(dy,dx),h=Math.hypot(dx,dy),q=(k,t)=>`${50+h*k*Math.cos(a+t)} ${50+h*k*Math.sin(a+t)}`;
+ D.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 50 C${q(.6,-.6)} ${q(.85,.3)} ${sel.x} ${sel.y}"/></svg>`)}
+function place(o){const d=el('div','b'+(o==sel?' on':''),o.t);d.style.left=o.x+'%';d.style.top=o.y+'%';d.tabIndex=0;d.o=o;o.el=d;d.style.animationDelay=-list.indexOf(o)*1.3+'s';D.appendChild(d)}
+function foot(){bar.textContent='';
+ if(!sel){bar.append(el('span','','دایره‌ها را جابه‌جا کن · دو بار بزن تا ویرایش شود · دو بار روی جای خالی برای ایدهٔ تازه'));return}
+ bar.append(el('b','',sel.t));
+ [['ویرایش',()=>edit(sel.el,sel.t,v=>{if(v){sel.t=v}else remove()})],['حذف',()=>{remove();draw()}],['با این شروع کن',()=>{msg=true;foot()},'pri']].forEach(([t,f,c])=>{const b=el('button',c,t);b.onclick=f;bar.append(b)});
+ if(msg){const a=el('a','','دیدن ماکت ایده‌پردازی');a.href='https://claude.ai/artifact/CLiVNkXotFGfQw6AmVeYVd';a.target='_blank';a.rel='noopener';bar.append(el('span','',`پروژهٔ «${sel.t}» ساخته می‌شود.`),a)}}
+function remove(){list=list.filter(x=>x!=sel);sel=null}
+const slot=(i,n)=>{const a=2*Math.PI*i/n-Math.PI/2;return[50+35*Math.cos(a),50+35*Math.sin(a)]};
+let laid=-1;
+function draw(){const n=list.length+1;if(laid!=list.length){list.forEach((o,i)=>[o.x,o.y]=slot(i,n));laid=list.length}B.textContent='';D.textContent='';B.appendChild(D);const c=el('div','c',topic||'موضوعت را بنویس');c.tabIndex=0;D.appendChild(c);list.forEach(place);const plus=el('button','p','＋');plus.append(el('span','','ایدهٔ تازه'));plus.title='ایدهٔ تازه';plus.setAttribute('aria-label',plus.title);plus.onclick=e=>{if(e.detail>1)return;const i=list.length%9,s=list.length>=9?6:0;create(P[i][0]+s,P[i][1])};D.appendChild(plus);[plus.style.left,plus.style.top]=slot(list.length,n).map(v=>v+'%');
+ const t=document.getElementById('topics');t.textContent='';Object.keys(T).forEach(n=>{const b=el('button',n==topic?'pri':'',n);if(n==topic)b.title='برای ویرایش دوباره بزن';b.onclick=()=>n==topic?type(b,n,rename):setTopic(n);t.append(b,' ')});
+ const nb=el('button','','＋ موضوع');nb.onclick=()=>type(nb,'',v=>{if(!v)return;if(!(v in T))T[v]=[];setTopic(v)});t.append(nb);link();foot()}
+function type(node,value,save){const i=el('input');i.value=value;i.placeholder='نام موضوع و Enter';i.style.cssText='width:170px;border:1px solid var(--g);border-radius:20px;padding:3px 14px;background:var(--card)';node.replaceWith(i);i.focus();i.select();let done=false;
+ const end=ok=>{if(done)return;done=true;if(ok)save(i.value.trim());draw()};
+ i.onblur=()=>setTimeout(()=>end(true),150);i.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing){e.preventDefault();end(true)}if(e.key=='Escape')end(false)}}
+function rename(v){if(!v||v==topic)return;if(v in T){setTopic(v);return}T=Object.fromEntries(Object.entries(T).map(([k,a])=>[k==topic?v:k,a]));topic=v}
+function setTopic(n){if(laid>=0&&topic in T)T[topic]=list.map(x=>x.t).filter(Boolean);topic=n;list=(T[n]||[]).map((t,i)=>({t,x:P[i][0],y:P[i][1]}));sel=null;msg=false;laid=-1;draw()}
+function edit(node,value,save){const a=el('textarea');a.value=value;node.textContent='';node.appendChild(a);a.focus();a.select();let done=false;
+ const end=ok=>{if(done)return;done=true;if(ok)save(a.value.trim());draw()};
+ a.onblur=()=>setTimeout(()=>end(true));a.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing){e.preventDefault();end(true)}if(e.key=='Escape')end(false)}}
+function create(x,y){const o={t:'',x,y};list.push(o);sel=o;msg=false;draw();edit(o.el,'',v=>{if(v)o.t=v;else remove()})}
+const pos=e=>{const r=D.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100-50,y=(e.clientY-r.top)/r.height*100-50,k=Math.min(1,39/(Math.hypot(x,y)||1));return[50+x*k,50+y*k]};
+function pick(o){sel=o;msg=false;list.forEach(x=>x.el.classList.toggle('on',x==o));link();foot()}
+B.addEventListener('pointerdown',e=>{if(e.target.matches('.b'))drag={o:e.target.o,x:e.clientX,y:e.clientY,m:false}});
+document.addEventListener('pointermove',e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.m=true;if(drag.m){const[x,y]=pos(e),o=drag.o;o.x=x;o.y=y;o.el.style.left=x+'%';o.el.style.top=y+'%';if(o==sel)link()}});
+document.addEventListener('pointerup',()=>{if(drag){pick(drag.o);drag=null}});
+document.addEventListener('pointercancel',()=>drag=null);
+B.addEventListener('dblclick',e=>{const n=e.target;
+ if(n.matches('.c'))edit(n,topic,rename);
+ else if(n.matches('.b')){const o=n.o;edit(n,o.t,v=>{if(v)o.t=v;else{sel=o;remove()}})}
+ else if(n==D)create(...pos(e))});
+document.addEventListener('keydown',e=>{if(e.key!='Enter'||!e.target.matches('.b,.c'))return;e.preventDefault();if(e.target.o)pick(e.target.o);else edit(e.target,topic,rename)});
+setTopic(topic);
+</script></body></html>
